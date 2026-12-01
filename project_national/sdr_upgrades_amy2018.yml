@@ -1,6 +1,6 @@
 schema_version: '0.7'
 os_version: 3.10.0
-os_sha: 86d7e215a1
+os_sha: c7f13ad
 buildstock_directory: ../ # Relative to this file or absolute
 project_directory: project_national # Relative to buildstock_directory
 output_directory: sdr_upgrades_amy2018
@@ -9,7 +9,7 @@ weather_files_url: https://data.nlr.gov/system/files/156/Buildstock_TMY3_FIPS-16
 # weather_files_path: /kfs2/shared-projects/buildstock/weather/BuildStock_TMY3_FIPS.zip # Kestrel TMY3 weather files
 # weather_files_path: /kfs2/shared-projects/buildstock/weather/BuildStock_2018_FIPS.zip # Kestrel 2018 weather files
 
-# No baseline: n_buildings_represented with the stratified sampler, weights are determined by the allocation process.
+# No baseline.n_buildings_represented: schema 0.7 rejects it with the residential_stratified sampler
 
 # Sampler type and number of data points per baseline or upgrade
 sampler:
@@ -22,33 +22,57 @@ sampler:
       - Vintage
       - Heating Fuel
       - Sampling Region
+    segment_family_vars: # every region x type x fuel family keeps its largest segment (bsb 06456c0 passes this)
+      - Sampling Region
+      - Geometry Building Type RECS
+      - Heating Fuel
     segment_selection_sample_size: 50000000
     num_samples_per_segment: 12
 
 # NLR High Performance Computing machine configuration
 # Not used if running buildstock_local (local tests and CI)
 kestrel:
-  n_jobs: 600
-  minutes_per_sim: 10
+  n_jobs: 1000
+  # 1,000,000 x 35 runs = 35M sims / 1000 jobs = 35,000/job = 337 rounds of 104 cores -> 506 min requested.
+  # test_11 (300 jobs, 5,625 sims/job = 55 rounds) ran in 47-49 min, i.e. 0.85-0.89 min/round across all
+  # 300 jobs, so expect ~5 h/job and 1.7x headroom. Only ~256 nodes exist in the nvme partition, so 1000
+  # jobs run in ~4 waves: ~20 h wall clock plus queue. Jobs that do time out can be --rerun_failed.
+  minutes_per_sim: 1.5
   account: <account>
   postprocessing:
-    time: 800
-    n_workers: 20
-    n_procs: 20
+    # WARNING: at 1M x 35 with timestep (15 min) output, postprocessing does not fit. test_11 (1.69M sims)
+    # combined in 20.3 h on 20 nodes x 2 procs = 40 workers, ~26 min per upgrade for 48k datapoints; 1M
+    # datapoints scales that to ~9 h per upgrade, ~300 h for all 35, against the nvme partition's 48 h
+    # (2880 min) cap. n_workers (nodes) is at the schema max of 32; n_procs is dask processes per node,
+    # each --nthreads 1, so 32 x 6 = 192 workers, 4.8x test_11, peaking at 6 x 23.8 GiB = 143 of 229 GiB
+    # (MaxRSS per process in test_11).
+    # Do NOT try to set node_memory_mb to the node total divided by n_procs: bsb passes that one value to
+    # BOTH sbatch --mem (per node: test_11 shows ReqMem 4,920,000M = 20 x 246,000M) and to dask worker
+    # --memory-limit (per process), so lowering it shrinks the node's cgroup rather than partitioning it,
+    # and the processes get OOM-killed. nvme nodes hold 246,064 MB and the schema floor is 85,248 MB, so
+    # leaving it at the 246,000 default is the only sane setting; dask's per-process limit is then fiction.
+    # Expect sub-linear gains anyway -- test_11's workers were only 34.8% busy (sacct TotalCPU 282 h of
+    # 811 process-h) and 0.67% of allocated cores, so the combine is lustre-bound, not CPU-bound.
+    # bsb also has no per-upgrade or resume path for the combine -- --postprocessonly refuses to start
+    # once results/parquet exists, and --continue_upload resumes the S3 upload only.
+    time: 2880
+    n_workers: 32
+    n_procs: 6
+    parquet_memory_mb: 4096
   sampling:
-    time: 60
+    time: 60 # test_10 sampled 1M in 11 min, test_11 50k in 14.6 min: the cost is the 50M-row catalogue, not n_datapoints
 
 # Timeout to avoid whole-job failures from long-running models
-max_minutes_per_sim: 5
+max_minutes_per_sim: 240
 
 # Post processing and Amazon Web Services
 postprocessing:
   # Post simulation partitioning
-  keep_individual_timeseries: true
+  keep_individual_timeseries: false
   partition_columns:
     - State
     - County
-  publish_annual_results: true
+  publish_annual_results: false
   # AWS upload bucket and athena setup (uncomment during production and testing runs)
   aws:
    region_name: us-west-2
@@ -77,7 +101,9 @@ workflow_generator:
       simulation_control_run_period_calendar_year: 2018
       add_component_loads: true
 
-    # Emissions scenarios, for each GEA region in sampling region
+    # Emissions scenarios
+    # Cambium electricity scenarios with combustion fuels zeroed, plus one "Fuel" scenario
+    # carrying the combustion fuel factors with electricity zeroed
     emissions:
       - scenario_name: AER_HighRECost_Avg - Sampling Region
         type: CO2e
@@ -85,111 +111,125 @@ workflow_generator:
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: AER_HighRECostLowNGPrice_Avg - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/AER_HighRECostLowNGPrice_Avg
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: AER_LowRECost_Avg - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/AER_LowRECost_Avg
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: AER_LowRECostHighNGPrice_Avg - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/AER_LowRECostHighNGPrice_Avg
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: AER_MidCase_Avg - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/AER_MidCase_Avg
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_HighRECost_15 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_HighRECost_15
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_HighRECost_25 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_HighRECost_25
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_HighRECostLowNGPrice_15 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_HighRECostLowNGPrice_15
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_HighRECostLowNGPrice_25 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_HighRECostLowNGPrice_25
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_LowRECost_15 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_LowRECost_15
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_LowRECost_25 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_LowRECost_25
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_LowRECostHighNGPrice_15 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_LowRECostHighNGPrice_15
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_LowRECostHighNGPrice_25 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_LowRECostHighNGPrice_25
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_MidCase_15 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_MidCase_15
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
+        wood_value: 0.0
       - scenario_name: LRMER_MidCase_25 - Sampling Region
         type: CO2e
         elec_folder: data/emissions/cambium/2024/LRMER_MidCase_25
         gas_value: 0.0
         propane_value: 0.0
         oil_value: 0.0
-      - scenario_name: Fossil Fuels
+        wood_value: 0.0
+      - scenario_name: Fuel
         type: CO2e
         elec_value: 0.0
+        gas_value: 147.3
+        propane_value: 177.8
+        oil_value: 195.9
+        wood_value: 200.0
 
     # Utility bill rates
     utility_bills:
-      - scenario_name: Utility Rates - Fixed + Variable
-        simple_filepath: data/utility_bills/sdr_rates/State.tsv
       - scenario_name: Sampling Region # Bills for each state in sampling region
         simple_filepath: data/utility_bills/sdr_rates/State.tsv
 
     # Outputs to include
     simulation_output_report:
-      timeseries_frequency: hourly
-      include_annual_emissions: false
-      include_annual_emission_fuels: true
-      include_annual_emission_end_uses: false
+      timeseries_frequency: timestep
       include_timeseries_total_consumptions: true
       include_timeseries_fuel_consumptions: true
       include_timeseries_end_use_consumptions: true
-      include_timeseries_emissions: false
+      include_timeseries_emissions: true
       include_timeseries_emission_fuels: true
       include_timeseries_emission_end_uses: false
       include_timeseries_hot_water_uses: true
