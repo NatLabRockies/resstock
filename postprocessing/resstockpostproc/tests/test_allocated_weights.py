@@ -17,11 +17,14 @@ from resstockpostproc.allocated_weights import (
     unpivot_state_utility_bills,
     allocate_buildings_to_geography,
     check_allocation_misses,
+    check_partitioned_row_count,
     coerce_vacant_join_keys,
     get_cached_allocated_weights,
     iter_sampling_region_partitions,
+    load_sampling_regions,
     partition_catalogue_by_sampling_region,
     region_seed,
+    sampling_region_key_columns,
     stage_counts,
     write_allocated_weights,
 )
@@ -428,6 +431,53 @@ def test_catalogue_partitions_round_trip_through_the_sampling_region_cache(tmp_p
     assert alabama["in.state"].unique().to_list() == ["AL"]
 
 
+def test_a_region_staged_as_several_files_keeps_every_catalogue_row(tmp_path, monkeypatch):
+    split_every_partition_row_by_row(monkeypatch)
+    write_catalogue_files(tmp_path)
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+
+    partition_dir = partition_catalogue_by_sampling_region(
+        output_dir, catalogue_file_version="test", sampling_region_version="test"
+    )
+    partitions = dict(iter_sampling_region_partitions(output_dir, partition_dir))
+
+    assert sum(df.height for df in partitions.values()) == len(CATALOGUE_ROWS) * 3
+    # One file per row, each under its own name
+    region_files = list((tmp_path / "cached_catalogue_by_sampling_region" / "sampling_region=7").iterdir())
+    assert len(region_files) == partitions["7"].height > 1
+
+
+def test_cell_keyed_sampling_regions_join_on_county_and_puma_and_skip_cec(tmp_path):
+    # v5/v6: regions keyed by County x PUMA cell, California included, so the CEC lookup is not read
+    write_catalogue_files(tmp_path)
+    (tmp_path / "cec_cz_by_tract_2010_lkup.json").unlink()
+    cells = {"G0100010|G01000100": 10601, "G3600610|G36006100": 360501, "G0600010|G06000100": 60801}
+    (tmp_path / "sampling_regions_cells.json").write_text(json.dumps(cells))
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+
+    regions = load_sampling_regions(output_dir, "cells")
+    assert sampling_region_key_columns(regions) == ["in.nhgis_county_gisjoin", "in.nhgis_puma_gisjoin"]
+    assert regions.filter(pl.col("in.nhgis_puma_gisjoin") == "G06000100")["in.sampling_region_id"].item() == 60801
+
+    partition_dir = partition_catalogue_by_sampling_region(
+        output_dir, catalogue_file_version="test", sampling_region_version="cells"
+    )
+    partitions = dict(iter_sampling_region_partitions(output_dir, partition_dir))
+    assert set(partitions) == {"10601", "360501", "60801"}
+    assert partitions["60801"]["in.nhgis_tract_gisjoin"].unique().to_list() == ["G0600010000100"]
+
+
+def test_a_catalogue_cell_missing_from_a_cell_keyed_version_is_rejected(tmp_path):
+    write_catalogue_files(tmp_path)
+    (tmp_path / "sampling_regions_cells.json").write_text(json.dumps({"G0100010|G01000100": 10601}))
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+
+    with pytest.raises(ValueError, match="missing sampling regions"):
+        partition_catalogue_by_sampling_region(
+            output_dir, catalogue_file_version="test", sampling_region_version="cells"
+        )
+
+
 def test_staged_catalogue_partitions_are_reused_rather_than_rebuilt(tmp_path):
     write_catalogue_files(tmp_path)
     output_dir = setup_fsspec_filesystem(str(tmp_path))
@@ -606,12 +656,71 @@ def test_allocated_weights_plus_bills_carry_the_allocated_states_bills(tmp_path)
         (2, "WA", 900.0, 90.0),
     ]
 
-    # Partitioned one file per state, named after the upgrade and state
+    # Partitioned by state, one file per state and sampling region, named after all three
     state_files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*plus_bills*.parquet"))
     assert state_files == [
-        "cached_allocated_weights_plus_bills/upgrade=1/state=AK/cached_allocated_weights_plus_bills_upgrade1_AK.parquet",
-        "cached_allocated_weights_plus_bills/upgrade=1/state=WA/cached_allocated_weights_plus_bills_upgrade1_WA.parquet",
+        "cached_allocated_weights_plus_bills/upgrade=1/state=AK/cached_allocated_weights_plus_bills_upgrade1_AK_region9.parquet",
+        "cached_allocated_weights_plus_bills/upgrade=1/state=WA/cached_allocated_weights_plus_bills_upgrade1_WA_region9.parquet",
     ]
+
+
+def split_every_partition_row_by_row(monkeypatch) -> None:
+    """Make pl.PartitionBy start a new file for every row, as it does for a partition over 4 GiB."""
+
+    partition_by = pl.PartitionBy
+
+    def one_row_per_file(*args, **kwargs):
+        return partition_by(*args, max_rows_per_file=1, approximate_bytes_per_file=None, **kwargs)
+
+    monkeypatch.setattr(pl, "PartitionBy", one_row_per_file)
+
+
+def test_a_state_written_as_several_files_keeps_every_housing_unit(tmp_path, monkeypatch):
+    # The 8_15 run lost CA, NY, FL and TX: their partitions passed 4 GiB, and every file of a
+    # state was given the same name, so each overwrote the one before it
+    split_every_partition_row_by_row(monkeypatch)
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, make_state_allocation())
+
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+    plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect()
+
+    assert plus_bills.height == 4
+    assert sorted(plus_bills["in.nhgis_tract_gisjoin"].to_list()) == sorted(
+        make_state_allocation()["in.nhgis_tract_gisjoin"].to_list()
+    )
+    wa_files = sorted(p.name for p in (tmp_path / "cached_allocated_weights_plus_bills/upgrade=1/state=WA").iterdir())
+    assert wa_files == [
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_1.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_2.parquet",
+    ]
+
+
+def test_rewriting_the_bills_cache_drops_files_from_the_previous_write(tmp_path, monkeypatch):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, make_state_allocation())
+
+    with monkeypatch.context() as m:
+        split_every_partition_row_by_row(m)
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+    # Written whole this time, so the WA_1 and WA_2 files of the first write must not survive
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+
+    assert get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect().height == 4
+    assert len(list(tmp_path.rglob("*plus_bills*.parquet"))) == 2
+
+
+def test_a_partitioned_write_short_of_rows_raises(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    (tmp_path / "part=a").mkdir()
+    pl.DataFrame({"x": [1, 2]}).write_parquet(tmp_path / "part=a" / "part_a.parquet")
+
+    check_partitioned_row_count(output_dir, f"{tmp_path.as_posix()}/*/*.parquet", 2, "test")
+    with pytest.raises(ValueError, match="hold 2 rows, but 3 were written"):
+        check_partitioned_row_count(output_dir, f"{tmp_path.as_posix()}/*/*.parquet", 3, "test")
 
 
 def test_a_housing_unit_allocated_to_a_state_its_building_was_not_billed_under_raises(tmp_path):
@@ -684,15 +793,20 @@ GENERIC_EMISSIONS_COLS = sorted(
 
 
 def make_region_emissions_sim_outs() -> pl.DataFrame:
-    """Building 1 run under MISO Central and PJM West, 2 under PJM West only, 3 under neither (AK)."""
+    """Building 1 run under MISO Central and PJM West, 2 under PJM West only, 3 under neither (AK).
+
+    As in real outputs, the total emissions are filled in for every region, carrying only the
+    fossil fuel emissions for the regions a building was not run under.
+    """
     by_region = {
         "miso_central": [3000.0, None, None],
         "pjm_west": [3500.0, 4000.0, None],
     }
+    fossil_fuels = [100.0, 100.0, 100.0]
     cols = {}
     for region, values in by_region.items():
         cols[_emissions_col(region)] = values
-        cols[_emissions_col(region, "total")] = [v + 100.0 if v is not None else None for v in values]
+        cols[_emissions_col(region, "total")] = [(v or 0.0) + ff for v, ff in zip(values, fossil_fuels)]
         cols[_emissions_col(region, reduction=True)] = [v / 10 if v is not None else None for v in values]
     return pl.DataFrame(
         {

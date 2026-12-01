@@ -44,11 +44,12 @@ SUPPORTED_SAMPLER_TYPES = ("stratified", "quota")
 RESULTS_FILE_GLOB = "results_up*.parquet"
 
 # Where results files live relative to the raw results directory: in the baseline and
-# upgrades subdirectories, or flat in the directory itself ("" below). Each is listed
-# non-recursively, so discovery never walks into timeseries/ -- on a full run that
-# subtree holds tens of thousands of parquet files and listing it takes minutes, none
-# of which are results files.
-RESULTS_SEARCH_DIRS = ("baseline", "upgrades", "")
+# upgrades subdirectories, or flat in the directory itself ("" below). BuildStockBatch's
+# S3 upload nests each upgrade one level deeper, at upgrades/upgrade=N/results_upNN.parquet,
+# hence "upgrades/upgrade=*". Each is listed non-recursively, so discovery never walks
+# into timeseries/ -- on a full run that subtree holds tens of thousands of parquet files
+# and listing it takes minutes, none of which are results files.
+RESULTS_SEARCH_DIRS = ("baseline", "upgrades", "upgrades/upgrade=*", "")
 
 # Anchored to the whole file name so a partition file can't be mistaken for a results
 # file -- "group0.parquet" contains the substring "up0", and "group00.parquet" contains
@@ -78,7 +79,7 @@ def export_metadata_and_annual_results(raw_results_dir: str,
                                        rename_upgrades_path: str | None = None,
                                        allocation_seed: int | None = DEFAULT_ALLOCATION_SEED,
                                        null_building_threshold: float = DEFAULT_NULL_BUILDING_THRESHOLD,
-                                       sampling_region_version: str = "v3",
+                                       sampling_region_version: str = "v7",
                                        ) -> None:
     """
     Export metadata and annual results for the given raw BuildStockBatch results.
@@ -331,7 +332,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--sampling_region_version",
-        default="v3",
+        default="v7",
         help=(
             "Version of sampling_regions_<version>.json to join on (stratified sampler only); "
             "must match the Sampling Region.tsv the sample was drawn with"

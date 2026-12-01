@@ -199,20 +199,38 @@ def test_state_aggregation_averages_emissions_over_the_regions_housing_units():
     ]
 
 
+def test_housing_units_without_a_gea_region_keep_null_emissions():
+    """AK has no GEA region, so its housing units' electricity and total emissions are null, not 0."""
+    alloc_wts = make_alloc_wts_plus_bills().with_columns(
+        pl.Series(ELEC_EMISSIONS, [None, None, 1000.0, 2000.0], dtype=pl.Float64)
+    )
+    by_state = aggregate_allocated_weights_to_geography(alloc_wts, geographic_aggregation_levels=["in.state"])
+    by_tract = aggregate_allocated_weights_to_geography(
+        alloc_wts, geographic_aggregation_levels=["in.nhgis_tract_gisjoin"]
+    )
+
+    assert by_state.collect().sort(["bldg_id", "in.state"]).select(["bldg_id", "in.state", ELEC_EMISSIONS]).rows() == [
+        (1, "AK", None),
+        (1, "WA", 1000.0),
+        (2, "WA", 2000.0),
+    ]
+    assert by_tract.collect().sort("in.nhgis_tract_gisjoin")[ELEC_EMISSIONS].to_list() == [None, None, 1000.0, 2000.0]
+
+
 def test_per_region_emissions_columns_are_dropped_from_the_simulation_outputs():
     sim_outs = pl.DataFrame(
         {
             "bldg_id": [1],
             "out.emissions.electricity.lrmer_mid_case_25_miso_central..co2e_kg": [1.0],
             "out.emissions_reduction.electricity.lrmer_mid_case_25_miso_central..co2e_kg": [0.5],
-            "out.emissions.natural_gas.total..co2e_kg": [2.0],
+            "out.emissions.natural_gas..co2e_kg": [2.0],
             "out.electricity.total.energy_consumption..kwh": [100.0],
         }
     ).lazy()
     kept = drop_gea_region_emissions_columns(sim_outs).collect_schema().names()
     assert kept == [
         "bldg_id",
-        "out.emissions.natural_gas.total..co2e_kg",
+        "out.emissions.natural_gas..co2e_kg",
         "out.electricity.total.energy_consumption..kwh",
     ]
 
@@ -230,8 +248,13 @@ def test_only_the_generic_emissions_columns_are_flagged_for_publication():
     assert len(scenarios) == 15
     for scenario in scenarios:
         for kind in ("emissions", "emissions_reduction"):
-            for fuel in ("electricity", "total"):
-                assert f"out.{kind}.{fuel}.{scenario}..co2e_kg" in published
+            assert f"out.{kind}.electricity.{scenario}..co2e_kg" in published
+            assert f"calc.{kind}.total_with_{scenario}..co2e_kg" in published
+            assert f"calc.weighted.{kind}.total_with_{scenario}..co2e_mmt" in published
+    for kind in ("emissions", "emissions_reduction"):
+        for fuel in ("natural_gas", "fuel_oil", "propane"):
+            assert f"out.{kind}.{fuel}..co2e_kg" in published
+            assert f"calc.weighted.{kind}.{fuel}..co2e_mmt" in published
     # The per-region columns must still be imported, the emissions step is built on them
     imported = {m["published_name"] for m in get_col_maps() if m["import_from_raw"] == "yes"}
     assert "out.emissions.electricity.lrmer_mid_case_25_miso_central..co2e_kg" in imported
