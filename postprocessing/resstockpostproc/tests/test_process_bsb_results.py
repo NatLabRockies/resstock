@@ -111,9 +111,42 @@ def test_timeseries_subtree_is_never_listed(tmp_path, monkeypatch):
     # Relative to raw_dir -- tmp_path itself is named after this test.
     globbed = [path.split("/raw/", 1)[-1] for path in listed]
     assert not any("timeseries" in pattern for pattern in globbed), globbed
-    assert all("*" not in pattern.split("results_up")[0] for pattern in globbed), (
+    # A single-level wildcard (upgrades/upgrade=*) is fine; ** would walk timeseries/.
+    assert not any("**" in pattern for pattern in globbed), (
         f"discovery must not use a recursive wildcard: {globbed}"
     )
+    assert not any(pattern.startswith("*") for pattern in globbed), (
+        f"a leading wildcard would match timeseries/: {globbed}"
+    )
+
+
+def test_upgrades_found_in_bsb_s3_layout(tmp_path, monkeypatch):
+    """BuildStockBatch's S3 upload nests each upgrade at upgrades/upgrade=N/results_upNN.parquet."""
+    raw_dir = tmp_path / "raw"
+    (raw_dir / "baseline").mkdir(parents=True)
+    (raw_dir / "baseline" / "results_up00.parquet").touch()
+    for up_id in (1, 12):
+        up_dir = raw_dir / "upgrades" / f"upgrade={up_id}"
+        up_dir.mkdir(parents=True)
+        (up_dir / f"results_up{up_id:02d}.parquet").touch()
+    _write_timeseries_partitions(raw_dir)
+
+    fs_cls = type(setup_fsspec_filesystem(str(raw_dir))["fs"])
+    found = []
+    real_glob = fs_cls.glob
+
+    def recording_glob(self, path, **kw):
+        matches = real_glob(self, path, **kw)
+        found.extend(matches)
+        return matches
+
+    monkeypatch.setattr(fs_cls, "glob", recording_glob)
+
+    # Fails later (the touched files aren't real parquet); discovery itself is what's asserted.
+    with pytest.raises(Exception):
+        export_metadata_and_annual_results(str(raw_dir), str(tmp_path / "out"))
+
+    assert sorted(parse_upgrade_id(f) for f in found) == [0, 1, 12]
 
 
 @pytest.mark.parametrize("layout_dir", ["baseline", "upgrades", ""])
