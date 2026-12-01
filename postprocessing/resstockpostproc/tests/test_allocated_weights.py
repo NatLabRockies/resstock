@@ -656,11 +656,11 @@ def test_allocated_weights_plus_bills_carry_the_allocated_states_bills(tmp_path)
         (2, "WA", 900.0, 90.0),
     ]
 
-    # Partitioned one file per state, named after the upgrade and state
+    # Partitioned by state, one file per state and sampling region, named after all three
     state_files = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*plus_bills*.parquet"))
     assert state_files == [
-        "cached_allocated_weights_plus_bills/upgrade=1/state=AK/cached_allocated_weights_plus_bills_upgrade1_AK.parquet",
-        "cached_allocated_weights_plus_bills/upgrade=1/state=WA/cached_allocated_weights_plus_bills_upgrade1_WA.parquet",
+        "cached_allocated_weights_plus_bills/upgrade=1/state=AK/cached_allocated_weights_plus_bills_upgrade1_AK_region9.parquet",
+        "cached_allocated_weights_plus_bills/upgrade=1/state=WA/cached_allocated_weights_plus_bills_upgrade1_WA_region9.parquet",
     ]
 
 
@@ -692,9 +692,9 @@ def test_a_state_written_as_several_files_keeps_every_housing_unit(tmp_path, mon
     )
     wa_files = sorted(p.name for p in (tmp_path / "cached_allocated_weights_plus_bills/upgrade=1/state=WA").iterdir())
     assert wa_files == [
-        "cached_allocated_weights_plus_bills_upgrade1_WA.parquet",
-        "cached_allocated_weights_plus_bills_upgrade1_WA_1.parquet",
-        "cached_allocated_weights_plus_bills_upgrade1_WA_2.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_1.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_2.parquet",
     ]
 
 
@@ -793,15 +793,20 @@ GENERIC_EMISSIONS_COLS = sorted(
 
 
 def make_region_emissions_sim_outs() -> pl.DataFrame:
-    """Building 1 run under MISO Central and PJM West, 2 under PJM West only, 3 under neither (AK)."""
+    """Building 1 run under MISO Central and PJM West, 2 under PJM West only, 3 under neither (AK).
+
+    As in real outputs, the total emissions are filled in for every region, carrying only the
+    fossil fuel emissions for the regions a building was not run under.
+    """
     by_region = {
         "miso_central": [3000.0, None, None],
         "pjm_west": [3500.0, 4000.0, None],
     }
+    fossil_fuels = [100.0, 100.0, 100.0]
     cols = {}
     for region, values in by_region.items():
         cols[_emissions_col(region)] = values
-        cols[_emissions_col(region, "total")] = [v + 100.0 if v is not None else None for v in values]
+        cols[_emissions_col(region, "total")] = [(v or 0.0) + ff for v, ff in zip(values, fossil_fuels)]
         cols[_emissions_col(region, reduction=True)] = [v / 10 if v is not None else None for v in values]
     return pl.DataFrame(
         {

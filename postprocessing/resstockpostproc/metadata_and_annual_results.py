@@ -28,6 +28,13 @@ from resstockpostproc.allocated_weights import (
     gea_region_emissions_columns,
     get_allocated_weights_plus_util_bills_for_upgrade,
 )
+from resstockpostproc.represented_income import (
+    HOUSEHOLD_INCOME_COL,
+    REPRESENTATIVE_INCOME_COL,
+    REPRESENTED_INCOME_COLS,
+    add_energy_burden,
+    rename_simulated_income_columns,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +82,7 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
     cost_cols = [col for col in alloc_wts.collect_schema().names() if col.startswith(UTILITY_BILL_COL_PREFIX)]
 
     # Likewise the emissions (and emissions reduction) of each housing unit's allocated GEA
-    # region, see add_gea_region_emissions. Absent for a run without a "Sampling Region"
+    # region, see join_gea_region_emissions. Absent for a run without a "Sampling Region"
     # emissions scenario.
     emissions_cols = [col for col in alloc_wts.collect_schema().names() if EMISSIONS_COL_PATTERN.match(col)]
 
@@ -99,6 +106,16 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
         mean = (pl.col(col) * pl.col("weight")).sum() / weight_sum
         return pl.when(pl.col(col).is_not_null().any()).then(mean).otherwise(None).alias(col)
 
+    # The income bins of the households each housing unit holds, see represented_income. Each
+    # building's housing units are split by these as well as by geography, so every row describes
+    # households that share them, and their incomes are averaged, weighted by housing units, into
+    # in.representative_income. Vacant units are binned Not Available and have no income, so it
+    # is null on their rows. Absent from caches written before represented income was added, in
+    # which case rows are split by geography only and the simulated income is all there is.
+    alloc_names = alloc_wts.collect_schema().names()
+    income_group_cols = [pl.col(c) for c in REPRESENTED_INCOME_COLS if c in alloc_names]
+    income_cols = [HOUSEHOLD_INCOME_COL] if HOUSEHOLD_INCOME_COL in alloc_names else []
+
     wtd_agg_outs = alloc_wts.select(
         [
             pl.col("weight"),
@@ -107,6 +124,8 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
             # pl.col("in.sqft..ft2")
         ]
         + geo_agg_cols
+        + income_group_cols
+        + income_cols
         + cost_cols
         + emissions_cols
     ).group_by(
@@ -115,8 +134,10 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
             pl.col("bldg_id")
         ]
         + geo_agg_cols
+        + income_group_cols
     ).agg(
         [weight_sum]
+        + [wtd_mean_or_null(col).round(0).alias(REPRESENTATIVE_INCOME_COL) for col in income_cols]
         + [((pl.col(col) * pl.col("weight")).sum() / weight_sum).round(2).alias(col) for col in cost_cols]
         + [wtd_mean_or_null(col) for col in emissions_cols]
         # + [pl.col(["in.sqft..ft2"]).first()]
@@ -246,9 +267,10 @@ def _process_and_write_geo_data(output_dir, geog_agg_alloc_wts, sim_outs, geo_ke
                 # TODO wide = add_cejst_columns(wide)
                 # TODO wide = add_ejscreen_columns(wide)
 
-            # Add income and burden columns based on the assigned geography
-            # TODO Calculate the income and burden columns based on the assigned geography
-            # geog_results = add_income_and_burden(geog_results)
+            # Energy burden of the households each row represents, from the row's average income
+            # (in.representative_income, from aggregate_allocated_weights_to_geography)
+            if REPRESENTATIVE_INCOME_COL in geog_agg_alloc_wts.columns:
+                geog_results = add_energy_burden(geog_results)
 
             # Collect the results for this slice of this geography
             geog_results = geog_results.collect().sort(by="bldg_id")
@@ -346,6 +368,19 @@ def export_metadata_and_annual_results_for_upgrade(
 
     # Get the allocated weights plus utility bills for the upgrade
     up_alloc_wts_plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
+
+    # The simulated building's income columns publish as in.as_simulated_*; the plain names are
+    # the represented households' income, which arrives with the allocated weights. A cache
+    # written before represented income was added carries none, and the simulated columns keep
+    # their plain names.
+    if HOUSEHOLD_INCOME_COL in up_alloc_wts_plus_bills.collect_schema().names():
+        up_sim_outs = rename_simulated_income_columns(up_sim_outs)
+    else:
+        logger.warning(
+            "The allocated weights plus bills carry no household income (cached before represented "
+            "income was added); publishing the simulated income columns under their plain names. "
+            "Rerun create_allocated_weights_plus_util_bills_for_upgrade to publish represented income."
+        )
 
     # Pre-warm the cached lookup tables from the main thread. lru_cache doesn't
     # lock during computation, so without this the first batch of worker threads

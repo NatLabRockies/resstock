@@ -3,8 +3,8 @@ import datetime
 import json
 import logging
 import numpy as np
-from collections.abc import Iterator, Sequence
-from functools import lru_cache
+from collections.abc import Callable, Iterator, Sequence
+from functools import lru_cache, partial
 from pathlib import Path
 import polars as pl
 import re
@@ -14,6 +14,15 @@ import zlib
 
 
 from resstockpostproc.simulation_outputs import get_cached_simulation_outputs_for_upgrade
+from resstockpostproc.represented_income import (
+    COUNTY_INCOME_LIMITS_FILE,
+    HOUSEHOLD_INCOME_FILE,
+    TRUTH_DATA_PREFIX,
+    add_represented_income,
+    check_county_income_limits,
+    check_household_income,
+    check_represented_income_coverage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1424,21 +1433,32 @@ def _check_column_groups_match(groups: dict[str, dict[str, str]], key_desc: str,
 
 
 def _unpivot_column_groups(
-    sim_outs: pl.LazyFrame, groups: dict[str, dict[str, str]], key_col: str, key_dtype: pl.DataType
+    sim_outs: pl.LazyFrame,
+    groups: dict[str, dict[str, str]],
+    key_col: str,
+    key_dtype: pl.DataType,
+    is_presence_col: Callable[[str], bool] | None = None,
 ) -> pl.LazyFrame:
     """Reshape groups of columns, one group per key, to one row per building and key.
 
-    A building's rows for keys whose columns are all null are dropped: the outputs hold nulls
-    for the states or regions the building was not run under.
+    A building's rows for keys whose presence columns are all null are dropped: the outputs hold
+    nulls for the states or regions the building was not run under.
 
     Args:
         sim_outs: Cached simulation outputs for one upgrade
         groups: Key -> {source column: renamed column}, every key renaming to the same columns
         key_col: Name of the column the key is written to
         key_dtype: Dtype to give the key column
+        is_presence_col: Picks, by renamed column name, the columns that are null exactly when
+            the building was not run under the key. Defaults to every column. Needed where some
+            columns carry values under every key, such as the total emissions, which hold the
+            fossil fuel emissions even for regions the building was not run under.
 
     Returns:
         LazyFrame with bldg_id, key_col and the renamed columns
+
+    Raises:
+        ValueError: If is_presence_col picks none of a key's columns
     """
 
     frames = []
@@ -1446,10 +1466,13 @@ def _unpivot_column_groups(
         # Same column order in every frame, so they concatenate
         renames = sorted(cols.items(), key=lambda src_dst: src_dst[1])
         dst_cols = [dst for _, dst in renames]
+        presence_cols = [col for col in dst_cols if is_presence_col is None or is_presence_col(col)]
+        if not presence_cols:
+            raise ValueError(f"None of the {key} columns mark which buildings were run under it: {dst_cols[:10]}")
         frame = sim_outs.select(
             [pl.col("bldg_id"), pl.lit(key).cast(key_dtype).alias(key_col)]
             + [pl.col(src).alias(dst) for src, dst in renames]
-        ).filter(pl.any_horizontal(pl.col(dst_cols).is_not_null()))
+        ).filter(pl.any_horizontal(pl.col(presence_cols).is_not_null()))
         frames.append(frame)
 
     return pl.concat(frames, how="vertical")
@@ -1512,6 +1535,8 @@ COUNTY_GISJOIN_ALIASES = {"G4601130": "G4601020", "G0201580": "G0202700"}
 # calc.emissions.total_with_lrmer_mid_case_25_miso_central..co2e_kg (see fix_all_fuels_emissions).
 EMISSIONS_COL_PATTERN = re.compile(r"^(out|calc)\.(emissions|emissions_reduction)\..+\.\.co2e_kg$")
 EMISSIONS_COL_SUFFIX = "..co2e_kg"
+# The emissions columns that are null for the regions a building was not run under
+EMISSIONS_ELECTRICITY_COL_PREFIX = "out.emissions.electricity."
 
 
 @lru_cache(maxsize=1)
@@ -1617,7 +1642,15 @@ def unpivot_gea_region_emissions(
     if not by_region:
         return None
 
-    return _unpivot_column_groups(sim_outs, by_region, GEA_REGION_COL, region_dtype)
+    # Only the electricity emissions depend on the region. The total emissions also carry the
+    # fossil fuels, so they are filled in for every region whether or not the building was run under it.
+    return _unpivot_column_groups(
+        sim_outs,
+        by_region,
+        GEA_REGION_COL,
+        region_dtype,
+        is_presence_col=lambda col: col.startswith(EMISSIONS_ELECTRICITY_COL_PREFIX),
+    )
 
 
 def check_allocated_pairs_are_covered(
@@ -1664,9 +1697,13 @@ def check_allocated_pairs_are_covered(
         )
 
 
-def add_gea_region_emissions(
-    alloc_wts: pl.LazyFrame, sim_outs: pl.LazyFrame, upgrade_id: int
-) -> pl.LazyFrame:
+def _with_gea_region(alloc_wts: pl.LazyFrame) -> pl.LazyFrame:
+    """Add each housing unit's GEA region, the in.cambium_grid_region of its allocated county."""
+
+    return alloc_wts.join(load_county_gea_regions().lazy(), on="in.nhgis_county_gisjoin", how="left")
+
+
+def join_gea_region_emissions(alloc_wts: pl.LazyFrame, emissions: pl.DataFrame) -> pl.LazyFrame:
     """Join the emissions of each housing unit's allocated GEA region onto the allocated weights.
 
     The housing unit's GEA region comes from its allocated county, and the building's emissions
@@ -1675,13 +1712,33 @@ def add_gea_region_emissions(
     GEA region ("None": AK, HI) get null emissions.
 
     Args:
+        alloc_wts: The allocated weights, or any part of them
+        emissions: The unpivoted emissions from prepare_gea_region_emissions
+
+    Returns:
+        The allocated weights with in.cambium_grid_region and the emissions columns added
+    """
+
+    return _with_gea_region(alloc_wts).join(emissions.lazy(), on=["bldg_id", GEA_REGION_COL], how="left")
+
+
+def prepare_gea_region_emissions(
+    alloc_wts: pl.LazyFrame, sim_outs: pl.LazyFrame, upgrade_id: int
+) -> pl.DataFrame | None:
+    """Unpivot the per-GEA-region emissions and check they cover every allocated housing unit.
+
+    Done once over the whole allocation; join_gea_region_emissions then joins the result onto
+    each part of the allocated weights in turn.
+
+    Args:
         alloc_wts: The allocated weights
         sim_outs: Cached simulation outputs for one upgrade
         upgrade_id: The upgrade the outputs are for
 
     Returns:
-        The allocated weights with in.cambium_grid_region and the emissions
-        columns added, or unchanged when the outputs carry no per-region emissions columns
+        The emissions, one row per building and region it was run under (see
+        unpivot_gea_region_emissions), or None when the outputs carry no per-region emissions
+        columns or the allocated weights carry no county to place housing units in a region
 
     Raises:
         ValueError: If an allocated county has no GEA region, or a housing unit was allocated to a
@@ -1694,7 +1751,7 @@ def add_gea_region_emissions(
             f"Simulation outputs for upgrade {upgrade_id} carry no per-GEA-region emissions columns "
             "(no 'Sampling Region' emissions scenario); caching the allocated weights without them"
         )
-        return alloc_wts
+        return None
 
     alloc_schema = alloc_wts.collect_schema()
     if "in.nhgis_county_gisjoin" not in alloc_schema:
@@ -1704,13 +1761,11 @@ def add_gea_region_emissions(
             "the allocated weights have no in.nhgis_county_gisjoin to place housing units in a region; "
             "caching the allocated weights without emissions"
         )
-        return alloc_wts
+        return None
 
     # Place each housing unit in its county's GEA region. Every allocated county must have one,
     # or its housing units would be published with no emissions.
-    alloc_wts = alloc_wts.join(
-        load_county_gea_regions().lazy(), on="in.nhgis_county_gisjoin", how="left"
-    )
+    alloc_wts = _with_gea_region(alloc_wts)
     unmapped = (
         alloc_wts.filter(pl.col(GEA_REGION_COL).is_null())
         .select("in.nhgis_county_gisjoin")
@@ -1741,7 +1796,57 @@ def add_gea_region_emissions(
         verb="run under",
     )
 
-    return alloc_wts.join(emissions.lazy(), on=["bldg_id", GEA_REGION_COL], how="left")
+    return emissions
+
+
+def _allocated_weights_files_by_region(output_dir: FsspecOutputDir) -> dict[str, list[str]]:
+    """List the allocated weights cache files, by the sampling region whose partition holds them.
+
+    Args:
+        output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem
+
+    Returns:
+        Sampling region id -> the paths of its files, in the form polars' scan calls expect
+
+    Raises:
+        FileNotFoundError: If the cache holds no files
+    """
+
+    cached_wts_dir = _polars_path(output_dir, ALLOCATED_WEIGHTS_DIR)
+    on_s3 = isinstance(output_dir["fs"], s3fs.S3FileSystem)
+    output_dir["fs"].invalidate_cache()
+    by_region: dict[str, list[str]] = {}
+    for path in sorted(output_dir["fs"].glob(f"{cached_wts_dir}/{SAMPLING_REGION_PARTITION}=*/*.parquet")):
+        partition = path.replace("\\", "/").split("/")[-2]
+        region_id = partition.removeprefix(f"{SAMPLING_REGION_PARTITION}=")
+        by_region.setdefault(region_id, []).append(f"s3://{path}" if on_s3 and not path.startswith("s3://") else path)
+    if not by_region:
+        raise FileNotFoundError(
+            f"Cannot load allocated weights from {cached_wts_dir}, call create_allocated_weights() first."
+        )
+    return by_region
+
+
+def load_represented_income_truth_files(output_dir: FsspecOutputDir) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Load the household income and county income limits truth files, downloading them if absent.
+
+    Args:
+        output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem
+
+    Returns:
+        The household income and county income limits, checked and shaped for
+        add_represented_income
+    """
+
+    tables = []
+    for file_name, file_desc in [
+        (HOUSEHOLD_INCOME_FILE, "Household income file"),
+        (COUNTY_INCOME_LIMITS_FILE, "County income limits file"),
+    ]:
+        path = _ensure_truth_file(output_dir, file_name, f"{TRUTH_DATA_PREFIX}/{file_name}", file_desc)
+        with output_dir["fs"].open(path, "rb") as f:
+            tables.append(pl.read_parquet(f))
+    return check_household_income(tables[0]), check_county_income_limits(tables[1])
 
 
 def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id) -> None:
@@ -1771,16 +1876,22 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
 
     The result is cached under cached_allocated_weights_plus_bills/upgrade=<id>/state=<ST>/ and
     read back with get_allocated_weights_plus_util_bills_for_upgrade(), which recovers upgrade
-    and state from the directory names so the export can read one state at a time. The
-    allocated weights are never collected: at one row per housing unit the join is streamed
-    straight into the partitioned sink.
+    and state from the directory names so the export can read one state at a time. Each state
+    directory holds a file per sampling region, as the cache is written one sampling region at a
+    time: polars' streaming join holds about as much memory as it outputs (around 1 GB per
+    million rows with the emissions joined on), so the whole allocation, at one row per housing
+    unit, cannot be joined in a single pass.
 
     A run without per-state bill columns (no "Sampling Region" bill scenario) is cached without
     bills, with a warning, so the rest of the export can still run.
 
     Emissions are handled the same way, keyed on the Cambium GEA region of the housing unit's
-    allocated county instead of its state: see add_gea_region_emissions. Those housing units
+    allocated county instead of its state: see join_gea_region_emissions. Those housing units
     also carry in.cambium_grid_region.
+
+    Each housing unit also carries its household's income (household_income) and the income
+    bins it falls in, joined on by household_id from the household income truth file: see
+    represented_income.add_represented_income.
 
     Args:
         output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem
@@ -1788,7 +1899,8 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
 
     Raises:
         ValueError: If a housing unit was allocated to a state its building was not billed under,
-            or to a GEA region its building was not run under
+            or to a GEA region its building was not run under, or an occupied housing unit has
+            no household income
     """
 
     logger.info(f"Creating allocated weights plus bills for upgrade {upgrade_id}")
@@ -1798,9 +1910,9 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     sim_outs = get_cached_simulation_outputs_for_upgrade(output_dir, upgrade_id)
 
     # Read the cached allocated weights. Kept lazy: at one row per housing unit this is
-    # around 18 GB in memory, and all that is done to it here is a join against a frame of a few
-    # million rows and a repartition by state. The upgrade id is not added as a column, it is
-    # read back off the upgrade= directory.
+    # around 18 GB in memory. Only narrow passes are made over the whole of it, for the checks;
+    # the joins are done one sampling region at a time below. The upgrade id is not added as a
+    # column, it is read back off the upgrade= directory.
     alloc_wts = get_cached_allocated_weights(output_dir)
     alloc_schema = alloc_wts.collect_schema()
 
@@ -1812,7 +1924,6 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
             f"Simulation outputs for upgrade {upgrade_id} carry no per-state utility bill columns "
             "(no 'Sampling Region' bill scenario); caching the allocated weights without bills"
         )
-        alloc_wts_plus_bills = alloc_wts
     else:
         bills = bills.with_columns(pl.col("bldg_id").cast(alloc_schema["bldg_id"])).collect(engine="streaming")
         bill_cols = [col for col in bills.columns if col.startswith(UTILITY_BILL_COL_PREFIX)]
@@ -1833,26 +1944,35 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
             verb="billed under",
         )
 
-        # Join the allocated state's bills onto each housing unit
-        alloc_wts_plus_bills = alloc_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
+    # And the emissions of each housing unit's allocated county's GEA region
+    emissions = prepare_gea_region_emissions(alloc_wts, sim_outs, upgrade_id)
 
-    # And the emissions of its allocated county's GEA region
-    alloc_wts_plus_bills = add_gea_region_emissions(alloc_wts_plus_bills, sim_outs, upgrade_id)
+    # And the income of the household each housing unit holds, binned as the housing
+    # characteristics bin it, so the export can publish the income of the households a building
+    # represents rather than the one it was simulated with. See represented_income. The quota
+    # sampler's allocated weights carry no catalogue households, so there is nothing to join.
+    if "household_id" in alloc_schema:
+        household_income, county_income_limits = load_represented_income_truth_files(output_dir)
+        check_represented_income_coverage(add_represented_income(alloc_wts, household_income, county_income_limits))
+    else:
+        household_income = county_income_limits = None
+        logger.warning(
+            "The allocated weights carry no household_id (not allocated to catalogue households); "
+            "caching them without represented income, so the simulated income is published"
+        )
 
     # Where the results will be cached
     alloc_wts_bills_dir = _polars_path(output_dir, ALLOCATED_WEIGHTS_PLUS_BILLS_DIR, f"upgrade={upgrade_id}")
 
     # Write to parquet, hive partitioned on upgrade and state to make later processing faster.
-    # Streamed rather than collected and grouped: collecting would hold the whole allocation
-    # and grouping it would hold a second copy of it alongside, for what is a repartition.
     # The upgrade and state columns are recovered from the directory names on read.
     logger.info(f"Caching allocated weights plus bills for upgrade {upgrade_id} to: {alloc_wts_bills_dir}")
 
-    def state_file_path(args) -> str:
+    def state_file_path(region_id: str, args) -> str:
         state_abbv = args.partition_keys.row(0)[0]
         return (
             f"state={state_abbv}/"
-            f"cached_allocated_weights_plus_bills_upgrade{upgrade_id}_{state_abbv}"
+            f"cached_allocated_weights_plus_bills_upgrade{upgrade_id}_{state_abbv}_region{region_id}"
             f"{_file_index_suffix(args.index_in_partition)}.parquet"
         )
 
@@ -1863,17 +1983,34 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
         output_dir["fs"].rm(alloc_wts_bills_dir, recursive=True)
         output_dir["fs"].invalidate_cache()
 
-    alloc_wts_plus_bills.sink_parquet(
-        pl.PartitionBy(
-            f"{alloc_wts_bills_dir}/",
-            key="in.state",
-            include_key=True,
-            file_path_provider=state_file_path,
-        ),
-        compression="zstd",
-        storage_options=output_dir["storage_options"],
-        mkdir=True,
-    )
+    # One sampling region at a time, so only that region's rows are joined and held at once.
+    # A region can span states, so each is still partitioned by state.
+    files_by_region = _allocated_weights_files_by_region(output_dir)
+    for i, (region_id, region_files) in enumerate(sorted(files_by_region.items()), start=1):
+        region_wts = pl.scan_parquet(
+            region_files, hive_partitioning=False, storage_options=output_dir["storage_options"]
+        )
+        if bills is not None:
+            # The allocated state's bills onto each housing unit
+            region_wts = region_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
+        if emissions is not None:
+            region_wts = join_gea_region_emissions(region_wts, emissions)
+        if household_income is not None:
+            region_wts = add_represented_income(region_wts, household_income, county_income_limits)
+
+        region_wts.sink_parquet(
+            pl.PartitionBy(
+                f"{alloc_wts_bills_dir}/",
+                key="in.state",
+                include_key=True,
+                file_path_provider=partial(state_file_path, region_id),
+            ),
+            compression="zstd",
+            storage_options=output_dir["storage_options"],
+            mkdir=True,
+        )
+        if i % 20 == 0 or i == len(files_by_region):
+            logger.info(f"Cached allocated weights plus bills for {i} of {len(files_by_region)} sampling regions")
     # Every join above is a left join on a unique key, so the cache holds one row per allocated row
     check_partitioned_row_count(
         output_dir,
