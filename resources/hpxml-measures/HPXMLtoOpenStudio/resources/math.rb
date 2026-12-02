@@ -134,6 +134,24 @@ module MathTools
     return z
   end
 
+  # Calculates the result of an exponent polynomial with independent variable
+  # x and a list of coefficients, c:
+  #
+  # z = c[1] + c[2]*x**c[3]
+  #
+  # @param x [Double] independent variable 1
+  # @param c [Array<Double>] list of 3 coefficients
+  # @return [Double] result of exponent polynomial
+  def self.exponent(x, c)
+    if c.size != 3
+      fail 'Error: There must be 3 coefficients in an exponent polynomial'
+    end
+
+    z = c[0] + c[1] * x**c[2]
+
+    return z
+  end
+
   # Calculates the overlap distance of two 1D line segments.
   #
   # @param min1 [Double] min value of line 1
