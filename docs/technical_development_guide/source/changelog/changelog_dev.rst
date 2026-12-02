@@ -8,7 +8,7 @@ Development Changelog
 
     .. change::
         :tags: software, hvac, bugfix
-        :pullreq: TBD
+        :pullreq: 1578
 
         **Date**: 2026-12-02
 
