@@ -431,6 +431,8 @@ class HPXMLtoOpenStudioWaterHeaterTest < Minitest::Test
   def test_desuperheater_gshp
     ['base-dhw-desuperheater-ghp.xml',
      'base-dhw-desuperheater-ghp-experimental.xml'].each do |hpxml_name|
+      next if hpxml_name.include?('experimental') # Experimental GHP model temporarily disabled
+
       args_hash = {}
       args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, hpxml_name))
       model, _hpxml, hpxml_bldg = _test_measure(args_hash)
@@ -1111,7 +1113,7 @@ class HPXMLtoOpenStudioWaterHeaterTest < Minitest::Test
     # Expected value
     tank_volume = UnitConversions.convert(water_heating_system.tank_volume * 0.9, 'gal', 'm^3') # convert to actual volume
     fuel = EPlus.fuel_type(water_heating_system.fuel_type)
-    u =  0.1081
+    u = 0.1081
     ther_eff = 1.0
     cop = 3.29
     tank_height = 2.3495

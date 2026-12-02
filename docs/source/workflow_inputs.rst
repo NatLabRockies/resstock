@@ -72,7 +72,7 @@ These features may require shorter timesteps, allow more sophisticated simulatio
   .. [#] HeatPumpBackupCapacityIncrement is currently only allowed with a 1 minute timestep.
   .. [#] HeatPumpBackupCapacityIncrement allows modeling multi-stage electric heat pump backup with time-based staging.
          If not provided, the heat pump backup is modeled with a single stage.
-  .. [#] GroundToAirHeatPumpModelType choices are "standard" and "experimental".
+  .. [#] Only GroundToAirHeatPumpModelType choice is "standard"; "experimental" is currently disabled.
   .. [#] Use "standard" for standard ground-to-air heat pump modeling.
          Use "experimental" for an improved model that better accounts for coil staging.
 
@@ -846,8 +846,8 @@ Additional inputs for ACCA Manual J design loads, used for sizing HVAC equipment
   .. [#] DailyTemperatureRange choices are "low", "medium", or "high".
   .. [#] If DailyTemperatureRange not provided, the cooling drybulb temperature range is obtained from the DESIGN CONDITIONS header section inside the EPW weather file.
          If not available in the EPW header, it is calculated from the 8760 hourly temperatures in the EPW.
-  .. [#] Any heating setpoint other than 70F is not in compliance with Manual J.
-  .. [#] Any cooling setpoint other than 75F is not in compliance with Manual J.
+  .. [#] According to Manual J, a heating setpoint of 70F is mandatory, unless superseded by a code, regulation, or documented health requirement.
+  .. [#] According to Manual J, a cooling setpoint of 75F is mandatory, unless superseded by a code, regulation, or documented health requirement.
   .. [#] If HumiditySetpoint not provided, defaults to 0.45 in a dry climate, otherwise 0.5.
   .. [#] If HumidityDifference not provided, it is calculated from the other inputs/defaults and the cooling humidity ratio.
          The cooling humidity ratio is calculated from the DESIGN CONDITIONS header section inside the EPW weather file or, if not available, the 8760 hourly temperatures in the EPW.

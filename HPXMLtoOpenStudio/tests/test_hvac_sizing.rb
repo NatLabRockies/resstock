@@ -1894,6 +1894,8 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     ghp_filenames = ['base-hvac-ground-to-air-heat-pump-1-speed.xml',
                      'base-hvac-ground-to-air-heat-pump-1-speed-experimental.xml']
     ghp_filenames.each do |ghp_filename|
+      next if ghp_filename.include?('experimental') # Experimental GHP model temporarily disabled
+
       # Base case
       hpxml, _hpxml_bldg = _create_hpxml(ghp_filename)
       XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
