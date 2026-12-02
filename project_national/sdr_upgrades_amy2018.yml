@@ -258,6 +258,34 @@ workflow_generator:
 
 references:
   ### -- Anchors not dependent on other anchors -- ###
+  # DOE regional standards for split-system central AC (10 CFR 430.32(c), effective 2023-01-01):
+  # Southeast + Southwest require SEER2 14.3; North requires SEER2 13.4
+  southern_states: &southern_states
+    or:
+      # Southeast
+      - State|AL
+      - State|AR
+      - State|DE
+      - State|DC
+      - State|FL
+      - State|GA
+      - State|HI
+      - State|KY
+      - State|LA
+      - State|MD
+      - State|MS
+      - State|NC
+      - State|OK
+      - State|SC
+      - State|TN
+      - State|TX
+      - State|VA
+      # Southwest
+      - State|AZ
+      - State|CA
+      - State|NV
+      - State|NM
+
   attic_insulation_cz1_sf: &attic_insulation_cz1_sf
     option: Insulation Ceiling|R-49
     apply_logic:
@@ -547,6 +575,9 @@ references:
     option: Water Heater Efficiency|High Efficiency Natural Gas Tankless, Condensing
 
   ### -- Anchors dependent on other anchors -- ###
+  northern_states: &northern_states
+    not: *southern_states
+
   dual_speed_ducted_ghp: &dual_speed_ducted_ghp
       option: HVAC Heating Efficiency|GSHP, EER 20.5, COP 4.0
       apply_logic: *ducted_ashp_apply_logic
@@ -687,6 +718,23 @@ upgrades:
       - option: Heating Fuel|Natural Gas
         apply_logic:
           - not: Heating Fuel|Natural Gas
+
+      - option: HVAC Cooling Efficiency|AC, SEER2 14.3
+        apply_logic:
+          - *southern_states
+          - or:
+            - HVAC Heating Efficiency|ASHP, SEER2 9.5, 5.8 HSPF2
+            - HVAC Heating Efficiency|ASHP, SEER2 12.4, 6.6 HSPF2
+            - HVAC Heating Efficiency|ASHP, SEER2 14.3, 7.4 HSPF2
+
+      - option: HVAC Cooling Efficiency|AC, SEER2 13.4
+        apply_logic:
+          - *northern_states
+          - or:
+            - HVAC Heating Efficiency|ASHP, SEER2 9.5, 5.8 HSPF2
+            - HVAC Heating Efficiency|ASHP, SEER2 12.4, 6.6 HSPF2
+            - HVAC Heating Efficiency|ASHP, SEER2 14.3, 7.4 HSPF2
+
       - *remove_secondary_ducted_heating
 
   - upgrade_name: Propane Furnace 95% AFUE or Fuel Oil Furnace 88% AFUE
@@ -819,29 +867,7 @@ upgrades:
       # Central AC — SEER2 14.3 for southern states only
       - option: HVAC Cooling Efficiency|AC, SEER2 14.3
         apply_logic:
-          - and:
-            - or:
-              - State|AL
-              - State|AR
-              - State|DE
-              - State|FL
-              - State|GA
-              - State|HI
-              - State|KY
-              - State|LA
-              - State|MD
-              - State|MS
-              - State|NC
-              - State|OK
-              - State|SC
-              - State|TN
-              - State|TX
-              - State|VA
-              - State|DC
-              - State|AZ
-              - State|CA
-              - State|NV
-              - State|NM
+          - *southern_states
           - or:
             - HVAC Cooling Efficiency|AC, SEER2 7.6
             - HVAC Cooling Efficiency|AC, SEER2 9.5
@@ -850,29 +876,7 @@ upgrades:
       # All other states — SEER2 13.4
       - option: HVAC Cooling Efficiency|AC, SEER2 13.4
         apply_logic:
-          - not:
-            - or:
-              - State|AL
-              - State|AR
-              - State|DE
-              - State|FL
-              - State|GA
-              - State|HI
-              - State|KY
-              - State|LA
-              - State|MD
-              - State|MS
-              - State|NC
-              - State|OK
-              - State|SC
-              - State|TN
-              - State|TX
-              - State|VA
-              - State|DC
-              - State|AZ
-              - State|CA
-              - State|NV
-              - State|NM
+          - *northern_states
           - or:
             - HVAC Cooling Efficiency|AC, SEER2 7.6
             - HVAC Cooling Efficiency|AC, SEER2 9.5
@@ -891,34 +895,7 @@ upgrades:
             - HVAC Cooling Efficiency|Room AC, CEER 10.6
 
   ### -- HVAC: Air Source Heat Pumps -- ###
-  - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025
-    package_apply_logic: *fossil_fuel_or_electricity
-    options:
-      - option: HVAC Heating Efficiency|ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate
-        apply_logic: *typical_cold_climate_logic
 
-      - option: HVAC Detailed Performance Data|Cold Climate Heat Pump Ducted
-        apply_logic: *typical_cold_climate_logic
-
-      - option: HVAC Cooling Efficiency|Ducted Heat Pump
-        apply_logic: *typical_cold_climate_logic
-
-      - option: HVAC Cooling Partial Space Conditioning|100% Conditioned
-        apply_logic: *typical_cold_climate_logic
-
-      - option: Heating Fuel|Electricity
-        apply_logic:
-            and:
-              - *typical_cold_climate_logic
-              - not: Heating Fuel|Electricity
-
-      - option: HVAC Heating Type And Fuel|Electricity ASHP
-        apply_logic:
-            and:
-              - *typical_cold_climate_logic
-              - not: HVAC Heating Type And Fuel|Electricity ASHP
-
-      - *remove_secondary_ducted_heating
 
   - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025, Limited
     package_apply_logic: *fossil_fuel_or_electricity
@@ -949,34 +926,65 @@ upgrades:
 
       - *remove_secondary_ducted_heating
 
-  - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025, Existing
-    package_apply_logic: *fossil_fuel_or_electricity
-    options:
-      - option: HVAC Heating Efficiency|ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate, Use Existing System as Backup
-        apply_logic: *typical_cold_climate_logic
+  #   Following two cold climate ASHP iterations are not currently used in SDRs:
+  #
+  # - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025
+  #   package_apply_logic: *fossil_fuel_or_electricity
+  #   options:
+  #     - option: HVAC Heating Efficiency|ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate
+  #       apply_logic: *typical_cold_climate_logic
 
-      - option: HVAC Detailed Performance Data|Cold Climate Heat Pump Ducted
-        apply_logic: *typical_cold_climate_logic
+  #     - option: HVAC Detailed Performance Data|Cold Climate Heat Pump Ducted
+  #       apply_logic: *typical_cold_climate_logic
 
-      - option: HVAC Cooling Efficiency|Ducted Heat Pump
-        apply_logic: *typical_cold_climate_logic
+  #     - option: HVAC Cooling Efficiency|Ducted Heat Pump
+  #       apply_logic: *typical_cold_climate_logic
 
-      - option: HVAC Cooling Partial Space Conditioning|100% Conditioned
-        apply_logic: *typical_cold_climate_logic
+  #     - option: HVAC Cooling Partial Space Conditioning|100% Conditioned
+  #       apply_logic: *typical_cold_climate_logic
 
-      - option: Heating Fuel|Electricity
-        apply_logic:
-            and:
-              - *typical_cold_climate_logic
-              - not: Heating Fuel|Electricity
+  #     - option: Heating Fuel|Electricity
+  #       apply_logic:
+  #           and:
+  #             - *typical_cold_climate_logic
+  #             - not: Heating Fuel|Electricity
 
-      - option: HVAC Heating Type And Fuel|Electricity ASHP
-        apply_logic:
-            and:
-              - *typical_cold_climate_logic
-              - not: HVAC Heating Type And Fuel|Electricity ASHP
+  #     - option: HVAC Heating Type And Fuel|Electricity ASHP
+  #       apply_logic:
+  #           and:
+  #             - *typical_cold_climate_logic
+  #             - not: HVAC Heating Type And Fuel|Electricity ASHP
 
-      - *remove_secondary_ducted_heating
+  #     - *remove_secondary_ducted_heating
+
+  # - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025, Existing
+  #   package_apply_logic: *fossil_fuel_or_electricity
+  #   options:
+  #     - option: HVAC Heating Efficiency|ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate, Use Existing System as Backup
+  #       apply_logic: *typical_cold_climate_logic
+
+  #     - option: HVAC Detailed Performance Data|Cold Climate Heat Pump Ducted
+  #       apply_logic: *typical_cold_climate_logic
+
+  #     - option: HVAC Cooling Efficiency|Ducted Heat Pump
+  #       apply_logic: *typical_cold_climate_logic
+
+  #     - option: HVAC Cooling Partial Space Conditioning|100% Conditioned
+  #       apply_logic: *typical_cold_climate_logic
+
+  #     - option: Heating Fuel|Electricity
+  #       apply_logic:
+  #           and:
+  #             - *typical_cold_climate_logic
+  #             - not: Heating Fuel|Electricity
+
+  #     - option: HVAC Heating Type And Fuel|Electricity ASHP
+  #       apply_logic:
+  #           and:
+  #             - *typical_cold_climate_logic
+  #             - not: HVAC Heating Type And Fuel|Electricity ASHP
+
+  #     - *remove_secondary_ducted_heating
 
   - upgrade_name: Dual Fuel Heat Pump System
     package_apply_logic: *fossil_fuel_or_electricity
