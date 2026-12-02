@@ -204,11 +204,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     expected_fan_power_fractions = expected_fan_cfm_fractions.map { |cfm_fraction| cfm_fraction**2.75 }
     unitary_system = model.getAirLoopHVACUnitarySystems[0]
     fan = unitary_system.supplyFan.get.to_FanSystemModel.get
-    fan.speeds.map { |speed| speed.flowFraction }.sort.each_with_index do |ff, i|
-      assert_in_epsilon(ff, expected_fan_cfm_fractions[i])
-    end
-    fan.speeds.map { |speed| speed.electricPowerFraction.get }.sort.each_with_index do |pf, i|
-      assert_in_epsilon(pf, expected_fan_power_fractions[i])
+    expected_fan_cfm_fractions.each_with_index do |ff, i|
+      pf = fan.electricPowerFunctionofFlowFractionCurve.get.evaluate(ff)
+      assert_in_epsilon(pf, expected_fan_power_fractions[i], tol)
     end
     assert_in_epsilon(fan.electricPowerPerUnitFlowRate, expected_watts_per_flow)
 
@@ -303,10 +301,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     unitary_system = model.getAirLoopHVACUnitarySystems[0]
     fan = unitary_system.supplyFan.get.to_FanSystemModel.get
     fan.speeds.map { |speed| speed.flowFraction }.sort.each_with_index do |ff, i|
-      assert_in_epsilon(ff, expected_fan_cfm_fractions[i])
-    end
-    fan.speeds.map { |speed| speed.electricPowerFraction.get }.sort.each_with_index do |pf, i|
-      assert_in_epsilon(pf, expected_fan_power_fractions[i])
+      assert_in_epsilon(ff, expected_fan_cfm_fractions[i], tol)
+      pf = fan.electricPowerFunctionofFlowFractionCurve.get.evaluate(ff)
+      assert_in_epsilon(pf, expected_fan_power_fractions[i], tol)
     end
     assert_in_epsilon(fan.electricPowerPerUnitFlowRate, expected_watts_per_flow)
 
@@ -387,10 +384,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     unitary_system = model.getAirLoopHVACUnitarySystems[0]
     fan = unitary_system.supplyFan.get.to_FanSystemModel.get
     fan.speeds.map { |speed| speed.flowFraction }.sort.each_with_index do |ff, i|
-      assert_in_epsilon(ff, expected_fan_cfm_fractions[i])
-    end
-    fan.speeds.map { |speed| speed.electricPowerFraction.get }.sort.each_with_index do |pf, i|
-      assert_in_epsilon(pf, expected_fan_power_fractions[i])
+      assert_in_epsilon(ff, expected_fan_cfm_fractions[i], tol)
+      pf = fan.electricPowerFunctionofFlowFractionCurve.get.evaluate(ff)
+      assert_in_epsilon(pf, expected_fan_power_fractions[i], tol)
     end
     assert_in_epsilon(fan.electricPowerPerUnitFlowRate, expected_watts_per_flow)
 
@@ -489,11 +485,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     expected_fan_power_fractions = expected_fan_cfm_fractions.map { |cfm_fraction| cfm_fraction**3 }
     unitary_system = model.getAirLoopHVACUnitarySystems[0]
     fan = unitary_system.supplyFan.get.to_FanSystemModel.get
-    fan.speeds.map { |speed| speed.flowFraction }.sort.each_with_index do |ff, i|
-      assert_in_epsilon(ff, expected_fan_cfm_fractions[i])
-    end
-    fan.speeds.map { |speed| speed.electricPowerFraction.get }.sort.each_with_index do |pf, i|
-      assert_in_epsilon(pf, expected_fan_power_fractions[i])
+    expected_fan_cfm_fractions.each_with_index do |ff, i|
+      pf = fan.electricPowerFunctionofFlowFractionCurve.get.evaluate(ff)
+      assert_in_epsilon(pf, expected_fan_power_fractions[i], tol)
     end
     assert_in_epsilon(fan.electricPowerPerUnitFlowRate, expected_watts_per_flow)
   end
@@ -1584,16 +1578,19 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
 
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-hvac-ground-to-air-heat-pump-2-speed.xml'))
     model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
     # Get HPXML values
     heat_pump = hpxml_bldg.heat_pumps[0]
     _check_ghp_standard(model, heat_pump, 7.52, 4.44, 962, [12.5, -1.3], [20, 31])
 
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-hvac-ground-to-air-heat-pump-var-speed.xml'))
     model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
     # Get HPXML values
     heat_pump = hpxml_bldg.heat_pumps[0]
     _check_ghp_standard(model, heat_pump, 12.79, 4.94, 962, [12.5, -1.3], [20, 31])
 
+    return # Experimental GHP model temporarily disabled
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-hvac-ground-to-air-heat-pump-1-speed-experimental.xml'))
     model, _hpxml, hpxml_bldg = _test_measure(args_hash)
 
@@ -1624,8 +1621,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     # Get HPXML values
     heat_pump = hpxml_bldg.heat_pumps[0]
     backup_efficiency = heat_pump.backup_heating_efficiency_percent
-    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity, 'Btu/hr', 'W')
-    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity, 'Btu/hr', 'W')
+    fan_fraction = UnitConversions.convert(0.5 * heat_pump.fan_watts_per_cfm * 400.0 / 12000.0, 'Wh', 'Btu')
+    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity / (1.0 - fan_fraction), 'Btu/hr', 'W')
+    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity / (1.0 + fan_fraction), 'Btu/hr', 'W')
     backup_capacity = UnitConversions.convert(heat_pump.backup_heating_capacity, 'Btu/hr', 'W')
 
     # Check cooling coil
@@ -1697,6 +1695,70 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     ghx.gFunctions.each_with_index do |gFunction, i|
       assert_in_epsilon(gFunction.lnValue, gFunctions[i][0], 0.01)
       assert_in_epsilon(gFunction.gValue, gFunctions[i][1], 0.01)
+    end
+  end
+
+  def test_shared_geothermal_loop_ground_to_air_heat_pump_flow
+    # Test unequal-capacity heat pumps sharing a geothermal loop
+    hpxml, hpxml_bldg = _create_hpxml('base-hvac-ground-to-air-heat-pump-detailed-geothermal-loop-multiple.xml')
+    heat_pump = hpxml_bldg.heat_pumps[1]
+    heat_pump.heating_capacity = 30000.0
+    heat_pump.cooling_capacity = 30000.0
+    heat_pump.geothermal_loop_idref = hpxml_bldg.geothermal_loops[0].id
+    hpxml_bldg.geothermal_loops[1].delete
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+
+    args_hash = {}
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    # Check coil water flow rate
+    loop_flow = UnitConversions.convert(hpxml_bldg.geothermal_loops[0].loop_flow, 'gal/min', 'm^3/s')
+    total_capacity = hpxml_bldg.heat_pumps.sum { |hp| [hp.heating_capacity, hp.cooling_capacity].max }
+    [model.getCoilCoolingWaterToAirHeatPumpEquationFits,
+     model.getCoilHeatingWaterToAirHeatPumpEquationFits].each do |coils|
+      assert_equal(2, coils.size)
+      coils.each do |coil|
+        hp_id = coil.additionalProperties.getFeatureAsString('HPXML_ID').get
+        heat_pump = hpxml_bldg.heat_pumps.find { |hp| hp.id == hp_id }
+        capacity = [heat_pump.heating_capacity, heat_pump.cooling_capacity].max
+        expected_flow = loop_flow * capacity / total_capacity
+        assert_in_epsilon(expected_flow, coil.ratedWaterFlowRate.get, 0.01)
+      end
+      assert_in_epsilon(loop_flow, coils.sum { |coil| coil.ratedWaterFlowRate.get }, 0.01)
+    end
+
+    # Test experimental variable-speed model too
+    return # Experimental GHP model temporarily disabled
+    hpxml.header.ground_to_air_heat_pump_model_type = HPXML::GroundToAirHeatPumpModelTypeExperimental
+    hpxml_bldg.heat_pumps.each do |heat_pump|
+      heat_pump.compressor_type = HPXML::HVACCompressorTypeVariableSpeed
+    end
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    loop_flow = UnitConversions.convert(hpxml_bldg.geothermal_loops[0].loop_flow, 'gal/min', 'm^3/s')
+    total_capacity = hpxml_bldg.heat_pumps.sum { |hp| [hp.heating_capacity, hp.cooling_capacity].max }
+    [model.getCoilCoolingWaterToAirHeatPumpVariableSpeedEquationFits,
+     model.getCoilHeatingWaterToAirHeatPumpVariableSpeedEquationFits].each do |coils|
+      assert_equal(2, coils.size)
+      coils.each do |coil|
+        hp_id = coil.additionalProperties.getFeatureAsString('HPXML_ID').get
+        heat_pump = hpxml_bldg.heat_pumps.find { |hp| hp.id == hp_id }
+        capacity = [heat_pump.heating_capacity, heat_pump.cooling_capacity].max
+        hp_flow = loop_flow * capacity / total_capacity
+        assert_in_epsilon(hp_flow, coil.ratedWaterFlowRateAtSelectedNominalSpeedLevel.get, 0.01)
+
+        coil.speeds.each do |speed|
+          if coil.is_a? OpenStudio::Model::CoilCoolingWaterToAirHeatPumpVariableSpeedEquationFit
+            capacity_ratio = speed.referenceUnitGrossRatedTotalCoolingCapacity / coil.grossRatedTotalCoolingCapacityAtSelectedNominalSpeedLevel.get
+          elsif coil.is_a? OpenStudio::Model::CoilHeatingWaterToAirHeatPumpVariableSpeedEquationFit
+            capacity_ratio = speed.referenceUnitGrossRatedHeatingCapacity / coil.ratedHeatingCapacityAtSelectedNominalSpeedLevel.get
+          end
+          assert_in_epsilon(hp_flow * capacity_ratio, speed.referenceUnitRatedWaterFlowRate, 0.01)
+        end
+      end
+      assert_in_epsilon(loop_flow, coils.sum { |coil| coil.ratedWaterFlowRateAtSelectedNominalSpeedLevel.get }, 0.01)
     end
   end
 
@@ -1838,8 +1900,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
 
     # Get HPXML values
     heat_pump = hpxml_bldg.heat_pumps[0]
-    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity, 'Btu/hr', 'W')
-    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity, 'Btu/hr', 'W')
+    fan_fraction = UnitConversions.convert(0.5 * heat_pump.fan_watts_per_cfm * 400.0 / 12000.0, 'Wh', 'Btu')
+    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity / (1.0 - fan_fraction), 'Btu/hr', 'W')
+    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity / (1.0 + fan_fraction), 'Btu/hr', 'W')
     pump_w = heat_pump.pump_watts_per_ton * UnitConversions.convert(heat_pump.cooling_capacity, 'Btu/hr', 'ton')
     shared_pump_w = heat_pump.shared_loop_watts
     shared_pump_n_units = heat_pump.number_of_units_served
@@ -2005,6 +2068,8 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
 
     ['base-hvac-install-quality-ground-to-air-heat-pump-2-speed-experimental.xml',
      'base-hvac-install-quality-ground-to-air-heat-pump-var-speed-experimental.xml'].each do |filename|
+      next if filename.include?('experimental') # Experimental GHP model temporarily disabled
+
       args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, filename))
       model, _hpxml, hpxml_bldg = _test_measure(args_hash)
 
@@ -2454,8 +2519,9 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
   end
 
   def _check_ghp_standard(model, heat_pump, clg_cop, htg_cop, soil_density, soil_surface_temp_amps, phase_shift_temp_amps)
-    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity, 'Btu/hr', 'W')
-    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity, 'Btu/hr', 'W')
+    fan_fraction = UnitConversions.convert(0.5 * heat_pump.fan_watts_per_cfm * 400.0 / 12000.0, 'Wh', 'Btu')
+    clg_capacity = UnitConversions.convert(heat_pump.cooling_capacity / (1.0 - fan_fraction), 'Btu/hr', 'W')
+    htg_capacity = UnitConversions.convert(heat_pump.heating_capacity / (1.0 + fan_fraction), 'Btu/hr', 'W')
 
     # Check cooling coil
     assert_equal(1, model.getCoilCoolingWaterToAirHeatPumpEquationFits.size)
@@ -2496,6 +2562,7 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
   end
 
   def _check_ghp_experimental(model, heat_pump, clg_capacities, htg_capacities, clg_cops, htg_cops, soil_density, soil_surface_temp_amps, phase_shift_temp_amps)
+    skip # Experimental GHP model temporarily disabled
     # Check cooling coil
     assert_equal(1, model.getCoilCoolingWaterToAirHeatPumpVariableSpeedEquationFits.size)
     clg_coil = model.getCoilCoolingWaterToAirHeatPumpVariableSpeedEquationFits[0]
