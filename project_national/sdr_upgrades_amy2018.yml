@@ -67,8 +67,18 @@ max_minutes_per_sim: 240
 
 # Post processing and Amazon Web Services
 postprocessing:
-  # Post simulation partitioning
+  # Each simulation writes its timeseries parquet straight to S3, under
+  # <bucket>/<prefix>/<run_name>/timeseries_raw/up{XX}/{bb}/bldg{NNNNNNN}.parquet, and the combine
+  # is skipped. At 1M x 35 the raw timeseries do not fit on /kfs2 (~763 TB before the write-time
+  # column pruning, against ~44.5 TB free) and the combine does not fit in the 48 h nvme wall
+  # (test_11's 20.3 h for 48k datapoints scales to ~300 h). telescope reads the per-building files.
+  raw_timeseries_s3: true
+  combine_timeseries: false
+  # Moot while raw_timeseries_s3 is set -- nothing lands on the cluster to remove -- but kept
+  # honest for runs that do not use it. Until now nothing called the cleanup this names, which is
+  # why test_11_15 kept ~37 TB of per-simulation parquet despite asking for false.
   keep_individual_timeseries: false
+  # Post simulation partitioning
   partition_columns:
     - State
     - County
