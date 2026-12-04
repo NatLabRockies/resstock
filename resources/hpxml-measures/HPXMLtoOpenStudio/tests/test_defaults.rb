@@ -627,10 +627,9 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
   end
 
   def test_infiltration_leakiness_description
-    # Tests from ResDB.Infiltration.Model.v2.xlsx
-
     def _get_base_building(retain_cond_bsmt: false)
       hpxml, hpxml_bldg = _create_hpxml('base-enclosure-2stories.xml')
+      hpxml_bldg.foundations.clear
       hpxml_bldg.building_construction.year_built = 1999
       hpxml_bldg.building_construction.conditioned_floor_area = 2000.0
       hpxml_bldg.hvac_distributions[0].conditioned_floor_area_served = 2000.0
@@ -652,14 +651,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       hpxml_bldg.slabs[0].area = 1000.0
       hpxml_bldg.floors[0].area = 1000.0
       if not retain_cond_bsmt
-        hpxml_bldg.foundations[0].foundation_type = HPXML::FoundationTypeSlab
-        hpxml_bldg.foundation_walls.reverse_each do |fw|
-          fw.delete
-        end
+        hpxml_bldg.foundation_walls.clear
         hpxml_bldg.slabs[0].interior_adjacent_to = HPXML::LocationConditionedSpace
       end
       return hpxml, hpxml_bldg
     end
+
+    # Tests from ResDB.Infiltration.Model.v2.xlsx
 
     # Test Base
     hpxml, _hpxml_bldg = _get_base_building()
@@ -725,7 +723,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.air_infiltration_measurements[0].leakiness_description = HPXML::LeakinessTight
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_infiltration_values(default_hpxml_bldg, 2000 * 8, false, 9.7 * 0.686)
+    _test_default_infiltration_values(default_hpxml_bldg, 2000 * 8, false, 7.3)
 
     # Test for ductless == conditioned ducts
     hpxml, hpxml_bldg = _get_base_building()
@@ -752,6 +750,34 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     _test_default_infiltration_values(default_hpxml_bldg, 2000 * 8, false, 8.0 + (9.7 - 8.0) * 0.25)
+
+    # Test different foundation types
+    { 'base-foundation-ambient.xml' => 14.8,
+      'base-foundation-basement-garage.xml' => 11.8,
+      'base-foundation-belly-wing-skirt.xml' => 12.2,
+      'base-foundation-slab.xml' => 9.8,
+      'base-foundation-unconditioned-basement.xml' => 14.8,
+      'base-foundation-unvented-crawlspace.xml' => 13.8,
+      'base-foundation-vented-crawlspace.xml' => 16.6,
+      'base-bldgtype-mf-unit.xml' => 10.7,
+      'base-bldgtype-mf-unit-adjacent-to-multiple.xml' => 12.2 }.each do |sample_file, expected_ach50|
+      hpxml, hpxml_bldg = _create_hpxml(sample_file)
+      hpxml_bldg.building_construction.year_built = 1975
+      infil_measurement = hpxml_bldg.air_infiltration_measurements[0]
+      infil_measurement.leakiness_description = HPXML::LeakinessAverage
+      infil_measurement.air_leakage = nil
+      infil_measurement.unit_of_measure = nil
+      infil_measurement.house_pressure = nil
+      infil_measurement.infiltration_volume = nil
+
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      _default_hpxml, default_hpxml_bldg = _test_measure()
+      default_measurement = default_hpxml_bldg.air_infiltration_measurements[0]
+
+      assert_in_delta(expected_ach50, default_measurement.air_leakage, 0.1)
+      assert_equal(HPXML::UnitsACH, default_measurement.unit_of_measure)
+      assert_equal(50, default_measurement.house_pressure)
+    end
   end
 
   def test_infiltration_compartmentalization_test_adjustment
@@ -2728,6 +2754,90 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       default_hpxml, default_hpxml_bldg = _test_measure()
       _test_default_heat_pump_temperature_values(default_hpxml_bldg.heat_pumps[0], 40.0, 50.0, nil)
     end
+  end
+
+  def test_heat_pump_single_mode_efficiencies
+    # Test ASHP w/ heating only -- HSPF2
+    hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
+    hpxml_bldg.heat_pumps[0].fraction_cool_load_served = 0
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = nil
+    hpxml_bldg.heat_pumps[0].fraction_heat_load_served = 1
+    hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2 = 7
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(13.3, default_hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2)
+
+    # Test ASHP w/ heating only -- HSPF
+    hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2 = nil
+    hpxml_bldg.heat_pumps[0].heating_efficiency_hspf = 7 / 0.85
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(13.3, default_hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2)
+
+    # Test ducted MSHP w/ cooling only -- SEER2
+    hpxml_bldg.heat_pumps[0].heat_pump_type = HPXML::HVACTypeHeatPumpMiniSplit
+    hpxml_bldg.heat_pumps[0].compressor_type = HPXML::HVACCompressorTypeVariableSpeed
+    hpxml_bldg.heat_pumps[0].fraction_cool_load_served = 1
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = 13
+    hpxml_bldg.heat_pumps[0].fraction_heat_load_served = 0
+    hpxml_bldg.heat_pumps[0].heating_efficiency_hspf = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(6.9, default_hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2)
+
+    # Test ducted MSHP w/ cooling only -- SEER
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = nil
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer = 13 / 0.95
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(6.9, default_hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2)
+
+    # Test ductless MSHP w/ cooling only -- SEER2
+    hpxml_bldg.hvac_distributions[0].delete
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = 25
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_seer = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(11.0, default_hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2)
+
+    # Test GSHP w/ heating only -- COP
+    hpxml, _hpxml_bldg = _create_hpxml('base-hvac-ground-to-air-heat-pump-heating-only.xml')
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(14.9, default_hpxml_bldg.heat_pumps[0].cooling_efficiency_eer)
+
+    # Test GSHP w/ cooling only -- EER
+    hpxml, _hpxml_bldg = _create_hpxml('base-hvac-ground-to-air-heat-pump-cooling-only.xml')
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(3.7, default_hpxml_bldg.heat_pumps[0].heating_efficiency_cop)
+
+    # Test Room HP w/ heating only -- COP
+    hpxml, hpxml_bldg = _create_hpxml('base-hvac-room-ac-with-reverse-cycle.xml')
+    hpxml_bldg.heat_pumps[0].fraction_cool_load_served = 0
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_ceer = nil
+    hpxml_bldg.heat_pumps[0].fraction_heat_load_served = 1
+    hpxml_bldg.heat_pumps[0].heating_efficiency_cop = 3
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(9.6, default_hpxml_bldg.heat_pumps[0].cooling_efficiency_ceer)
+
+    # Test PTHP w/ cooling only -- CEER
+    hpxml_bldg.heat_pumps[0].heat_pump_type = HPXML::HVACTypeHeatPumpPTHP
+    hpxml_bldg.heat_pumps[0].fraction_cool_load_served = 1
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_ceer = 11
+    hpxml_bldg.heat_pumps[0].fraction_heat_load_served = 0
+    hpxml_bldg.heat_pumps[0].heating_efficiency_cop = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(3.4, default_hpxml_bldg.heat_pumps[0].heating_efficiency_cop)
+
+    # Test PTHP w/ cooling only -- EER
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_ceer = nil
+    hpxml_bldg.heat_pumps[0].cooling_efficiency_eer = 11 * 1.01
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(3.4, default_hpxml_bldg.heat_pumps[0].heating_efficiency_cop)
   end
 
   def test_ground_source_heat_pumps

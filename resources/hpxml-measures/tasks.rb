@@ -2171,6 +2171,15 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
       hpxml_bldg.geothermal_loops[-1].id = 'GeothermalLoop2'
       hpxml_bldg.heat_pumps[-1].geothermal_loop_idref = hpxml_bldg.geothermal_loops[-1].id
     end
+    if ['base-hvac-ground-to-air-heat-pump-cooling-only.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].heating_efficiency_cop = nil
+    elsif ['base-hvac-ground-to-air-heat-pump-heating-only.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].cooling_efficiency_eer = nil
+    elsif ['base-hvac-furnace-gas-plus-air-to-air-heat-pump-cooling.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2 = nil
+    elsif ['base-hvac-central-ac-plus-air-to-air-heat-pump-heating.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = nil
+    end
 
     # ------------------ #
     # HPXML WaterHeating #

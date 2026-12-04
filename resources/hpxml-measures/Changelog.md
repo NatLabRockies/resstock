@@ -21,6 +21,8 @@ __Features__
 - Reverts E+ radiant exchange algorithm from CarrollMRT to ScriptF.
 - Adds min/max value warnings for clothes washer and dishwasher label inputs (e.g., `LabelElectricRate` and `LabelGasRate`).
 - Adds wall/roof roughness to EnergyPlus materials depending on wall siding type and roofing material type.
+- Allows HPs that, e.g., only provide heating (FractionCoolLoadServed = 0) to not require the efficiency of the other mode (i.e. SEER2 for air-source HPs). Similar for HPs that only provide cooling.
+- Updates infiltration described using `LeakinessDescription` to match Home Energy Score approach: the home is now considered professionally air sealed for the LBL regression if "tight" or "very tight".
 - HPXMLtoOpenStudio measure: Allow output files to be individually skipped from being written.
 
 __Bugfixes__
