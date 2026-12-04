@@ -1189,30 +1189,57 @@ module Defaults
           duct_loc_fracs[duct.duct_location] += duct.duct_fraction_area * supply_or_return_fraction * hvac_frac
         end
       end
-      sum_duct_hvac_frac = duct_loc_fracs.empty? ? 0.0 : duct_loc_fracs.values.sum
-      if sum_duct_hvac_frac > 1.0001 # Using 1.0001 to allow small tolerance on sum
-        fail "Unexpected sum of duct fractions: #{sum_duct_hvac_frac}."
-      elsif sum_duct_hvac_frac < 1.0 # i.e., there is at least one ductless system
-        # Add 1.0 - sum_duct_hvac_frac as ducts in conditioned space.
-        # This will ensure ductless systems have same result as ducts in conditioned space.
-        duct_loc_fracs[HPXML::LocationConditionedSpace] = 0.0 if duct_loc_fracs[HPXML::LocationConditionedSpace].nil?
-        duct_loc_fracs[HPXML::LocationConditionedSpace] += 1.0 - sum_duct_hvac_frac
-      end
 
       # Foundation type fractions
       fnd_type_fracs = {}
-      hpxml_bldg.foundations.each do |foundation|
-        fnd_type_fracs[foundation.foundation_type] = 0.0 if fnd_type_fracs[foundation.foundation_type].nil?
-        area = (hpxml_bldg.floors + hpxml_bldg.slabs).select { |surface| surface.interior_adjacent_to == foundation.to_location }.map { |surface| surface.area }.sum
-        fnd_type_fracs[foundation.foundation_type] += area
+      [HPXML::FoundationTypeSlab,
+       HPXML::FoundationTypeAboveApartment,
+       HPXML::FoundationTypeBasementConditioned,
+       HPXML::FoundationTypeCrawlspaceUnvented,
+       HPXML::FoundationTypeBasementUnconditioned,
+       HPXML::FoundationTypeCrawlspaceVented,
+       HPXML::FoundationTypeBellyAndWing,
+       HPXML::FoundationTypeAmbient,
+       HPXML::FoundationTypeGarage].each do |foundation_type|
+        if foundation_type == HPXML::FoundationTypeAboveApartment
+          surfaces = hpxml_bldg.floors.select { |floor| floor.interior_adjacent_to == HPXML::LocationConditionedSpace && [HPXML::LocationOtherHousingUnit, HPXML::LocationOtherHeatedSpace, HPXML::LocationOtherMultifamilyBufferSpace].include?(floor.exterior_adjacent_to) && floor.is_floor }
+        elsif foundation_type == HPXML::FoundationTypeBellyAndWing
+          surfaces = hpxml_bldg.floors.select { |floor| floor.interior_adjacent_to == HPXML::LocationConditionedSpace && [HPXML::LocationManufacturedHomeUnderBelly].include?(floor.exterior_adjacent_to) && floor.is_floor }
+        elsif foundation_type == HPXML::FoundationTypeAmbient
+          surfaces = hpxml_bldg.floors.select { |floor| floor.interior_adjacent_to == HPXML::LocationConditionedSpace && [HPXML::LocationOutside, HPXML::LocationOtherNonFreezingSpace].include?(floor.exterior_adjacent_to) && floor.is_floor }
+        elsif foundation_type == HPXML::FoundationTypeGarage
+          if hpxml_bldg.foundation_walls.any? { |fw| fw.interior_adjacent_to == HPXML::LocationGarage }
+            # A floor between garage and conditioned space could represent a below-grade garage under conditioned space
+            # or an above-grade garage under a bonus room. So we'll use the presence of foundation walls to infer when
+            # the garage is below-grade.
+            surfaces = hpxml_bldg.floors.select { |floor| floor.interior_adjacent_to == HPXML::LocationConditionedSpace && [HPXML::LocationGarage].include?(floor.exterior_adjacent_to) && floor.is_floor }
+          elsif fnd_type_fracs.empty?
+            # Handle a dwelling unit entirely above a above-grade garage
+            surfaces = hpxml_bldg.floors.select { |floor| floor.interior_adjacent_to == HPXML::LocationConditionedSpace && [HPXML::LocationGarage].include?(floor.exterior_adjacent_to) && floor.is_floor }
+          else
+            surfaces = []
+          end
+        else
+          # Get area from slab surfaces
+          surfaces = hpxml_bldg.slabs.select { |slab| slab.interior_adjacent_to == HPXML::get_location_from_foundation_type(foundation_type) }
+        end
+        area = surfaces.map { |surface| surface.area }.sum
+        next if area <= 0
+
+        fnd_type_fracs[foundation_type] = 0.0 if fnd_type_fracs[foundation_type].nil?
+        fnd_type_fracs[foundation_type] += area
       end
+      fail 'Could not determine foundation type fractions for infiltration.' if fnd_type_fracs.empty?
+
       sum_fnd_area = fnd_type_fracs.values.sum(0.0)
       fnd_type_fracs.keys.each do |foundation_type|
         # Convert to fractions that sum to 1
         fnd_type_fracs[foundation_type] /= sum_fnd_area unless sum_fnd_area == 0.0
       end
 
-      ach50 = get_infiltration_ach50(cfa, ncfl_ag, year_built, avg_ceiling_height, infil_volume, iecc_cz, fnd_type_fracs, duct_loc_fracs, infil_measurement.leakiness_description)
+      is_sealed = [HPXML::LeakinessVeryTight, HPXML::LeakinessTight].include? infil_measurement.leakiness_description
+
+      ach50 = get_infiltration_ach50(cfa, ncfl_ag, year_built, avg_ceiling_height, infil_volume, iecc_cz, fnd_type_fracs, duct_loc_fracs, is_sealed)
       infil_measurement.house_pressure = 50
       infil_measurement.house_pressure_isdefaulted = true
       infil_measurement.unit_of_measure = HPXML::UnitsACH
@@ -1964,7 +1991,7 @@ module Defaults
         next unless [HPXML::HVACTypeHeatPumpAirToAir,
                      HPXML::HVACTypeHeatPumpMiniSplit].include? hvac_system.heat_pump_type
       end
-      if hvac_system.cooling_efficiency_seer2.nil?
+      if hvac_system.cooling_efficiency_seer2.nil? && (not hvac_system.cooling_efficiency_seer.nil?)
         hvac_system.cooling_efficiency_seer2 = HVAC.calc_seer2_from_seer(hvac_system).round(2)
         hvac_system.cooling_efficiency_seer2_isdefaulted = true
         hvac_system.cooling_efficiency_seer = nil
@@ -1978,7 +2005,7 @@ module Defaults
     hpxml_bldg.heat_pumps.each do |heat_pump|
       next unless [HPXML::HVACTypeHeatPumpAirToAir,
                    HPXML::HVACTypeHeatPumpMiniSplit].include? heat_pump.heat_pump_type
-      next unless heat_pump.heating_efficiency_hspf2.nil?
+      next unless heat_pump.heating_efficiency_hspf2.nil? && (not heat_pump.heating_efficiency_hspf.nil?)
 
       heat_pump.heating_efficiency_hspf2 = HVAC.calc_hspf2_from_hspf(heat_pump).round(2)
       heat_pump.heating_efficiency_hspf2_isdefaulted = true
@@ -1988,11 +2015,61 @@ module Defaults
     # Convert EER to CEER
     (hpxml_bldg.cooling_systems + hpxml_bldg.heat_pumps).each do |hvac_system|
       next unless HVAC.is_room_dx_hvac_system(hvac_system)
-      next unless hvac_system.cooling_efficiency_ceer.nil?
+      next unless hvac_system.cooling_efficiency_ceer.nil? && (not hvac_system.cooling_efficiency_eer.nil?)
 
       hvac_system.cooling_efficiency_ceer = HVAC.calc_ceer_from_eer(hvac_system).round(2)
       hvac_system.cooling_efficiency_ceer_isdefaulted = true
       hvac_system.cooling_efficiency_eer = nil
+    end
+
+    # For HPs that *only* provide heating (or cooling), and where the efficiency
+    # for the other mode is omitted, guess at a reasonable efficiency value based
+    # on the provided efficiency of the other mode.
+    # Regressions derived from the options in BuildResidentialHPXML's
+    # hvac_heat_pump.tsv, which are based on the AHRI product listing.
+    hpxml_bldg.heat_pumps.each do |hp|
+      if [HPXML::HVACTypeHeatPumpAirToAir, HPXML::HVACTypeHeatPumpMiniSplit].include? hp.heat_pump_type
+        # ASHP or MSHP
+        if hp.heat_pump_type == HPXML::HVACTypeHeatPumpMiniSplit && hp.distribution_system.nil? # Ductless MSHP
+          m, b = 0.323, 2.9624
+        else # Central system
+          m, b = 0.3041, 2.9434
+        end
+        if (hp.fraction_cool_load_served == 0) && hp.cooling_efficiency_seer2.nil?
+          hp.cooling_efficiency_seer2 = [((hp.heating_efficiency_hspf2 - b) / m).round(1), 7.6].max
+          hp.cooling_efficiency_seer2_isdefaulted = true
+        end
+        if (hp.fraction_heat_load_served == 0) && hp.heating_efficiency_hspf2.nil?
+          hp.heating_efficiency_hspf2 = [(hp.cooling_efficiency_seer2 * m + b).round(1), 5.1].max
+          hp.heating_efficiency_hspf2_isdefaulted = true
+        end
+      elsif [HPXML::HVACTypeHeatPumpPTHP, HPXML::HVACTypeHeatPumpRoom].include? hp.heat_pump_type
+        # PTHP or Room HP
+        if hp.heat_pump_type == HPXML::HVACTypeHeatPumpPTHP # PTHP
+          m, b = 0.2626, 0.4865
+        else # Room HP
+          m, b = 0.26, 0.5125
+        end
+        if (hp.fraction_cool_load_served == 0) && hp.cooling_efficiency_ceer.nil?
+          hp.cooling_efficiency_ceer = [((hp.heating_efficiency_cop - b) / m).round(1), 6.0].max
+          hp.cooling_efficiency_ceer_isdefaulted = true
+        end
+        if (hp.fraction_heat_load_served == 0) && hp.heating_efficiency_cop.nil?
+          hp.heating_efficiency_cop = [(hp.cooling_efficiency_ceer * m + b).round(1), 2.0].max
+          hp.heating_efficiency_cop_isdefaulted = true
+        end
+      elsif hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir
+        # GSHP
+        m, b = 0.052, 2.8238
+        if (hp.fraction_cool_load_served == 0) && hp.cooling_efficiency_eer.nil?
+          hp.cooling_efficiency_eer = [((hp.heating_efficiency_cop - b) / m).round(1), 6.0].max
+          hp.cooling_efficiency_eer_isdefaulted = true
+        end
+        if (hp.fraction_heat_load_served == 0) && hp.heating_efficiency_cop.nil?
+          hp.heating_efficiency_cop = [(hp.cooling_efficiency_eer * m + b).round(1), 2.0].max
+          hp.heating_efficiency_cop_isdefaulted = true
+        end
+      end
     end
 
     # Default HVAC autosizing factors
@@ -5976,21 +6053,13 @@ module Defaults
   # @param iecc_cz [String] IECC climate zone
   # @param fnd_type_fracs [Hash] Map of foundation type => area fraction
   # @param duct_loc_fracs [Hash] Map of duct location => area fraction
-  # @param leakiness_description [String] Leakiness description to qualitatively describe the dwelling unit infiltration
-  # @param is_sealed [Boolean] True if the dwelling unit was professionally air sealed (intended to be used by Home Energy Score)
+  # @param is_sealed [Boolean] True if the dwelling unit was professionally air sealed
   # @return [Double] Calculated ACH50 value
   def self.get_infiltration_ach50(cfa, ncfl_ag, year_built, avg_ceiling_height, infil_volume, iecc_cz,
-                                  fnd_type_fracs, duct_loc_fracs, leakiness_description = nil, is_sealed = false)
+                                  fnd_type_fracs, duct_loc_fracs, is_sealed)
     # Constants
     c_floor_area = -0.002078
     c_height = 0.06375
-    # Multiplier summarized from Manual J 5A & 5B tables, average of all (values at certain leakiness description / average leakiness)
-    leakage_multiplier_map = { HPXML::LeakinessVeryTight => 0.355,
-                               HPXML::LeakinessTight => 0.686,
-                               HPXML::LeakinessAverage => 1.0,
-                               HPXML::LeakinessLeaky => 1.549,
-                               HPXML::LeakinessVeryLeaky => 2.085 }
-    leakage_multiplier = leakiness_description.nil? ? 1.0 : leakage_multiplier_map[leakiness_description]
     c_sealed = is_sealed ? -0.288 : 0.0
 
     # Vintage
@@ -6048,18 +6117,29 @@ module Defaults
         c_foundation -= 0.036992 * area_fraction
       when HPXML::FoundationTypeBasementConditioned, HPXML::FoundationTypeCrawlspaceUnvented
         c_foundation += 0.108713 * area_fraction
-      when HPXML::FoundationTypeBasementUnconditioned, HPXML::FoundationTypeCrawlspaceVented, HPXML::FoundationTypeBellyAndWing, HPXML::FoundationTypeAmbient
+      when HPXML::FoundationTypeBasementUnconditioned, HPXML::FoundationTypeCrawlspaceVented, HPXML::FoundationTypeGarage, HPXML::FoundationTypeBellyAndWing, HPXML::FoundationTypeAmbient
         c_foundation += 0.180352 * area_fraction
       else
         fail "Unexpected foundation type: #{foundation_type}"
       end
     end
 
+    # Ducts (weight by fraction)
+    sum_duct_hvac_frac = duct_loc_fracs.empty? ? 0.0 : duct_loc_fracs.values.sum
+    if sum_duct_hvac_frac > 1.0001 # Using 1.0001 to allow small tolerance on sum
+      fail "Unexpected sum of duct fractions: #{sum_duct_hvac_frac}."
+    elsif sum_duct_hvac_frac < 1.0 # i.e., there is at least one ductless system
+      # Add 1.0 - sum_duct_hvac_frac as ducts in conditioned space.
+      # This will ensure ductless systems have same result as ducts in conditioned space.
+      duct_loc_fracs[HPXML::LocationConditionedSpace] = 0.0 if duct_loc_fracs[HPXML::LocationConditionedSpace].nil?
+      duct_loc_fracs[HPXML::LocationConditionedSpace] += 1.0 - sum_duct_hvac_frac
+    end
+
     c_duct = 0.0
     duct_loc_fracs.each do |duct_location, area_fraction|
       if (HPXML::conditioned_locations + HPXML::multifamily_common_space_locations + [HPXML::LocationUnderSlab, HPXML::LocationExteriorWall, HPXML::LocationOutside, HPXML::LocationRoofDeck, HPXML::LocationManufacturedHomeBelly]).include? duct_location
         c_duct -= 0.12381 * area_fraction
-      elsif [HPXML::LocationAtticUnvented, HPXML::LocationBasementUnconditioned, HPXML::LocationGarage, HPXML::LocationCrawlspaceUnvented].include? duct_location
+      elsif [HPXML::LocationAtticVented, HPXML::LocationAtticUnvented, HPXML::LocationBasementUnconditioned, HPXML::LocationGarage, HPXML::LocationCrawlspaceUnvented].include? duct_location
         c_duct += 0.07126 * area_fraction
       elsif HPXML::vented_locations.include? duct_location
         c_duct += 0.18072 * area_fraction
@@ -6073,7 +6153,7 @@ module Defaults
 
     # Normalized leakage
     nl = Math.exp(floor_area_m2 * c_floor_area + height_m * c_height +
-                  c_sealed + c_vintage + c_iecc + c_foundation + c_duct) * leakage_multiplier
+                  c_sealed + c_vintage + c_iecc + c_foundation + c_duct)
 
     # Specific Leakage Area
     sla = nl / (1000.0 * ncfl_ag**0.3)

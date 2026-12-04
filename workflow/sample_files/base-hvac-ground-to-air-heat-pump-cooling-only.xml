@@ -307,10 +307,6 @@
                 <Units>EER</Units>
                 <Value>16.6</Value>
               </AnnualCoolingEfficiency>
-              <AnnualHeatingEfficiency>
-                <Units>COP</Units>
-                <Value>3.6</Value>
-              </AnnualHeatingEfficiency>
               <extension>
                 <PumpPowerWattsPerTon>100.0</PumpPowerWattsPerTon>
               </extension>
