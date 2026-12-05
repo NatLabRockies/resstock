@@ -850,9 +850,9 @@ class HPXML < Object
     #
     # @return [Boolean] True if all attributes are nil
     def nil?
-      to_h.each do |k, v|
-        next if k.to_s.end_with? '_isdefaulted'
-        return false if not v.nil?
+      self.class::ATTRS.each do |attribute|
+        next if attribute.to_s.end_with? '_isdefaulted'
+        return false if not send(attribute).nil?
       end
       return true
     end
@@ -2191,26 +2191,36 @@ class HPXML < Object
       surf_types.each do |surf_type, surfaces|
         next unless surf_types_of_interest.nil? || surf_types_of_interest.include?(surf_type)
 
-        for i in 0..surfaces.size - 1
-          surf = surfaces[i]
+        next if surfaces.empty?
+
+        # Surfaces can be collapsed if all of the attributes we compare are equal, so group them by those
+        # values (rather than comparing every pair of surfaces).
+        attrs_to_compare = surfaces[0].class::ATTRS.reject do |attribute|
+          attribute.to_s.end_with?('_isdefaulted') ||
+            attrs_to_ignore.include?(attribute) ||
+            ((surf_type == :foundation_walls) && ([:azimuth, :orientation].include? attribute)) || # Azimuth of foundation walls is irrelevant
+            ((surf_type == :foundation_walls) && (attribute == :depth_below_grade)) # Ignore BG depth difference; we will later calculate an effective BG depth for the combined surface
+        end
+        original_surfaces = surfaces.dup
+        surf_groups = {}
+        original_surfaces.each_with_index do |surf, i|
           next if surf.nil?
 
-          for j in (surfaces.size - 1).downto(i + 1)
-            surf2 = surfaces[j]
-            next if surf2.nil?
+          # Numbers are normalized so that, e.g., 1 and 1.0 are considered equal
+          key = attrs_to_compare.map { |attribute| (v = surf.send(attribute)).is_a?(Numeric) ? v.to_f : v }
+          surf_groups[key] = [] if surf_groups[key].nil?
+          surf_groups[key] << i
+        end
+        collapsed_surfaces = {}.compare_by_identity
 
-            match = true
-            surf.class::ATTRS.each do |attribute|
-              next if attribute.to_s.end_with? '_isdefaulted'
-              next if attrs_to_ignore.include? attribute
-              next if (surf_type == :foundation_walls) && ([:azimuth, :orientation].include? attribute) # Azimuth of foundation walls is irrelevant
-              next if (surf_type == :foundation_walls) && (attribute == :depth_below_grade) # Ignore BG depth difference; we will later calculate an effective BG depth for the combined surface
-              next if surf.send(attribute) == surf2.send(attribute)
+        original_surfaces.each_with_index do |surf, i|
+          next if surf.nil?
+          next if collapsed_surfaces.key?(surf)
 
-              match = false
-              break
-            end
-            next unless match
+          key = attrs_to_compare.map { |attribute| (v = surf.send(attribute)).is_a?(Numeric) ? v.to_f : v }
+          surf_groups[key].select { |j| j > i }.reverse_each do |j|
+            surf2 = original_surfaces[j]
+            next if collapsed_surfaces.key?(surf2)
 
             if surf_type == :foundation_walls
               if like_foundation_walls[surf].nil?
@@ -2248,7 +2258,8 @@ class HPXML < Object
             end
 
             # Remove old surface
-            surfaces[j].delete
+            surf2.delete
+            collapsed_surfaces[surf2] = true
           end
         end
       end
