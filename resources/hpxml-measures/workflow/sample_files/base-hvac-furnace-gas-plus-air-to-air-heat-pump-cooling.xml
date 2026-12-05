@@ -322,10 +322,6 @@
                 <Units>SEER2</Units>
                 <Value>13.4</Value>
               </AnnualCoolingEfficiency>
-              <AnnualHeatingEfficiency>
-                <Units>HSPF2</Units>
-                <Value>7.0</Value>
-              </AnnualHeatingEfficiency>
             </HeatPump>
           </HVACPlant>
           <HVACControl>

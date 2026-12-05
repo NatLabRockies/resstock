@@ -28668,19 +28668,19 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - UnventedCrawlspace
      - VentedCrawlspace
    * - ``geometry_foundation_type_height``
-     - 4.0
-     - 8.0
-     - 0.0
-     - 8.0
-     - 4.0
-     - 4.0
+     - 4
+     - 8
+     - 0
+     - 8
+     - 4
+     - 4
    * - ``geometry_foundation_type_height_above_grade``
-     - 1.0
-     - 1.0
-     - 0.0
-     - 1.0
-     - 1.0
-     - 1.0
+     - 1
+     - 1
+     - 0
+     - 1
+     - 1
+     - 1
    * - ``geometry_foundation_type_rim_joist_height``
      - 0.0
      - 9.25
@@ -33724,21 +33724,21 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 18.3
      - 
    * - ``enclosure_wall_continuous_insulation_r_value``
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
-     - 0.0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
+     - 0
      - 
 
 Properties

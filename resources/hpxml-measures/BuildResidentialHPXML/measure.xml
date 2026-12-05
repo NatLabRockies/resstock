@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>build_residential_hpxml</name>
   <uid>a13a8983-2b01-4930-8af2-42030b6e4233</uid>
-  <version_id>05cfb040-cc69-41f0-86c1-58563d5f3800</version_id>
-  <version_modified>2026-05-13T03:01:47Z</version_modified>
+  <version_id>16c7d906-881e-40da-bc8d-9d1a20038085</version_id>
+  <version_modified>2026-12-02T00:33:47Z</version_modified>
   <xml_checksum>2C38F48B</xml_checksum>
   <class_name>BuildResidentialHPXML</class_name>
   <display_name>HPXML Builder</display_name>
@@ -108,7 +108,7 @@
     <argument>
       <name>location_site_type</name>
       <display_name>Location: Site Type</display_name>
-      <description>The terrain/shielding of the home, for the infiltration model. Defaults to 'Suburban, Normal' for single-family detached and manufactured home and 'Suburban, Well-Shielded' for single-family attached and apartment units.</description>
+      <description>The terrain/shielding of the home, for the infiltration model.</description>
       <type>Choice</type>
       <required>false</required>
       <model_dependent>false</model_dependent>
@@ -595,7 +595,7 @@
     <argument>
       <name>geometry_unit_num_bathrooms</name>
       <display_name>Geometry: Unit Number of Bathrooms</display_name>
-      <description>The number of bathrooms in the unit. Defaults to NumberofBedrooms/2 + 0.5.</description>
+      <description>The number of bathrooms in the unit.</description>
       <type>Choice</type>
       <required>false</required>
       <model_dependent>false</model_dependent>
@@ -922,10 +922,6 @@
           <display_name>Crawlspace, Unvented</display_name>
         </choice>
         <choice>
-          <value>Crawlspace, Conditioned</value>
-          <display_name>Crawlspace, Conditioned</display_name>
-        </choice>
-        <choice>
           <value>Basement, Unconditioned</value>
           <display_name>Basement, Unconditioned</display_name>
         </choice>
@@ -960,14 +956,6 @@
         <choice>
           <value>Detailed Example: Crawlspace, Vented, Above-Grade</value>
           <display_name>Detailed Example: Crawlspace, Vented, Above-Grade</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Basement, Conditioned</value>
-          <display_name>ASHRAE 140 Tests: Basement, Conditioned</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Basement, Unconditioned</value>
-          <display_name>ASHRAE 140 Tests: Basement, Unconditioned</display_name>
         </choice>
       </choices>
     </argument>
@@ -1358,18 +1346,6 @@
           <value>Wood Frame, IECC U-0.028</value>
           <display_name>Wood Frame, IECC U-0.028</display_name>
         </choice>
-        <choice>
-          <value>HERS DSE Tests: Wood Frame, R-11</value>
-          <display_name>HERS DSE Tests: Wood Frame, R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Frame, Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Wood Frame, Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Frame, R-11</value>
-          <display_name>ASHRAE 140 Tests: Wood Frame, R-11</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1546,14 +1522,6 @@
         <choice>
           <value>Exterior, R-20</value>
           <display_name>Exterior, R-20</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-11</value>
-          <display_name>ASHRAE 140 Tests: R-11</display_name>
         </choice>
       </choices>
     </argument>
@@ -1760,18 +1728,6 @@
           <value>IECC U-0.024</value>
           <display_name>IECC U-0.024</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-11</value>
-          <display_name>ASHRAE 140 Tests: R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-19</value>
-          <display_name>ASHRAE 140 Tests: R-19</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-19 + R-38</value>
-          <display_name>ASHRAE 140 Tests: R-19 + R-38</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1827,10 +1783,6 @@
           <value>IECC U-0.024</value>
           <display_name>IECC U-0.024</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Uninsulated</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1863,6 +1815,10 @@
           <display_name>Asphalt/Fiberglass Shingles, Light</display_name>
         </choice>
         <choice>
+          <value>Asphalt/Fiberglass Shingles, White</value>
+          <display_name>Asphalt/Fiberglass Shingles, White</display_name>
+        </choice>
+        <choice>
           <value>Asphalt/Fiberglass Shingles, Reflective</value>
           <display_name>Asphalt/Fiberglass Shingles, Reflective</display_name>
         </choice>
@@ -1885,6 +1841,10 @@
         <choice>
           <value>Tile/Slate, Light</value>
           <display_name>Tile/Slate, Light</display_name>
+        </choice>
+        <choice>
+          <value>Tile/Slate, White</value>
+          <display_name>Tile/Slate, White</display_name>
         </choice>
         <choice>
           <value>Tile/Slate, Reflective</value>
@@ -1911,6 +1871,10 @@
           <display_name>Metal, Light</display_name>
         </choice>
         <choice>
+          <value>Metal, White</value>
+          <display_name>Metal, White</display_name>
+        </choice>
+        <choice>
           <value>Metal, Reflective</value>
           <display_name>Metal, Reflective</display_name>
         </choice>
@@ -1933,6 +1897,10 @@
         <choice>
           <value>Wood Shingles/Shakes, Light</value>
           <display_name>Wood Shingles/Shakes, Light</display_name>
+        </choice>
+        <choice>
+          <value>Wood Shingles/Shakes, White</value>
+          <display_name>Wood Shingles/Shakes, White</display_name>
         </choice>
         <choice>
           <value>Wood Shingles/Shakes, Reflective</value>
@@ -1959,6 +1927,10 @@
           <display_name>Shingles, Light</display_name>
         </choice>
         <choice>
+          <value>Shingles, White</value>
+          <display_name>Shingles, White</display_name>
+        </choice>
+        <choice>
           <value>Shingles, Reflective</value>
           <display_name>Shingles, Reflective</display_name>
         </choice>
@@ -1981,6 +1953,10 @@
         <choice>
           <value>Synthetic Sheeting, Light</value>
           <display_name>Synthetic Sheeting, Light</display_name>
+        </choice>
+        <choice>
+          <value>Synthetic Sheeting, White</value>
+          <display_name>Synthetic Sheeting, White</display_name>
         </choice>
         <choice>
           <value>Synthetic Sheeting, Reflective</value>
@@ -2007,6 +1983,10 @@
           <display_name>EPS Sheathing, Light</display_name>
         </choice>
         <choice>
+          <value>EPS Sheathing, White</value>
+          <display_name>EPS Sheathing, White</display_name>
+        </choice>
+        <choice>
           <value>EPS Sheathing, Reflective</value>
           <display_name>EPS Sheathing, Reflective</display_name>
         </choice>
@@ -2031,24 +2011,12 @@
           <display_name>Concrete, Light</display_name>
         </choice>
         <choice>
+          <value>Concrete, White</value>
+          <display_name>Concrete, White</display_name>
+        </choice>
+        <choice>
           <value>Concrete, Reflective</value>
           <display_name>Concrete, Reflective</display_name>
-        </choice>
-        <choice>
-          <value>Cool Roof</value>
-          <display_name>Cool Roof</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Low Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Low Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Typical Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Typical Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
       </choices>
     </argument>
@@ -2284,18 +2252,6 @@
           <value>Wood Stud, IECC U-0.045</value>
           <display_name>Wood Stud, IECC U-0.045</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, R-11</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, R-18</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, R-18</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -2350,10 +2306,6 @@
         <choice>
           <value>R-21</value>
           <display_name>R-21</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-7.2</value>
-          <display_name>ASHRAE 140 Tests: R-7.2</display_name>
         </choice>
       </choices>
     </argument>
@@ -2634,18 +2586,6 @@
           <value>Masonite, Reflective</value>
           <display_name>Masonite, Reflective</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Low Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Low Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Typical Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Typical Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -2832,14 +2772,6 @@
         <choice>
           <value>EnergyStar, Southern</value>
           <display_name>EnergyStar, Southern</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Single, Clear</value>
-          <display_name>ASHRAE 140 Tests: Single, Clear</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Double, Low-E</value>
-          <display_name>ASHRAE 140 Tests: Double, Low-E</display_name>
         </choice>
       </choices>
     </argument>
@@ -3259,10 +3191,6 @@
           <value>Detailed Example: 1.5ft, Back/Left/Right Windows, 2ft Offset, 4ft Window Height</value>
           <display_name>Detailed Example: 1.5ft, Back/Left/Right Windows, 2ft Offset, 4ft Window Height</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: 2.5ft, Front Windows</value>
-          <display_name>ASHRAE 140 Tests: 2.5ft, Front Windows</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -3433,10 +3361,6 @@
           <value>Detailed Example: Insulated Fiberglass/Steel, R-4.4</value>
           <display_name>Detailed Example: Insulated Fiberglass/Steel, R-4.4</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Solid Wood</value>
-          <display_name>ASHRAE 140 Tests: Solid Wood</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -3599,10 +3523,6 @@
         <choice>
           <value>1.5 nACH</value>
           <display_name>1.5 nACH</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 3.57 ACH50</value>
@@ -4811,10 +4731,6 @@
         <choice>
           <value>Detailed Example: Ductless Mini-Split HP, SEER2 19.0, HSPF2 9.0, Normalized Detailed Performance</value>
           <display_name>Detailed Example: Ductless Mini-Split HP, SEER2 19.0, HSPF2 9.0, Normalized Detailed Performance</display_name>
-        </choice>
-        <choice>
-          <value>HERS HVAC Tests: Central HP, SEER2 12.4, HSPF2 8.4</value>
-          <display_name>HERS HVAC Tests: Central HP, SEER2 12.4, HSPF2 8.4</display_name>
         </choice>
       </choices>
     </argument>
@@ -6346,10 +6262,6 @@
           <value>Detailed Example: 400 CFM50 (75% Supply), R-6</value>
           <display_name>Detailed Example: 400 CFM50 (75% Supply), R-6</display_name>
         </choice>
-        <choice>
-          <value>HERS DSE Tests: 250 CFM25, R-6</value>
-          <display_name>HERS DSE Tests: 250 CFM25, R-6</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -6895,14 +6807,6 @@
           <value>Detailed Example: Natural Gas, Tankless, EF 0.95</value>
           <display_name>Detailed Example: Natural Gas, Tankless, EF 0.95</display_name>
         </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.56</value>
-          <display_name>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.56</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.62</value>
-          <display_name>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.62</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -7004,14 +6908,6 @@
         <choice>
           <value>Insulated, Recirc, Manual Demand Control</value>
           <display_name>Insulated, Recirc, Manual Demand Control</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Insulated, Recirc, Uncontrolled</value>
-          <display_name>HERS Hot Water Tests: Insulated, Recirc, Uncontrolled</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Insulated, Recirc, Manual Demand Control</value>
-          <display_name>HERS Hot Water Tests: Insulated, Recirc, Manual Demand Control</display_name>
         </choice>
       </choices>
     </argument>
@@ -7174,10 +7070,6 @@
         <choice>
           <value>55% Efficient, Preheats Hot and Cold, 1 Shower</value>
           <display_name>55% Efficient, Preheats Hot and Cold, 1 Shower</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: 54% Efficient, Preheats Hot and Cold, All Showers</value>
-          <display_name>HERS Hot Water Tests: 54% Efficient, Preheats Hot and Cold, All Showers</display_name>
         </choice>
       </choices>
     </argument>
@@ -8356,6 +8248,18 @@
           <value>Detailed Example: 20.0 kWh, 6 kW, Outside, 80% Efficiency</value>
           <display_name>Detailed Example: 20.0 kWh, 6 kW, Outside, 80% Efficiency</display_name>
         </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Heated Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Heated Space</display_name>
+        </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Multifamily Buffer Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Multifamily Buffer Space</display_name>
+        </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Non-Freezing Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Non-Freezing Space</display_name>
+        </choice>
       </choices>
     </argument>
     <argument>
@@ -8918,10 +8822,6 @@
           <display_name>CEE Tier II, 2018, 200% Usage</display_name>
         </choice>
         <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
-        </choice>
-        <choice>
           <value>Detailed Example: MEF 1.65</value>
           <display_name>Detailed Example: MEF 1.65</display_name>
         </choice>
@@ -9073,14 +8973,6 @@
           <display_name>Propane, Standard, 200% Usage</display_name>
         </choice>
         <choice>
-          <value>HERS Reference: Electricity</value>
-          <display_name>HERS Reference: Electricity</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: Natural Gas</value>
-          <display_name>HERS Reference: Natural Gas</display_name>
-        </choice>
-        <choice>
           <value>Detailed Example: Electricity, EF 4.29</value>
           <display_name>Detailed Example: Electricity, EF 4.29</display_name>
         </choice>
@@ -9170,10 +9062,6 @@
         <choice>
           <value>EnergyStar, Compact, 200% Usage</value>
           <display_name>EnergyStar, Compact, 200% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: EF 0.7, Compact</value>
@@ -9337,18 +9225,6 @@
         <choice>
           <value>348 kWh/yr, 110% Usage</value>
           <display_name>348 kWh/yr, 110% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 2-Bedroom Home</value>
-          <display_name>HERS Reference: 2-Bedroom Home</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 3-Bedroom Home</value>
-          <display_name>HERS Reference: 3-Bedroom Home</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 4-Bedroom Home</value>
-          <display_name>HERS Reference: 4-Bedroom Home</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 650 kWh/yr, Conditioned Basement</value>
@@ -10107,10 +9983,6 @@
         <choice>
           <value>100% CFL, 200% Usage</value>
           <display_name>100% CFL, 200% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 40% CFL, 10% LFL, 25% LED</value>
@@ -11102,10 +10974,6 @@
           <display_name>Heat Pump Backup Staging, 10 kW</display_name>
         </choice>
         <choice>
-          <value>Experimental Ground-to-Air Heat Pump Model</value>
-          <display_name>Experimental Ground-to-Air Heat Pump Model</display_name>
-        </choice>
-        <choice>
           <value>HVAC Allow Increased Fixed Capacities</value>
           <display_name>HVAC Allow Increased Fixed Capacities</display_name>
         </choice>
@@ -11171,10 +11039,6 @@
         <choice>
           <value>Heat Pump Backup Staging, 10 kW</value>
           <display_name>Heat Pump Backup Staging, 10 kW</display_name>
-        </choice>
-        <choice>
-          <value>Experimental Ground-to-Air Heat Pump Model</value>
-          <display_name>Experimental Ground-to-Air Heat Pump Model</display_name>
         </choice>
         <choice>
           <value>HVAC Allow Increased Fixed Capacities</value>
@@ -11437,7 +11301,7 @@
       <filename>README.md</filename>
       <filetype>md</filetype>
       <usage_type>readme</usage_type>
-      <checksum>01D52363</checksum>
+      <checksum>5F1C06CE</checksum>
     </file>
     <file>
       <filename>README.md.erb</filename>
@@ -11454,7 +11318,7 @@
       <filename>measure.rb</filename>
       <filetype>rb</filetype>
       <usage_type>script</usage_type>
-      <checksum>FE0CEC87</checksum>
+      <checksum>9C11A0C2</checksum>
     </file>
     <file>
       <filename>constants.rb</filename>
@@ -11466,31 +11330,31 @@
       <filename>geometry.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>7B56FACC</checksum>
+      <checksum>84C42F03</checksum>
     </file>
     <file>
       <filename>options/advanced_feature.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>B3A4A22E</checksum>
+      <checksum>66BB506B</checksum>
     </file>
     <file>
       <filename>options/advanced_feature_2.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>B3A4A22E</checksum>
+      <checksum>66BB506B</checksum>
     </file>
     <file>
       <filename>options/appliance_clothes_dryer.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>9A37529E</checksum>
+      <checksum>09AA8ED7</checksum>
     </file>
     <file>
       <filename>options/appliance_clothes_washer.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>4416CD5D</checksum>
+      <checksum>1DA17411</checksum>
     </file>
     <file>
       <filename>options/appliance_cooking_range_oven.tsv</filename>
@@ -11514,7 +11378,7 @@
       <filename>options/appliance_dishwasher.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>7F717E22</checksum>
+      <checksum>E069319C</checksum>
     </file>
     <file>
       <filename>options/appliance_extra_refrigerator.tsv</filename>
@@ -11532,13 +11396,13 @@
       <filename>options/appliance_refrigerator.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>D8629D28</checksum>
+      <checksum>1029284F</checksum>
     </file>
     <file>
       <filename>options/battery.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>092A7429</checksum>
+      <checksum>8BECFDE9</checksum>
     </file>
     <file>
       <filename>options/ceiling_fans.tsv</filename>
@@ -11550,13 +11414,13 @@
       <filename>options/dhw_distribution.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>9C48F27F</checksum>
+      <checksum>AAD0916D</checksum>
     </file>
     <file>
       <filename>options/dhw_drain_water_heat_recovery.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>93663C9E</checksum>
+      <checksum>93F37453</checksum>
     </file>
     <file>
       <filename>options/dhw_fixtures.tsv</filename>
@@ -11580,7 +11444,7 @@
       <filename>options/dhw_water_heater.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>5EB36803</checksum>
+      <checksum>2E0F2C5D</checksum>
     </file>
     <file>
       <filename>options/dhw_water_heater_location.tsv</filename>
@@ -11604,7 +11468,7 @@
       <filename>options/enclosure_air_leakage.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>4C4B311E</checksum>
+      <checksum>BBFC891B</checksum>
     </file>
     <file>
       <filename>options/enclosure_carpet.tsv</filename>
@@ -11616,19 +11480,19 @@
       <filename>options/enclosure_ceiling.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>6C539FDE</checksum>
+      <checksum>17C75373</checksum>
     </file>
     <file>
       <filename>options/enclosure_door.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>331B34C8</checksum>
+      <checksum>F2808452</checksum>
     </file>
     <file>
       <filename>options/enclosure_floor_over_foundation.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>4B59ADBA</checksum>
+      <checksum>04D94379</checksum>
     </file>
     <file>
       <filename>options/enclosure_floor_over_garage.tsv</filename>
@@ -11646,7 +11510,7 @@
       <filename>options/enclosure_overhangs.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>9E9DC7B6</checksum>
+      <checksum>C8C291CE</checksum>
     </file>
     <file>
       <filename>options/enclosure_radiant_barrier.tsv</filename>
@@ -11658,19 +11522,19 @@
       <filename>options/enclosure_rim_joist.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>12B279A9</checksum>
+      <checksum>9FF6251A</checksum>
     </file>
     <file>
       <filename>options/enclosure_roof.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>0B2C78B1</checksum>
+      <checksum>97A46647</checksum>
     </file>
     <file>
       <filename>options/enclosure_roof_material.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>9881320D</checksum>
+      <checksum>D6C6338F</checksum>
     </file>
     <file>
       <filename>options/enclosure_skylight.tsv</filename>
@@ -11688,25 +11552,25 @@
       <filename>options/enclosure_wall.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>8BB742BE</checksum>
+      <checksum>B910E0AB</checksum>
     </file>
     <file>
       <filename>options/enclosure_wall_continuous_insulation.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>2E3A8497</checksum>
+      <checksum>AA5E46E6</checksum>
     </file>
     <file>
       <filename>options/enclosure_wall_siding.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>E8CBF49F</checksum>
+      <checksum>4A020203</checksum>
     </file>
     <file>
       <filename>options/enclosure_window.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>7B896F3B</checksum>
+      <checksum>AD796570</checksum>
     </file>
     <file>
       <filename>options/enclosure_window_exterior_shading.tsv</filename>
@@ -11766,7 +11630,7 @@
       <filename>options/geometry_foundation_type.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>A0ED3FC0</checksum>
+      <checksum>15FF3F7D</checksum>
     </file>
     <file>
       <filename>options/geometry_garage_type.tsv</filename>
@@ -11832,7 +11696,7 @@
       <filename>options/hvac_ducts.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>198499FE</checksum>
+      <checksum>7072FA34</checksum>
     </file>
     <file>
       <filename>options/hvac_ducts_return_location.tsv</filename>
@@ -11856,7 +11720,7 @@
       <filename>options/hvac_heat_pump.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>539ED6CF</checksum>
+      <checksum>C8DEA3E4</checksum>
     </file>
     <file>
       <filename>options/hvac_heat_pump_backup.tsv</filename>
@@ -11946,7 +11810,7 @@
       <filename>options/lighting.tsv</filename>
       <filetype>tsv</filetype>
       <usage_type>resource</usage_type>
-      <checksum>7E433680</checksum>
+      <checksum>B793FDF8</checksum>
     </file>
     <file>
       <filename>options/location_site_type.tsv</filename>
@@ -12090,13 +11954,13 @@
       <filename>options.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>BE8713E0</checksum>
+      <checksum>8BC68710</checksum>
     </file>
     <file>
       <filename>test_build_residential_hpxml.rb</filename>
       <filetype>rb</filetype>
       <usage_type>test</usage_type>
-      <checksum>819DB64D</checksum>
+      <checksum>E0DC52BC</checksum>
     </file>
   </files>
 </measure>

@@ -11,7 +11,8 @@ class Material
   # @param cp [Double] Specific heat (Btu/lb-F)
   # @param tAbs [Double] Thermal absorptance (emittance); 0.9 is EnergyPlus default
   # @param sAbs [Double] Solar absorptance; 0.7 is EnergyPlus default
-  def initialize(name: nil, thick_in: nil, mat_base: nil, k_in: nil, rho: nil, cp: nil, tAbs: 0.9, sAbs: 0.7)
+  # @param roughness [String] Roughness characterization (EPlus::RoughnessTypeXXX)
+  def initialize(name: nil, thick_in: nil, mat_base: nil, k_in: nil, rho: nil, cp: nil, tAbs: 0.9, sAbs: 0.7, roughness: EPlus::RoughnessTypeRough)
     @name = name
 
     if not thick_in.nil?
@@ -49,6 +50,7 @@ class Material
 
     @tAbs = tAbs
     @sAbs = sAbs
+    @roughness = roughness
 
     # Calculate R-value
     if not rvalue.nil?
@@ -66,17 +68,18 @@ class Material
   #
   # @param mat1 [Material] The first material to combine
   # @param mat2 [Material] The second material to combine
+  # @param new_name [String] The new name for the combined material
   # @return [Material] The combined material object
   def self.combine(mat1, mat2, new_name)
     rvalue = mat2.thick_in / mat2.k_in + mat1.thick_in / mat1.k_in
     thick_in = mat2.thick_in + mat1.thick_in
     rho = (mat2.rho * mat2.thick_in + mat1.rho * mat1.thick_in) / thick_in
     cp = (mat2.cp * mat2.rho * mat2.thick_in + mat1.cp * mat1.rho * mat1.thick_in) / (rho * thick_in)
-
-    return new(name: new_name, thick_in: thick_in, k_in: thick_in / rvalue, rho: rho, cp: cp)
+    roughness = mat1.roughness
+    return new(name: new_name, thick_in: thick_in, k_in: thick_in / rvalue, rho: rho, cp: cp, roughness: roughness)
   end
 
-  attr_accessor :name, :thick, :thick_in, :k, :k_in, :rho, :cp, :rvalue, :tAbs, :sAbs
+  attr_accessor :name, :thick, :thick_in, :k, :k_in, :rho, :cp, :rvalue, :tAbs, :sAbs, :roughness
 
   # Creates a material associated with a closed air cavity (e.g.,
   # inside an uninsulated wood stud wall).
@@ -114,13 +117,13 @@ class Material
   # @return [Material] The material object
   def self.AirFilmOutside(no_wind_exposure = false, apply_ashrae140_assumptions = false)
     if no_wind_exposure
-      rvalue = 0.455 # hr-ft-F/Btu
+      rvalue = 0.455 # hr-ft2-F/Btu
     else
       if apply_ashrae140_assumptions
-        rvalue = 0.174 # hr-ft-F/Btu
+        rvalue = 0.174 # hr-ft2-F/Btu
       else
-        rvalue_winter = 0.17 # hr-ft-F/Btu (ASHRAE 2005, F25.2, Table 1)
-        rvalue_summer = 0.25 # hr-ft-F/Btu (ASHRAE 2005, F25.2, Table 1)
+        rvalue_winter = 0.17 # hr-ft2-F/Btu (ASHRAE 2005, F25.2, Table 1)
+        rvalue_summer = 0.25 # hr-ft2-F/Btu (ASHRAE 2005, F25.2, Table 1)
         rvalue = (rvalue_winter + rvalue_summer) / 2.0
       end
     end
@@ -131,7 +134,7 @@ class Material
   #
   # @return [Material] The material object
   def self.AirFilmIndoorWall
-    rvalue = 0.68 # hr-ft-F/Btu (ASHRAE 2005, F25.2, Table 1)
+    rvalue = 0.68 # hr-ft2-F/Btu (ASHRAE 2005, F25.2, Table 1)
     return self.AirFilm(rvalue)
   end
 
@@ -143,7 +146,7 @@ class Material
   # @return [Material] The material object
   def self.AirFilmIndoorFloorAverage
     rvalue_down = self.AirFilmIndoorFloorDown.rvalue
-    rvalue_up = 0.61 # hr-ft-F/Btu (ASHRAE 2005, F25.2, Table 1)
+    rvalue_up = 0.61 # hr-ft2-F/Btu (ASHRAE 2005, F25.2, Table 1)
     rvalue = (rvalue_down + rvalue_up) / 2.0
     return self.AirFilm(rvalue)
   end
@@ -154,7 +157,7 @@ class Material
   #
   # @return [Material] The material object
   def self.AirFilmIndoorFloorDown
-    rvalue = 0.92 # hr-ft-F/Btu (ASHRAE 2005, F25.2, Table 1)
+    rvalue = 0.92 # hr-ft2-F/Btu (ASHRAE 2005, F25.2, Table 1)
     return self.AirFilm(rvalue)
   end
 
@@ -165,23 +168,23 @@ class Material
   # @return [Material] The material object
   def self.AirFilmIndoorRoof(surface_angle, apply_ashrae140_assumptions = false)
     if apply_ashrae140_assumptions
-      rvalue = 0.752 # hr-ft-F/Btu
+      rvalue = 0.752 # hr-ft2-F/Btu
     else
       # Correlation functions used to interpolate between values provided
       # in ASHRAE 2005, F25.2, Table 1 - which only provides values for
       # 0, 45, and 90 degrees.
       # Uses the average of upward/downward heat flow values with the assumption
       # that the temperature above the roof can be either hotter or colder.
-      rvalue_up = 0.002 * Math::exp(0.0398 * surface_angle) + 0.608 # hr-ft-F/Btu (evaluates to 0.62 at 45 degrees, when direction of heat flow is upward)
-      rvalue_down = 0.32 * Math::exp(-0.0154 * surface_angle) + 0.6 # hr-ft-F/Btu (evaluates to 0.76 at 45 degrees, when direction of heat flow is downward)
-      rvalue = (rvalue_up + rvalue_down) / 2.0 # hr-ft-F/Btu
+      rvalue_up = 0.002 * Math::exp(0.0398 * surface_angle) + 0.608 # hr-ft2-F/Btu (evaluates to 0.62 at 45 degrees, when direction of heat flow is upward)
+      rvalue_down = 0.32 * Math::exp(-0.0154 * surface_angle) + 0.6 # hr-ft2-F/Btu (evaluates to 0.76 at 45 degrees, when direction of heat flow is downward)
+      rvalue = (rvalue_up + rvalue_down) / 2.0 # hr-ft2-F/Btu
     end
     return self.AirFilm(rvalue)
   end
 
   # Creates a material for the combined layer of, e.g., carpet and bare floor.
   #
-  # @param floorFraction [Double] Fraction of the floor that is covered (i.e., not bare)
+  # @param floor_fraction [Double] Fraction of the floor that is covered (i.e., not bare)
   # @param rvalue [Double] Thermal resistance (hr-ft2-F/Btu)
   # @return [Material] The material object
   def self.CoveringBare(floor_fraction = 0.8, rvalue = 2.08)
@@ -197,50 +200,59 @@ class Material
     return new(name: "concrete #{thick_in} in.", thick_in: thick_in, mat_base: BaseMaterial.Concrete, tAbs: 0.9)
   end
 
-  # Creates a material for the wall exterior finish (siding) material.
+  # Creates a material for the wall exterior finish (siding).
   #
   # @param type [HPXML::SidingTypeXXX] Type of siding
   # @param thick_in [Double] Thickness of the siding (in)
+  # @param apply_ashrae140_assumptions [Boolean] True if an ASHRAE 140 test case where we want to override our normal assumptions
   # @return [Material] The material object
-  def self.ExteriorFinishMaterial(type, thick_in = nil)
+  def self.ExteriorFinish(type, thick_in = nil, apply_ashrae140_assumptions = nil)
     if (type == HPXML::SidingTypeNotPresent) || (!thick_in.nil? && thick_in <= 0)
       return
     end
 
+    # Roughness values generally sourced from DOE-2
+
     case type
     when HPXML::SidingTypeAsbestos
       thick_in = 0.25 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, k_in: 4.20, rho: 118.6, cp: 0.24)
+      mat = new(name: type, thick_in: thick_in, k_in: 4.20, rho: 118.6, cp: 0.24, roughness: EPlus::RoughnessTypeMediumSmooth)
     when HPXML::SidingTypeBrick
       thick_in = 4.0 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Brick)
+      mat = new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Brick, roughness: EPlus::RoughnessTypeRough)
     when HPXML::SidingTypeStone
       thick_in = 1.0 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Stone)
+      mat = new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Stone, roughness: EPlus::RoughnessTypeRough)
     when HPXML::SidingTypeCompositeShingle
       thick_in = 0.25 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, k_in: 1.128, rho: 70.0, cp: 0.35)
+      mat = new(name: type, thick_in: thick_in, k_in: 1.128, rho: 70.0, cp: 0.35, roughness: EPlus::RoughnessTypeRough)
     when HPXML::SidingTypeFiberCement
       thick_in = 0.375 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, k_in: 1.79, rho: 21.7, cp: 0.24)
+      mat = new(name: type, thick_in: thick_in, k_in: 1.79, rho: 21.7, cp: 0.24, roughness: EPlus::RoughnessTypeMediumRough)
     when HPXML::SidingTypeMasonite # Masonite hardboard
       thick_in = 0.5 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, k_in: 0.69, rho: 46.8, cp: 0.39)
+      mat = new(name: type, thick_in: thick_in, k_in: 0.69, rho: 46.8, cp: 0.39, roughness: EPlus::RoughnessTypeMediumRough)
     when HPXML::SidingTypeStucco
       thick_in = 1.0 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Stucco)
+      mat = new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Stucco, roughness: EPlus::RoughnessTypeVeryRough)
     when HPXML::SidingTypeSyntheticStucco # EIFS
       thick_in = 1.0 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, mat_base: BaseMaterial.InsulationRigid)
+      mat = new(name: type, thick_in: thick_in, mat_base: BaseMaterial.InsulationRigid, roughness: EPlus::RoughnessTypeVeryRough)
     when HPXML::SidingTypeVinyl, HPXML::SidingTypeAluminum
       thick_in = 0.375 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Vinyl)
+      mat = new(name: type, thick_in: thick_in, mat_base: BaseMaterial.Vinyl, roughness: EPlus::RoughnessTypeSmooth)
     when HPXML::SidingTypeWood
       thick_in = 0.75 if thick_in.nil?
-      return new(name: type, thick_in: thick_in, k_in: 0.71, rho: 34.0, cp: 0.28)
+      mat = new(name: type, thick_in: thick_in, k_in: 0.71, rho: 34.0, cp: 0.28, roughness: EPlus::RoughnessTypeMediumSmooth)
+    else
+      fail "Unexpected type: #{type}."
     end
 
-    fail "Unexpected type: #{type}."
+    if apply_ashrae140_assumptions
+      mat.roughness = EPlus::RoughnessTypeRough # brick/rough plaster roughness assumed per ASHRAE 140
+    end
+
+    return mat
   end
 
   # Creates a material for the foundation wall.
@@ -248,7 +260,7 @@ class Material
   # @param type [FoundationWallTypeXXX] Type of foundation wall
   # @param thick_in [Double] Thickness of the siding (in)
   # @return [Material] The material object
-  def self.FoundationWallMaterial(type, thick_in)
+  def self.FoundationWall(type, thick_in)
     case type
     when HPXML::FoundationWallTypeSolidConcrete
       return Material.Concrete(thick_in)
@@ -280,7 +292,7 @@ class Material
   # @param type [HPXML::InteriorFinishXXX] Type of interior finish
   # @param thick_in [Double] Thickness of the siding (in)
   # @return [Material] The material object
-  def self.InteriorFinishMaterial(type, thick_in = nil)
+  def self.InteriorFinish(type, thick_in = nil)
     if (type == HPXML::InteriorFinishNotPresent) || (!thick_in.nil? && thick_in <= 0)
       return
     else
@@ -333,18 +345,11 @@ class Material
 
   # Creates a material for a radiant batter (in an attic).
   #
-  # @param install_grade [Integer] Installation grade (1-3)
+  # @param install_grade [Integer] Installation grade as defined by RESNET (1-3)
   # @param is_attic_floor [Boolean] True if the radiant barrier is on the attic floor (as opposed to roof of the attic)
   # @return [Material] The material object
-  def self.RadiantBarrier(grade, is_attic_floor = false)
-    # FUTURE: Merge w/ Constructions.get_gap_factor
-    if grade == 1
-      gap_frac = 0.0
-    elsif grade == 2
-      gap_frac = 0.02
-    elsif grade == 3
-      gap_frac = 0.05
-    end
+  def self.RadiantBarrier(install_grade, is_attic_floor = false)
+    gap_frac = Constructions.get_install_grade_gap_fraction(install_grade, true)
     if is_attic_floor
       # Assume reduced effectiveness due to accumulation of dust per https://web.ornl.gov/sci/buildings/tools/radiant/rb2/
       rb_emittance = 0.5
@@ -360,9 +365,9 @@ class Material
   # Creates a material for the roof exterior layers (e.g. shingles + osb sheathing).
   #
   # @param roof_type [HPXML::RoofTypeXXX] Type of roof material
-  # @param osb_thick_in [Double] Thickness of the OSB sheathing (in)
+  # @param apply_ashrae140_assumptions [Boolean] True if an ASHRAE 140 test case where we want to override our normal assumptions
   # @return [Material] The material object
-  def self.RoofMaterialAndSheathing(roof_type, osb_thick_in = 0.625)
+  def self.RoofMaterialAndSheathing(roof_type, apply_ashrae140_assumptions = nil)
     # Note: We include OSB sheathing in the same material layer to prevent possible attic
     # temperature out of bounds errors in E+.
     #
@@ -373,22 +378,29 @@ class Material
     # outer surface to achieve very high levels."
     #
     # In the case of an attic roof, the outer most material can see significant solar radiation.
+    #
+    # Roughness values generally sourced from DOE-2
+    osb_thick_in = apply_ashrae140_assumptions ? 0.5 : 0.625
     mat_osb = OSBSheathing(osb_thick_in)
     case roof_type
     when HPXML::RoofTypeMetal
-      mat_roof = new(name: roof_type, thick_in: 0.02, k_in: 346.9, rho: 487.0, cp: 0.11)
-    when HPXML::RoofTypeAsphaltShingles, HPXML::RoofTypeWoodShingles, HPXML::RoofTypeShingles, HPXML::RoofTypeCool
-      mat_roof = new(name: roof_type, thick_in: 0.25, k_in: 1.128, rho: 70.0, cp: 0.35)
+      mat_roof = new(name: roof_type, thick_in: 0.02, k_in: 346.9, rho: 487.0, cp: 0.11, roughness: EPlus::RoughnessTypeSmooth)
+    when HPXML::RoofTypeAsphaltShingles, HPXML::RoofTypeWoodShingles, HPXML::RoofTypeShingles
+      mat_roof = new(name: roof_type, thick_in: 0.25, k_in: 1.128, rho: 70.0, cp: 0.35, roughness: EPlus::RoughnessTypeMediumRough)
     when HPXML::RoofTypeConcrete
-      mat_roof = new(name: roof_type, thick_in: 0.75, k_in: 7.63, rho: 131.1, cp: 0.199)
+      mat_roof = new(name: roof_type, thick_in: 0.75, k_in: 7.63, rho: 131.1, cp: 0.199, roughness: EPlus::RoughnessTypeVeryRough)
     when HPXML::RoofTypeClayTile
-      mat_roof = new(name: roof_type, thick_in: 0.75, k_in: 5.83, rho: 118.6, cp: 0.191)
+      mat_roof = new(name: roof_type, thick_in: 0.75, k_in: 5.83, rho: 118.6, cp: 0.191, roughness: EPlus::RoughnessTypeMediumSmooth)
     when HPXML::RoofTypeEPS
       mat_roof = new(name: roof_type, thick_in: 1.0, mat_base: BaseMaterial.InsulationRigid)
     when HPXML::RoofTypePlasticRubber
-      mat_roof = new(name: roof_type, thick_in: 0.25, k_in: 2.78, rho: 110.8, cp: 0.36)
+      mat_roof = new(name: roof_type, thick_in: 0.25, k_in: 2.78, rho: 110.8, cp: 0.36, roughness: EPlus::RoughnessTypeMediumSmooth)
     else
       fail "Unexpected roof type: #{roof_type}."
+    end
+
+    if apply_ashrae140_assumptions
+      mat_roof.roughness = EPlus::RoughnessTypeRough # brick/rough plaster roughness assumed per ASHRAE 140
     end
 
     return combine(mat_roof, mat_osb, "#{mat_roof.name} + #{mat_osb.name}")
@@ -414,7 +426,8 @@ class BaseMaterial
   #
   # @return [BaseMaterial] The base material object
   def self.Gypsum
-    return new(rho: 50.0, cp: 0.2, k_in: 1.1112)
+    # Values from ASHRAE 140 Class II tests for plasterboard
+    return new(rho: 50.0, cp: 0.26, k_in: 1.1112)
   end
 
   # Creates a base material with properties for wood.

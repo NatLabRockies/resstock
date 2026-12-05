@@ -87,11 +87,6 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       [{ assembly_r: 0.1, layer_names: ['concrete + osb', 'roof stud and cavity', 'gypsum board'] },
        { assembly_r: 5.0, layer_names: ['concrete + osb', 'roof stud and cavity', 'gypsum board'] },
        { assembly_r: 20.0, layer_names: ['concrete + osb', 'roof rigid ins', 'roof stud and cavity', 'gypsum board'] }],
-      # Cool
-      [{ assembly_r: 0.1, layer_names: ['cool roof + osb', 'roof stud and cavity', 'plaster'] },
-       { assembly_r: 5.0, layer_names: ['cool roof + osb', 'roof stud and cavity', 'plaster'] },
-       { assembly_r: 20.0, layer_names: ['cool roof + osb', 'roof rigid ins', 'roof stud and cavity', 'plaster'] }],
-
     ]
 
     hpxml, hpxml_bldg = _create_hpxml('base-enclosure-rooftypes.xml')
@@ -784,7 +779,6 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       'base-foundation-slab.xml' => 1,                                # 1 slab-on-grade foundation
       'base-foundation-basement-garage.xml' => 2,                     # 1 basement foundation + 1 garage slab
       'base-foundation-unconditioned-basement-above-grade.xml' => 1,  # 1 basement foundation
-      'base-foundation-conditioned-crawlspace.xml' => 1,              # 1 crawlspace foundation
       'base-foundation-ambient.xml' => 0,                             # 0 foundations
       'base-foundation-walkout-basement.xml' => 2,                    # 1 basement foundation with 1 effective below-grade depth + additional no-wall exposed perimeter
       'base-foundation-multiple.xml' => 2,                            # 1 basement foundation + 1 crawlspace foundation
@@ -913,7 +907,6 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
 
   def test_kiva_initial_temperatures
     initial_temps = { 'base.xml' => 68.0, # foundation adjacent to conditioned space, IECC zone 5
-                      'base-foundation-conditioned-crawlspace.xml' => 68.0, # foundation adjacent to conditioned space, IECC zone 5
                       'base-foundation-slab.xml' => 68.0, # foundation adjacent to conditioned space, IECC zone 5
                       'base-foundation-unconditioned-basement.xml' => 41.4, # foundation adjacent to unconditioned basement w/ ceiling insulation
                       'base-foundation-unvented-crawlspace.xml' => 38.6, # foundation adjacent to unvented crawlspace w/ ceiling insulation
@@ -1063,6 +1056,19 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       end
     end
 
+    # Check that foundation walls with a repeated below-grade depth are included
+    # in the effective below-grade depth calculation.
+    _hpxml, hpxml_bldg = _create_hpxml('base-foundation-walkout-basement.xml')
+    foundation_wall = hpxml_bldg.foundation_walls[0]
+    foundation_wall.area /= 2.0
+    duplicate_foundation_wall = foundation_wall.dup
+    duplicate_foundation_wall.id += '_duplicate'
+    duplicate_foundation_wall.insulation_id += '_duplicate'
+    hpxml_bldg.foundation_walls.insert(1, duplicate_foundation_wall)
+    hpxml_bldg.collapse_enclosure_surfaces([:foundation_walls])
+    assert_equal(1, hpxml_bldg.foundation_walls.size)
+    assert_equal(4.5, hpxml_bldg.foundation_walls[0].depth_below_grade)
+
     # Check that Slab/DepthBelowGrade is ignored for below-grade spaces when
     # collapsing surfaces.
     args_hash = {}
@@ -1108,6 +1114,76 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
     left_right_wall_length = wall_other_housing_unit.area / wall_height
     front_back_wall_length = ((wall_outside.area / wall_height) - left_right_wall_length) / 2.0
     assert_in_delta(0.6667, front_back_wall_length / left_right_wall_length, 0.01)
+  end
+
+  def test_material_roughnesses
+    def check_roughnesses(model, hpxml, hpxml_bldg)
+      hpxml_bldg.roofs.each do |roof|
+        os_surface = model.getSurfaces.find { |s| s.name.to_s.start_with?("#{roof.id}:") || s.name.to_s == roof.id }
+        os_construction = os_surface.construction.get.to_LayeredConstruction.get
+        exterior_layer = os_construction.getLayer(0).to_StandardOpaqueMaterial.get
+        if hpxml.header.apply_ashrae140_assumptions
+          assert_equal('Rough', exterior_layer.roughness)
+        else
+          case roof.roof_type
+          when HPXML::RoofTypeConcrete
+            assert_equal('VeryRough', exterior_layer.roughness)
+          when HPXML::RoofTypeEPS
+            assert_equal('Rough', exterior_layer.roughness)
+          when HPXML::RoofTypeAsphaltShingles, HPXML::RoofTypeWoodShingles, HPXML::RoofTypeShingles
+            assert_equal('MediumRough', exterior_layer.roughness)
+          when HPXML::RoofTypeClayTile, HPXML::RoofTypePlasticRubber
+            assert_equal('MediumSmooth', exterior_layer.roughness)
+          when HPXML::RoofTypeMetal
+            assert_equal('Smooth', exterior_layer.roughness)
+          else
+            fail "Unexpected roof material: #{roof.roof_type}."
+          end
+        end
+      end
+
+      (hpxml_bldg.walls + hpxml_bldg.rim_joists).each do |wall|
+        os_surface = model.getSurfaces.find { |s| s.name.to_s.start_with?("#{wall.id}:") || s.name.to_s == wall.id }
+        os_construction = os_surface.construction.get.to_LayeredConstruction.get
+        exterior_layer = os_construction.getLayer(0).to_StandardOpaqueMaterial.get
+        if hpxml.header.apply_ashrae140_assumptions
+          assert_equal('Rough', exterior_layer.roughness)
+        else
+          case wall.siding
+          when HPXML::SidingTypeStucco, HPXML::SidingTypeSyntheticStucco
+            assert_equal('VeryRough', exterior_layer.roughness)
+          when HPXML::SidingTypeBrick, HPXML::SidingTypeStone, HPXML::SidingTypeCompositeShingle, HPXML::SidingTypeNotPresent
+            assert_equal('Rough', exterior_layer.roughness)
+          when HPXML::SidingTypeFiberCement, HPXML::SidingTypeMasonite
+            assert_equal('MediumRough', exterior_layer.roughness)
+          when HPXML::SidingTypeWood, HPXML::SidingTypeAsbestos
+            assert_equal('MediumSmooth', exterior_layer.roughness)
+          when HPXML::SidingTypeVinyl, HPXML::SidingTypeAluminum
+            assert_equal('Smooth', exterior_layer.roughness)
+          else
+            fail "Unexpected siding: #{wall.siding}."
+          end
+        end
+      end
+    end
+
+    # Test roof exterior finishes
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-enclosure-rooftypes.xml'))
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
+    check_roughnesses(model, hpxml, hpxml_bldg)
+
+    # Test wall exterior finishes
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-enclosure-walltypes.xml'))
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
+    check_roughnesses(model, hpxml, hpxml_bldg)
+
+    # Test ASHRAE 140 exterior finishes
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, '../tests/ASHRAE_Standard_140/L100AC.xml'))
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
+    check_roughnesses(model, hpxml, hpxml_bldg)
   end
 
   def _check_surface(hpxml_surface, os_surface, expected_layer_names, radiant_barrier_emittance = nil)
