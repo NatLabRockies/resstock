@@ -38,6 +38,17 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @return [OpenStudio::Measure::OSArgumentVector] an OpenStudio::Measure::OSArgumentVector object
   def arguments(model) # rubocop:disable Lint/UnusedMethodArgument
+    # Arguments do not depend on the model; build them once per process and return fresh clones
+    @@arguments_cache ||= build_arguments()
+    args = OpenStudio::Measure::OSArgumentVector.new
+    @@arguments_cache.each { |arg| args << arg.clone }
+    return args
+  end
+
+  # Builds the argument vector from the TSV option choices and the hard-coded argument definitions.
+  #
+  # @return [OpenStudio::Measure::OSArgumentVector] an OpenStudio::Measure::OSArgumentVector object
+  def build_arguments
     args = OpenStudio::Measure::OSArgumentVector.new
 
     # Get Hash of all option name choices for all TSV files in the resources/options/ dir.
@@ -1165,7 +1176,10 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
     end
 
     # Suppress log messages ("'UseWeatherFile' is selected in YearDescription, but there are no weather file set for the model.")
-    epw_file = OpenStudio::EpwFile.new(epw_path, false)
+    @@epw_file_cache ||= {}
+    epw_cache_key = [File.absolute_path(epw_path), File.mtime(epw_path)] # avoid collisions between relative paths
+    @@epw_file_cache[epw_cache_key] ||= OpenStudio::EpwFile.new(epw_path, false)
+    epw_file = @@epw_file_cache[epw_cache_key]
     OpenStudio::Model::WeatherFile.setWeatherFile(model, epw_file)
 
     if (args[:hvac_control_heating_season_period].to_s == Constants::BuildingAmerica) ||
@@ -1202,7 +1216,7 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
     xsd_errors, xsd_warnings = XMLValidator.validate_against_schema(hpxml_path, schema_validator)
 
     # Validate input HPXML against schematron docs
-    schematron_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schematron', 'EPvalidator.sch')
+    schematron_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schematron', 'EPvalidator_faster.sch')
     schematron_validator = XMLValidator.get_xml_validator(schematron_path)
     sct_errors, sct_warnings = XMLValidator.validate_against_schematron(hpxml_path, schematron_validator, hpxml_doc)
 

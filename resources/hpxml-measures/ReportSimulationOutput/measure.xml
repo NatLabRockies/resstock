@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>report_simulation_output</name>
   <uid>df9d170c-c21a-4130-866d-0d46b06073fd</uid>
-  <version_id>0d242dcb-017a-4d05-883b-c5ce14d64486</version_id>
-  <version_modified>2026-11-09T16:35:58Z</version_modified>
+  <version_id>2aaad630-0874-4854-bf4e-42d80494ec13</version_id>
+  <version_modified>2026-12-04T07:58:45Z</version_modified>
   <xml_checksum>9BF1E6AC</xml_checksum>
   <class_name>ReportSimulationOutput</class_name>
   <display_name>HPXML Simulation Output Report</display_name>
@@ -2035,7 +2035,7 @@
       <filename>test_report_sim_output.rb</filename>
       <filetype>rb</filetype>
       <usage_type>test</usage_type>
-      <checksum>A9FD042F</checksum>
+      <checksum>A1DFC92A</checksum>
     </file>
   </files>
 </measure>
