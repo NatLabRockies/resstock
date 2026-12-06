@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AUTO-GENERATED from EPvalidator.sch by 'openstudio tasks.rb update_measures'; do not edit. -->
+<!-- AUTO-GENERATED from EPvalidator.sch; do not edit. -->
+<!-- Based on EPvalidator.sch checksum (SHA256): 31e5cac0230e22d762961318f55a23a4d167aefccf60ee5ab487d63632fad2bd -->
 <sch:schema xmlns:sch='http://purl.oclc.org/dsdl/schematron'>
   <sch:ns uri="http://hpxmlonline.com/2025/12" prefix="h" />
   <sch:pattern>
