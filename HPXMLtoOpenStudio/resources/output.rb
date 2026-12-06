@@ -1557,35 +1557,39 @@ module Outputs
   def self.create_custom_unit_meters(model, hpxml)
     return if hpxml.buildings.size == 1
 
-    FT_to_EPlus_fuel_map.values.each do |fuel_type|
-      key_vars = []
-      model.getModelObjects.sort.each do |object|
-        next if object.to_AdditionalProperties.is_initialized
+    # Get the outputs for each object once (rather than once per fuel type)
+    key_vars_by_fuel = {}
+    FT_to_EPlus_fuel_map.values.each { |fuel_type| key_vars_by_fuel[fuel_type] = [] }
+    model.getModelObjects.sort.each do |object|
+      next if object.to_AdditionalProperties.is_initialized
 
-        vars_by_key = get_object_outputs_by_key(object, EUT)
-        vars_by_key.each do |key, output_vars|
-          ft, eut = key
+      vars_by_key = get_object_outputs_by_key(object, EUT)
+      vars_by_key.each do |key, output_vars|
+        ft, eut = key
+        fuel_type = FT_to_EPlus_fuel_map[ft]
+        next if fuel_type.nil?
 
-          next if FT_to_EPlus_fuel_map[ft] != fuel_type
+        # The electricity meter should only include generation, so we exclude any outputs associated with production.
+        if fuel_type == EPlus::FuelTypeElectricity
+          next if [EUT::PV, EUT::Generator, EUT::Vehicle, EUT::Battery].include?(eut) &&
+                  !output_vars.any? { |x| x.include?(Constants::ObjectTypeBatteryLossesAdjustment) || x.include?(Constants::ObjectTypeMiscElectricVehicleCharging) }
+        end
 
-          # The electricity meter should only include generation, so we exclude any outputs associated with production.
-          if fuel_type == EPlus::FuelTypeElectricity
-            next if [EUT::PV, EUT::Generator, EUT::Vehicle, EUT::Battery].include?(eut) &&
-                    !output_vars.any? { |x| x.include?(Constants::ObjectTypeBatteryLossesAdjustment) || x.include?(Constants::ObjectTypeMiscElectricVehicleCharging) }
+        output_vars.each do |output_var|
+          if object.to_EnergyManagementSystemOutputVariable.is_initialized
+            varkey = 'EMS'
+          else
+            varkey = object.name.to_s.upcase
+            varkey = '' if output_var.include?(':') # Avoid the "Output Variable or Meter Name="x:y:z" referenced multiple times warning by just not including key names for meters
           end
 
-          output_vars.each do |output_var|
-            if object.to_EnergyManagementSystemOutputVariable.is_initialized
-              varkey = 'EMS'
-            else
-              varkey = object.name.to_s.upcase
-              varkey = '' if output_var.include?(':') # Avoid the "Output Variable or Meter Name="x:y:z" referenced multiple times warning by just not including key names for meters
-            end
-
-            key_vars << [varkey, output_var]
-          end
+          key_vars_by_fuel[fuel_type] << [varkey, output_var]
         end
       end
+    end
+
+    FT_to_EPlus_fuel_map.values.each do |fuel_type|
+      key_vars = key_vars_by_fuel[fuel_type]
 
       next if key_vars.empty?
 

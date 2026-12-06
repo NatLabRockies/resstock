@@ -634,7 +634,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_annual_only
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_total_consumptions' => false,
@@ -676,7 +675,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_annual_only2
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'none',
                   'include_timeseries_total_consumptions' => true,
@@ -707,7 +705,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_annual_whole_mf_building
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-bldgtype-mf-whole-building-fuels.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'none' }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -732,7 +729,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_annual_disabled_outputs
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'include_annual_total_consumptions' => false,
                   'include_annual_fuel_consumptions' => false,
                   'include_annual_end_use_consumptions' => false,
@@ -758,7 +754,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_total_energy
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-pv.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_total_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -781,7 +776,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_fuels
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-pv.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_fuel_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -800,7 +794,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_emissions
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_emissions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -818,7 +811,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_emission_end_uses
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_emission_end_uses' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -836,7 +828,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_emission_fuels
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_emission_fuels' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -854,7 +845,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_enduses
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_end_use_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -872,7 +862,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_enduses_vacancy
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-schedules-simple-vacancy.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_end_use_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -894,7 +883,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_system_uses
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_system_use_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -912,7 +900,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_hotwater_uses
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_hot_water_uses' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -930,7 +917,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_total_loads
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_total_loads' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -948,7 +934,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_component_loads
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_component_loads' => true }
@@ -970,7 +955,6 @@ class ReportSimulationOutputTest < Minitest::Test
     { 'base-hvac-undersized.xml' => ["Unmet Hours: #{UHT::Heating}", "Unmet Hours: #{UHT::Cooling}"],
       'base-vehicle-ev-charger-undercharged.xml' => ["Unmet Hours: #{UHT::Driving}"] }.each do |xml_file, unmet_hours_cols|
       args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), "../../workflow/sample_files/#{xml_file}"),
-                    'skip_validation' => true,
                     'add_component_loads' => true,
                     'timeseries_frequency' => 'hourly',
                     'include_timeseries_unmet_hours' => true }
@@ -993,7 +977,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_zone_temperatures
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-hvac-furnace-gas-only.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_zone_temperatures' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1011,7 +994,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_zone_temperatures_mf_spaces
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-bldgtype-mf-unit-adjacent-to-multiple.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_zone_temperatures' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1034,7 +1016,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_zone_temperatures_whole_mf_building
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-bldgtype-mf-whole-building.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_zone_temperatures' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1060,7 +1041,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_dwelling_unit_outputs_whole_mf_building
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-bldgtype-mf-whole-building-fuels.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_total_consumptions' => true,
                   'include_timeseries_fuel_consumptions' => true,
@@ -1093,7 +1073,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_zone_conditions
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-hvac-furnace-gas-only.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_zone_conditions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1111,7 +1090,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_airflows_with_mechvent
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-mechvent-multiple.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_airflows' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1129,7 +1107,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_airflows_with_clothes_dryer_exhaust
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-appliances-gas.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_airflows' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1147,7 +1124,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_weather
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_weather' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1165,7 +1141,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_ALL
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_total_consumptions' => true,
                   'include_timeseries_fuel_consumptions' => true,
@@ -1209,7 +1184,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_daily_ALL
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'daily',
                   'include_timeseries_total_consumptions' => true,
                   'include_timeseries_fuel_consumptions' => true,
@@ -1249,7 +1223,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_monthly_ALL
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'monthly',
                   'include_timeseries_total_consumptions' => true,
                   'include_timeseries_fuel_consumptions' => true,
@@ -1287,7 +1260,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_monthly_resilience
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-pv-battery-scheduled.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'monthly',
                   'include_timeseries_resilience' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1345,7 +1317,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_timestep_emissions
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-misc-emissions.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'timestep',
                   'include_timeseries_emissions' => true,
                   'include_timeseries_emission_fuels' => true,
@@ -1368,7 +1339,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_timestep_10min
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-simcontrol-timestep-10-mins.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'timestep',
                   'include_timeseries_fuel_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1386,7 +1356,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
     expected_values.each do |timeseries_frequency, expected_value|
       args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-simcontrol-runperiod-1-month.xml'),
-                    'skip_validation' => true,
                     'timeseries_frequency' => timeseries_frequency,
                     'include_timeseries_fuel_consumptions' => true,
                     'include_timeseries_emission_fuels' => true }
@@ -1404,7 +1373,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_hourly_AMY_2012
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-location-AMY-2012.xml'),
-                  'skip_validation' => true,
                   'timeseries_frequency' => 'hourly',
                   'include_timeseries_fuel_consumptions' => true }
     annual_csv, timeseries_csv = _test_measure(args_hash)
@@ -1423,7 +1391,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
     expected_values_array.each do |timeseries_frequency, expected_values|
       args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-simcontrol-timestep-30-mins.xml'),
-                    'skip_validation' => true,
                     'timeseries_frequency' => timeseries_frequency,
                     'include_timeseries_fuel_consumptions' => true,
                     'timeseries_timestamp_convention' => 'end' }
@@ -1447,7 +1414,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_for_dview
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'output_format' => 'csv_dview',
                   'timeseries_frequency' => 'timestep',
                   'include_timeseries_fuel_consumptions' => true,
@@ -1472,7 +1438,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_energyplus_output_variables
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'hourly',
                   'user_output_variables' => 'Zone People Occupant Count, Zone People Total Heating Energy, Foo, Surface Construction Index' }
@@ -1492,7 +1457,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_energyplus_output_variables_freq_none
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'none',
                   'user_output_variables' => 'Zone People Occupant Count, Zone People Total Heating Energy, Foo, Surface Construction Index' }
@@ -1504,7 +1468,6 @@ class ReportSimulationOutputTest < Minitest::Test
 
   def test_timeseries_energyplus_output_meters
     args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base.xml'),
-                  'skip_validation' => true,
                   'add_component_loads' => true,
                   'timeseries_frequency' => 'hourly',
                   'user_output_meters' => 'MainsWater:Facility, Foo:Meter, HeatingCoils:EnergyTransfer' }
@@ -1529,16 +1492,14 @@ class ReportSimulationOutputTest < Minitest::Test
     hpxml.buildings[0].heating_systems[0].heating_efficiency_afue = 10.0**-315
     XMLHelper.write_file(hpxml.to_doc(), @tmp_hpxml_path)
 
-    args_hash = { 'hpxml_path' => @tmp_hpxml_path,
-                  'skip_validation' => true, }
+    args_hash = { 'hpxml_path' => @tmp_hpxml_path }
     _annual_csv, timeseries_csv, run_log = _test_measure(args_hash, expect_success: false)
     assert(!File.exist?(timeseries_csv))
     assert(File.readlines(run_log).any? { |line| line.include?('Simulation used infinite energy; double-check inputs.') })
   end
 
   def test_geothermal_loop
-    args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-hvac-ground-to-air-heat-pump-detailed-geothermal-loop.xml'),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.join(File.dirname(__FILE__), '../../workflow/sample_files/base-hvac-ground-to-air-heat-pump-detailed-geothermal-loop.xml') }
     annual_csv, timeseries_csv = _test_measure(args_hash)
     assert(File.exist?(annual_csv))
     assert(!File.exist?(timeseries_csv))

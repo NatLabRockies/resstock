@@ -1263,9 +1263,8 @@ module Model
       end
     end
 
-    model_size = model.to_s.size
     merged_model_objects = model.addObjects(unit_model_objects, true)
-    if model.to_s.size == model_size
+    if merged_model_objects.empty?
       # Objects not added, check for the culprit
       unit_model_objects.each do |o|
         n = model.to_s.size

@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-$weather_lookup_cache = {}
-
 # Collection of methods related to defaulting optional inputs in the HPXML
 # that were not provided.
 #
@@ -5503,6 +5501,14 @@ module Defaults
   #
   # @return [Hash] { schedule_name => { element => values, ... }, ... }
   def self.get_schedules_csv_data()
+    @schedules_csv_data_cache ||= read_schedules_csv_data()
+    return Marshal.load(Marshal.dump(@schedules_csv_data_cache)) # copy so callers can't modify the cache
+  end
+
+  # Reads the CSV (called once; see get_schedules_csv_data).
+  #
+  # @return [Hash] Parsed data
+  def self.read_schedules_csv_data()
     default_schedules_csv = File.join(File.dirname(__FILE__), 'data', 'default_schedules.csv')
     if not File.exist?(default_schedules_csv)
       fail 'Could not find default_schedules.csv'
@@ -5522,6 +5528,14 @@ module Defaults
     return default_schedules_csv_data
   end
 
+  # Cache of weather station lookups (and zipcode_weather_stations.csv data), shared across calls.
+  #
+  # @return [Hash] Map of cache key => cached value
+  def self.weather_lookup_cache
+    @weather_lookup_cache ||= {}
+    return @weather_lookup_cache
+  end
+
   # Reads the data (or retrieves the cached data) from zipcode_weather_stations.csv.
   # Uses a global variable so the data is only read once.
   #
@@ -5529,12 +5543,12 @@ module Defaults
   def self.get_weather_station_csv_data
     zipcode_csv_filepath = File.join(File.dirname(__FILE__), 'data', 'zipcode_weather_stations.csv')
 
-    if $weather_lookup_cache[:csv_data].nil?
+    if weather_lookup_cache[:csv_data].nil?
       # Note: We don't use the CSV library here because it's slow for large files
-      $weather_lookup_cache[:csv_data] = File.readlines(zipcode_csv_filepath).map { |r| r.strip.split(',') }
+      weather_lookup_cache[:csv_data] = File.readlines(zipcode_csv_filepath).map { |r| r.strip.split(',') }
     end
 
-    return $weather_lookup_cache[:csv_data]
+    return weather_lookup_cache[:csv_data]
   end
 
   # Gets the default TMY3 EPW weather station for the specified zipcode. If the exact
@@ -5544,9 +5558,9 @@ module Defaults
   # @param raise_error [Boolean] True to raise an error if the zip code is not found
   # @return [Hash] Mapping with keys for every column name in zipcode_weather_stations.csv
   def self.lookup_weather_data_from_zipcode(zipcode, raise_error = true)
-    if not $weather_lookup_cache["zipcode_#{zipcode}"].nil?
+    if not weather_lookup_cache["zipcode_#{zipcode}"].nil?
       # Use cache
-      return $weather_lookup_cache["zipcode_#{zipcode}"]
+      return weather_lookup_cache["zipcode_#{zipcode}"]
     end
 
     begin
@@ -5583,7 +5597,7 @@ module Defaults
       end
       next unless distance == 0
 
-      $weather_lookup_cache["zipcode_#{zipcode}"] = weather_station
+      weather_lookup_cache["zipcode_#{zipcode}"] = weather_station
       return weather_station # Exact match
     end
 
@@ -5595,7 +5609,7 @@ module Defaults
       end
     end
 
-    $weather_lookup_cache["zipcode_#{zipcode}"] = weather_station
+    weather_lookup_cache["zipcode_#{zipcode}"] = weather_station
     return weather_station
   end
 
@@ -5604,9 +5618,9 @@ module Defaults
   # @param wmo [String] Weather station World Meteorological Organization (WMO) number
   # @return [Hash or nil] Mapping with keys for every column name in zipcode_weather_stations.csv if WMO is found, otherwise nil
   def self.lookup_weather_data_from_wmo(wmo)
-    if not $weather_lookup_cache["wmo_#{wmo}"].nil?
+    if not weather_lookup_cache["wmo_#{wmo}"].nil?
       # Use cache
-      return $weather_lookup_cache["wmo_#{wmo}"]
+      return weather_lookup_cache["wmo_#{wmo}"]
     end
 
     zip_csv_data = get_weather_station_csv_data()
@@ -5630,7 +5644,7 @@ module Defaults
       break
     end
 
-    $weather_lookup_cache["wmo_#{wmo}"] = weather_station
+    weather_lookup_cache["wmo_#{wmo}"] = weather_station
     return weather_station
   end
 
@@ -7034,6 +7048,14 @@ module Defaults
   #
   # @return [Hash] { load_name => { voltage => power_rating, ... }, ... }
   def self.get_panels_csv_data()
+    @panels_csv_data_cache ||= read_panels_csv_data()
+    return Marshal.load(Marshal.dump(@panels_csv_data_cache)) # copy so callers can't modify the cache
+  end
+
+  # Reads the CSV (called once; see get_panels_csv_data).
+  #
+  # @return [Hash] Parsed data
+  def self.read_panels_csv_data()
     default_panels_csv = File.join(File.dirname(__FILE__), 'data', 'default_panels.csv')
     if not File.exist?(default_panels_csv)
       fail 'Could not find default_panels.csv'

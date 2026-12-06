@@ -1,10 +1,16 @@
 # frozen_string_literal: true
 
-$weather_cache = {}
-
 # Object that stores EnergyPlus weather information (either directly sourced from the EPW or
 # calculated based on the EPW data).
 class WeatherFile
+  # Cache of parsed EPW data, shared across WeatherFile instances.
+  #
+  # @return [Hash] Map of epw_path => { header:, data:, design:, epw_file: }
+  def self.weather_cache
+    @weather_cache ||= {}
+    return @weather_cache
+  end
+
   # @param epw_path [String] Path to the EPW weather file
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   def initialize(epw_path:, runner:)
@@ -13,9 +19,9 @@ class WeatherFile
     end
 
     @epw_path = epw_path
-    if not $weather_cache[epw_path].nil?
+    if not WeatherFile.weather_cache[epw_path].nil?
       # Use cache
-      epw_data = $weather_cache[epw_path]
+      epw_data = WeatherFile.weather_cache[epw_path]
       @header = epw_data[:header]
       @data = epw_data[:data]
       @design = epw_data[:design]
@@ -26,10 +32,10 @@ class WeatherFile
       @data = WeatherData.new
       @design = WeatherDesign.new
       @epw_file = OpenStudio::EpwFile.new(epw_path, true)
-      $weather_cache[epw_path] = { header: @header,
-                                   data: @data,
-                                   design: @design,
-                                   epw_file: @epw_file }
+      WeatherFile.weather_cache[epw_path] = { header: @header,
+                                              data: @data,
+                                              design: @design,
+                                              epw_file: @epw_file }
     end
 
     process_epw(runner)

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'csv'
-require 'matrix'
 # Collection of methods related to the generation of stochastic occupancy schedules.
 class ScheduleGenerator
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
@@ -162,17 +161,17 @@ class ScheduleGenerator
 
     # Generate schedules for each class of enduse
     sink_activity_sch = generate_sink_schedule(mkc_activity_schedules)
-    shower_activity_sch, bath_activity_sch = generate_bath_shower_schedules(mkc_activity_schedules)
+    shower_activity_sch, bath_activity_sch = generate_bath_shower_schedules()
 
     if !@hpxml_bldg.dishwashers.to_a.empty?
-      dw_hot_water_sch = generate_dishwasher_schedule(mkc_activity_schedules)
-      dw_power_sch = generate_dishwasher_power_schedule(mkc_activity_schedules)
+      dw_hot_water_sch = generate_dishwasher_schedule()
+      dw_power_sch = generate_dishwasher_power_schedule()
       @schedules[SchedulesFile::Columns[:HotWaterDishwasher].name] = random_shift_and_normalize(dw_hot_water_sch)
       @schedules[SchedulesFile::Columns[:Dishwasher].name] = random_shift_and_normalize(dw_power_sch)
     end
     if !@hpxml_bldg.clothes_washers.to_a.empty?
-      cw_hot_water_sch = generate_clothes_washer_schedule(mkc_activity_schedules)
-      cw_power_sch, cd_power_sch = generate_clothes_washer_dryer_power_schedules(mkc_activity_schedules)
+      cw_hot_water_sch = generate_clothes_washer_schedule()
+      cw_power_sch, cd_power_sch = generate_clothes_washer_dryer_power_schedules()
       @schedules[SchedulesFile::Columns[:HotWaterClothesWasher].name] = random_shift_and_normalize(cw_hot_water_sch)
       @schedules[SchedulesFile::Columns[:ClothesWasher].name] = random_shift_and_normalize(cw_power_sch)
 
@@ -181,7 +180,7 @@ class ScheduleGenerator
       end
     end
     if !@hpxml_bldg.cooking_ranges.to_a.empty?
-      cooking_power_sch = generate_cooking_power_schedule(mkc_activity_schedules)
+      cooking_power_sch = generate_cooking_power_schedule()
       @schedules[SchedulesFile::Columns[:CookingRange].name] = random_shift_and_normalize(cooking_power_sch)
     end
 
@@ -204,19 +203,19 @@ class ScheduleGenerator
 
   # Simulate occupant activities using Markov chain model.
   #
-  # @return [Array<Matrix>] Array of matrices containing activity schedules for each occupant
+  # @return [Array<Array<Integer>>] For each occupant, the activity state index (0-6) for each 15-minute timestep of the year
   def simulate_occupant_activities
+    simulated_steps_in_year = @total_days_in_year * @mkc_ts_per_day
     mkc_activity_schedules = [] # holds the markov-chain state for each of the seven simulated states for each occupant.
     # States are: 'sleeping', 'shower', 'laundry', 'cooking', 'dishwashing', 'absent', 'nothingAtHome'
 
     occupancy_types_probabilities = Schedule.validate_values(Constants::OccupancyTypesProbabilities, 4, 'occupancy types probabilities')
     initial_probabilities = get_initial_probabilities()
     transition_matrices = get_transition_matrices()
-    init_state_vector = Array.new(7, 0.0)
     activity_duration_precomputed_vals = {}
     for _n in 1..@num_occupants
       occ_type_id = weighted_random(@prngs[:main], occupancy_types_probabilities)
-      simulated_values = Array.new(@total_days_in_year * @mkc_ts_per_day, 0.0)
+      simulated_values = Array.new(simulated_steps_in_year, 0)
       # create activity_duration_precomputed_vals for each active state, day_type and current occ_type_id
       fill_activity_duration_precomputed_vals(activity_duration_precomputed_vals, occ_type_id)
       @total_days_in_year.times do |day|
@@ -226,14 +225,12 @@ class ScheduleGenerator
         state_prob = initial_probabilities[occ_type_id][day_type] # [] shape = 1x7. probability of transitioning to each of the 7 states
         while j < @mkc_ts_per_day
           active_state = weighted_random(@prngs[:main], state_prob) # Randomly pick the next state
-          state_vector = init_state_vector.dup
-          state_vector[active_state] = 1 # Transition to the new state
 
           # sample the duration of the state, and skip markov-chain based state transition until the end of the duration
           precomputed_vals = activity_duration_precomputed_vals[occ_type_id][day_type][active_state][j / 4]
           activity_duration = sample_activity_duration(@prngs[:main], @activity_duration_prob_map, occ_type_id, active_state, day_type, j / 4, precomputed_vals)
           fill_duration = [activity_duration, @mkc_ts_per_day - j].min
-          simulated_values.fill(state_vector, day * @mkc_ts_per_day + j, fill_duration)
+          simulated_values.fill(active_state, day * @mkc_ts_per_day + j, fill_duration)
           j += fill_duration
           break if j >= @mkc_ts_per_day # break as soon as we have filled activities for the day
 
@@ -245,7 +242,13 @@ class ScheduleGenerator
       # Markov-chain transition probabilities is based on ATUS data, and the starting time of day for the data is
       # 4 am. We need to shift everything forward by 16 timesteps to make it midnight-based.
       simulated_values.rotate!(-4 * 4) # 4am shifting (4 hours = 4 * 4 steps of 15 min intervals)
-      mkc_activity_schedules << Matrix[*simulated_values]
+      mkc_activity_schedules << simulated_values
+    end
+
+    # Number of occupants in each activity state at each timestep
+    @occupants_in_state = Array.new(7) { Array.new(simulated_steps_in_year, 0.0) }
+    mkc_activity_schedules.each do |states|
+      states.each_with_index { |state, t| @occupants_in_state[state][t] += 1.0 }
     end
     return mkc_activity_schedules
   end
@@ -440,10 +443,13 @@ class ScheduleGenerator
     return event_duration_probabilites_map
   end
 
-  # Read activity duration probability distributions from CSV files.
+  # Read activity duration probability distributions from CSV files (cached across instances).
   #
   # @return [Hash] Map of activity name to array containing durations and probabilities
   def read_activity_duration_prob()
+    @@activity_duration_prob_cache ||= {}
+    return @@activity_duration_prob_cache[@resources_path] if @@activity_duration_prob_cache.key?(@resources_path)
+
     cluster_types = ['0', '1', '2', '3']
     day_types = ['weekday', 'weekend']
     time_of_days = ['morning', 'midday', 'evening']
@@ -463,6 +469,7 @@ class ScheduleGenerator
         end
       end
     end
+    @@activity_duration_prob_cache[@resources_path] = activity_duration_prob_map
     return activity_duration_prob_map
   end
 
@@ -591,16 +598,12 @@ class ScheduleGenerator
 
   # Sum the activity state values across all occupants at a given time index.
   #
-  # @param mkc_activity_schedules [Array<Matrix>] Array of matrices containing Markov chain activity states for each occupant
   # @param activity_index [Integer] Index of the activity state to sum (0=sleeping, 1=shower, etc)
   # @param time_index [Integer] Time index to sum the activity state values at
   # @param max_clip [Integer, nil] Optional maximum value to clip the sum to
   # @return [Integer] Sum of the activity state values across occupants, clipped to max_clip if specified
-  def sum_across_occupants(mkc_activity_schedules, activity_index, time_index, max_clip: nil)
-    sum = 0
-    mkc_activity_schedules.size.times do |i|
-      sum += mkc_activity_schedules[i][time_index, activity_index]
-    end
+  def sum_across_occupants(activity_index, time_index, max_clip: nil)
+    sum = @occupants_in_state[activity_index][time_index]
     if (not max_clip.nil?) && (sum > max_clip)
       sum = max_clip
     end
@@ -609,7 +612,7 @@ class ScheduleGenerator
 
   # Determines which occupant will be assigned as the EV driver based on their away hours.
   #
-  # @param mkc_activity_schedules [Array<Matrix>] Array of matrices containing Markov chain activity states for each occupant
+  # @param mkc_activity_schedules [Array<Array<Integer>>] Array of activity state indexes (0-6) per timestep for each occupant
   # @return [Integer] Index of the occupant assigned as EV driver (0-based)
   def get_ev_occupant_number(mkc_activity_schedules)
     if @hpxml_bldg.vehicles.to_a.empty?
@@ -621,7 +624,7 @@ class ScheduleGenerator
 
     occupant_away_hours_per_year = []
     mkc_activity_schedules.size.times do |i|
-      occupant_away_hours_per_year[i] = mkc_activity_schedules[i].column(5).sum() / 4
+      occupant_away_hours_per_year[i] = mkc_activity_schedules[i].count(5).to_f / 4
     end
     # Only keep occupants whose 80% (the portion available for driving) away hours are sufficient to meet hours_per_year
     elligible_occupant = occupant_away_hours_per_year.each_with_index.filter { |value, _| value * 0.8 > hours_per_year }
@@ -863,7 +866,7 @@ class ScheduleGenerator
 
   # Fill EV battery charging and discharging schedules based on Markov chain simulation results
   #
-  # @param markov_chain_simulation_result [Array<Matrix>] Array of matrices containing Markov chain simulation results for each occupant
+  # @param markov_chain_simulation_result [Array<Array<Integer>>] Array of activity state indexes (0-6) per timestep for each occupant
   # @param ev_occupant_presence [Array<Double>] Normalized schedule for EV occupant presence
   # @return [nil] Updates @schedules with EV battery charging and discharging schedules
   def fill_ev_schedules(markov_chain_simulation_result, ev_occupant_presence)
@@ -874,7 +877,7 @@ class ScheduleGenerator
     vehicle = @hpxml_bldg.vehicles[0]
     hours_per_year = ((vehicle.hours_per_week * vehicle.ev_usage_multiplier).round(1) / 7) * UnitConversions.convert(1, 'yr', 'day')
     away_index = 5 # Index of away activity in the markov-chain simulator
-    away_schedule = markov_chain_simulation_result[@ev_occupant_number].column(away_index)
+    away_schedule = markov_chain_simulation_result[@ev_occupant_number].map { |state| state == away_index ? 1.0 : 0.0 }
     charging_schedule, discharging_schedule = get_ev_battery_schedule(away_schedule, hours_per_year)
     agg_charging_schedule = random_shift_and_normalize(charging_schedule, @minutes_per_step)
     agg_discharging_schedule = random_shift_and_normalize(discharging_schedule, @minutes_per_step)
@@ -960,7 +963,7 @@ class ScheduleGenerator
 
   # Generate occupancy schedules for sleeping, away, idle, EV presence and total occupancy.
   #
-  # @param mkc_activity_schedules [Array<Matrix>] Array of matrices containing Markov chain activity states for each occupant
+  # @param mkc_activity_schedules [Array<Array<Integer>>] Array of activity state indexes (0-6) per timestep for each occupant
   # @return [Hash] Hash containing arrays for sleep_schedule, away_schedule, idle_schedule, ev_occupant_presence
   def generate_occupancy_schedules(mkc_activity_schedules)
     # States are: 0='sleeping', 1='shower', 2='laundry', 3='cooking', 4='dishwashing', 5='absent', 6='nothingAtHome'
@@ -974,10 +977,10 @@ class ScheduleGenerator
       @mkc_ts_per_day.times do |step|
         minute = day * @minutes_per_day + step * @minutes_per_mkc_ts
         index_15 = (minute / 15).to_i
-        occupancy_arrays[:sleep_schedule].fill(sum_across_occupants(mkc_activity_schedules, 0, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
-        occupancy_arrays[:away_schedule].fill(sum_across_occupants(mkc_activity_schedules, 5, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
-        occupancy_arrays[:idle_schedule].fill(sum_across_occupants(mkc_activity_schedules, 6, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
-        occupancy_arrays[:ev_occupant_presence].fill(1 - mkc_activity_schedules[@ev_occupant_number][index_15, 5], minute, @minutes_per_mkc_ts)
+        occupancy_arrays[:sleep_schedule].fill(sum_across_occupants(0, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
+        occupancy_arrays[:away_schedule].fill(sum_across_occupants(5, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
+        occupancy_arrays[:idle_schedule].fill(sum_across_occupants(6, index_15).to_f / @num_occupants, minute, @minutes_per_mkc_ts)
+        occupancy_arrays[:ev_occupant_presence].fill(mkc_activity_schedules[@ev_occupant_number][index_15] == 5 ? 0.0 : 1.0, minute, @minutes_per_mkc_ts)
       end
     end
     return occupancy_arrays
@@ -1158,7 +1161,7 @@ class ScheduleGenerator
     # States are: 0='sleeping', 1='shower', 2='laundry', 3='cooking', 4='dishwashing', 5='absent', 6='nothingAtHome'
     @mkc_steps_in_a_year.times do |step|
       mkc_activity_schedules.size.times do |i| # across occupants
-        if not ((mkc_activity_schedules[i][step, 0] == 1) || (mkc_activity_schedules[i][step, 5] == 1))
+        if not ([0, 5].include? mkc_activity_schedules[i][step])
           sink_activity_probable_mins[step] = 1
           break # One active occupant is sufficient
         end
@@ -1182,9 +1185,8 @@ class ScheduleGenerator
 
   # Generate minute level schedule for shower and bath.
   #
-  # @param mkc_activity_schedules [Array<Array<Integer>>] Array of occupant activity schedules from Markov chain simulation
   # @return [Array<Float>, Array<Float>] Arrays containing shower and bath schedules
-  def generate_bath_shower_schedules(mkc_activity_schedules)
+  def generate_bath_shower_schedules()
     # Generate minute level schedule for shower and bath
     # 1. Identify the shower time slots from the mkc schedule. This corresponds to personal hygiene time
     # For each slot:
@@ -1212,7 +1214,7 @@ class ScheduleGenerator
     shower_cluster_size_precomputed_vals = get_activity_cluster_size_precomputed_vals(@cluster_size_prob_map, 'shower')
     shower_duration_precomputed_vals = get_event_duration_precomputed_vals(@event_duration_prob_map, 'shower')
     while step < @mkc_steps_in_a_year
-      shower_state = sum_across_occupants(mkc_activity_schedules, 1, step)
+      shower_state = sum_across_occupants(1, step)
       start_min = step * 15
       step_jump = 1
       shower_state.to_i.times do
@@ -1261,9 +1263,8 @@ class ScheduleGenerator
 
   # Generate the dishwasher schedule based on occupant activities.
   #
-  # @param mkc_activity_schedules [Array] Array of occupant activity schedules
   # @return [Array] Minute-level dishwasher water draw schedule
-  def generate_dishwasher_schedule(mkc_activity_schedules)
+  def generate_dishwasher_schedule()
     # Generate minute level schedule for dishwasher
     # 1. Identify the dishwasher time slots from the mkc schedule.
     # 2. Sample for the flow_rate
@@ -1285,7 +1286,7 @@ class ScheduleGenerator
     dishwasher_cluster_size_precomputed_vals = get_activity_cluster_size_precomputed_vals(@cluster_size_prob_map, 'hot_water_dishwasher')
     dishwasher_duration_precomputed_vals = get_event_duration_precomputed_vals(@event_duration_prob_map, 'hot_water_dishwasher')
     while step < @mkc_steps_in_a_year
-      dish_state = sum_across_occupants(mkc_activity_schedules, 4, step, max_clip: 1)
+      dish_state = sum_across_occupants(4, step, max_clip: 1)
       step_jump = 1
       if dish_state > 0
         cluster_size = sample_activity_cluster_size(@prngs[:dishwasher], @cluster_size_prob_map, 'hot_water_dishwasher', dishwasher_cluster_size_precomputed_vals)
@@ -1318,9 +1319,8 @@ class ScheduleGenerator
 
   # Generate the clothes washer schedule based on occupant activities.
   #
-  # @param mkc_activity_schedules [Array] Array of occupant activity schedules
   # @return [Array] Minute-level clothes washer water draw schedule
-  def generate_clothes_washer_schedule(mkc_activity_schedules)
+  def generate_clothes_washer_schedule()
     # Generate minute level schedule for clothes washer water draw
     cw_flow_rate_mean = Constants::HotWaterClothesWasherFlowRateMean
     cw_flow_rate_std = Constants::HotWaterClothesWasherFlowRateStd
@@ -1338,7 +1338,7 @@ class ScheduleGenerator
     cw_duration_precomputed = get_event_duration_precomputed_vals(@event_duration_prob_map, 'hot_water_clothes_washer')
     num_load_precomputed = weighted_random_precompute(cw_load_size_probability)
     while step < @mkc_steps_in_a_year
-      clothes_state = sum_across_occupants(mkc_activity_schedules, 2, step, max_clip: 1)
+      clothes_state = sum_across_occupants(2, step, max_clip: 1)
       step_jump = 1
       if clothes_state > 0
         num_loads = weighted_random(@prngs[:clothes_washer], cw_load_size_probability, num_load_precomputed) + 1
@@ -1374,9 +1374,8 @@ class ScheduleGenerator
     return cw_hot_water_sch
   end
 
-  # @param mkc_activity_schedules [Array<Array<Integer>>] Markov chain activity schedules for each occupant
   # @return [Array<Float>] Dishwasher power draw schedule for each minute of the year
-  def generate_dishwasher_power_schedule(mkc_activity_schedules)
+  def generate_dishwasher_power_schedule()
     # Fill in dishwasher power draw schedule based on markov-chain
     # This follows similar pattern as filling in water draw events, except we use different set of probability
     # distribution csv files for power level and duration of each event. And there is only one event per mkc slot.
@@ -1387,7 +1386,7 @@ class ScheduleGenerator
     hot_water_dishwasher_monthly_multiplier = Schedule.validate_values(@schedules_csv_data[SchedulesFile::Columns[:Dishwasher].name]['HotWaterDishwasherMonthlyMultiplier'], 12, 'hot_water_dishwasher_monthly_multiplier')
 
     while step < @mkc_steps_in_a_year
-      dish_state = sum_across_occupants(mkc_activity_schedules, 4, step, max_clip: 1)
+      dish_state = sum_across_occupants(4, step, max_clip: 1)
       step_jump = 1
       if (dish_state > 0) && (last_state == 0) # last_state == 0 prevents consecutive dishwasher power without gap
         duration_15min, avg_power = sample_appliance_duration_power(@prngs[:dishwasher], @appliance_power_dist_map, 'dishwasher')
@@ -1408,9 +1407,8 @@ class ScheduleGenerator
 
   # Generate power schedules for clothes washer and dryer based on occupant activities.
   #
-  # @param mkc_activity_schedules [Array<Array<Integer>>] Markov chain activity schedules for each occupant
   # @return [Array<Float>, Array<Float>] Arrays containing clothes washer and dryer power draw schedules
-  def generate_clothes_washer_dryer_power_schedules(mkc_activity_schedules)
+  def generate_clothes_washer_dryer_power_schedules()
     # Fill in cw and clothes dryer power schedule
     # States are: 'sleeping', 'shower', 'laundry', 'cooking', 'dishwashing', 'absent', 'nothingAtHome'
     cw_power_sch = [0] * @mins_in_year
@@ -1422,7 +1420,7 @@ class ScheduleGenerator
     hot_water_clothes_washer_monthly_multiplier = Schedule.validate_values(@schedules_csv_data[SchedulesFile::Columns[:ClothesWasher].name]['HotWaterClothesWasherMonthlyMultiplier'], 12, 'hot_water_clothes_washer_monthly_multiplier')
 
     while step < @mkc_steps_in_a_year
-      clothes_state = sum_across_occupants(mkc_activity_schedules, 2, step, max_clip: 1)
+      clothes_state = sum_across_occupants(2, step, max_clip: 1)
       step_jump = 1
       if (clothes_state > 0) && (last_state == 0) # last_state == 0 prevents consecutive washer power without gap
         cw_duration_15min, cw_avg_power = sample_appliance_duration_power(@prngs[:clothes_washer], @appliance_power_dist_map, 'clothes_washer')
@@ -1448,9 +1446,8 @@ class ScheduleGenerator
 
   # Generate power schedule for cooking range based on occupant activities.
   #
-  # @param mkc_activity_schedules [Array<Array<Integer>>] Markov chain activity schedules for each occupant
   # @return [Array<Float>] Array containing cooking range power draw schedule
-  def generate_cooking_power_schedule(mkc_activity_schedules)
+  def generate_cooking_power_schedule()
     # Fill in cooking power schedule
     # States are: 'sleeping', 'shower', 'laundry', 'cooking', 'dishwashing', 'absent', 'nothingAtHome'
     cooking_power_sch = [0] * @mins_in_year
@@ -1460,7 +1457,7 @@ class ScheduleGenerator
     cooking_monthly_multiplier = Schedule.validate_values(@schedules_csv_data[SchedulesFile::Columns[:CookingRange].name]['CookingMonthlyMultiplier'], 12, 'cooking_monthly_multiplier')
 
     while step < @mkc_steps_in_a_year
-      cooking_state = sum_across_occupants(mkc_activity_schedules, 3, step, max_clip: 1)
+      cooking_state = sum_across_occupants(3, step, max_clip: 1)
       step_jump = 1
       if (cooking_state > 0) && (last_state == 0) # last_state == 0 prevents consecutive cooking power without gap
         duration_15min, avg_power = sample_appliance_duration_power(@prngs[:cooking], @appliance_power_dist_map, 'cooking')

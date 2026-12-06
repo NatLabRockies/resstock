@@ -114,9 +114,7 @@ end
 # @param tsv_file_name [String] Name of the TSV resource file
 # @return [CSV::Table] CSV data for the TSV file
 def get_csv_data_for_tsv_file(tsv_file_name)
-  if $csv_data.nil?
-    $csv_data = {}
-  end
+  $csv_data ||= {}
 
   if $csv_data[tsv_file_name].nil?
     tsv_dir = File.join(File.dirname(__FILE__), 'options')

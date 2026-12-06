@@ -38,6 +38,17 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @return [OpenStudio::Measure::OSArgumentVector] an OpenStudio::Measure::OSArgumentVector object
   def arguments(model) # rubocop:disable Lint/UnusedMethodArgument
+    # Arguments do not depend on the model; build them once per process and return fresh clones
+    @@arguments_cache ||= build_arguments()
+    args = OpenStudio::Measure::OSArgumentVector.new
+    @@arguments_cache.each { |arg| args << arg.clone }
+    return args
+  end
+
+  # Builds the argument vector from the TSV option choices and the hard-coded argument definitions.
+  #
+  # @return [OpenStudio::Measure::OSArgumentVector] an OpenStudio::Measure::OSArgumentVector object
+  def build_arguments
     args = OpenStudio::Measure::OSArgumentVector.new
 
     # Get Hash of all option name choices for all TSV files in the resources/options/ dir.
@@ -1120,9 +1131,17 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
     hpxml.set_unique_hpxml_ids(hpxml_doc, true) if hpxml.buildings.size > 1
     XMLHelper.write_file(hpxml_doc, hpxml_path)
 
+    if args[:apply_defaults] || args[:apply_validation]
+      # Validators are expensive to create, so create them once and reuse for each validation
+      schema_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schema', 'HPXML.xsd')
+      schema_validator = XMLValidator.get_xml_validator(schema_path)
+      schematron_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schematron', 'EPvalidator.sch')
+      schematron_validator = XMLValidator.get_xml_validator(schematron_path)
+    end
+
     if args[:apply_defaults]
       # Always check for invalid HPXML file before applying defaults
-      if not validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path)
+      if not validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path, schema_validator, schematron_validator)
         return false
       end
 
@@ -1134,7 +1153,7 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
 
     if args[:apply_validation]
       # Optionally check for invalid HPXML file (with or without defaults applied)
-      if not validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path)
+      if not validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path, schema_validator, schematron_validator)
         return false
       end
     end
@@ -1165,7 +1184,10 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
     end
 
     # Suppress log messages ("'UseWeatherFile' is selected in YearDescription, but there are no weather file set for the model.")
-    epw_file = OpenStudio::EpwFile.new(epw_path, false)
+    @@epw_file_cache ||= {}
+    epw_cache_key = [File.absolute_path(epw_path), File.mtime(epw_path)] # avoid collisions between relative paths
+    @@epw_file_cache[epw_cache_key] ||= OpenStudio::EpwFile.new(epw_path, false)
+    epw_file = @@epw_file_cache[epw_cache_key]
     OpenStudio::Model::WeatherFile.setWeatherFile(model, epw_file)
 
     if (args[:hvac_control_heating_season_period].to_s == Constants::BuildingAmerica) ||
@@ -1183,8 +1205,10 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
   # @param hpxml [HPXML] HPXML object
   # @param hpxml_doc [Oga::XML::Element] Root XML element of the HPXML document
   # @param hpxml_path [String] Path to the created HPXML file
+  # @param schema_validator [OpenStudio::XMLValidator] OpenStudio XMLValidator object for the HPXML schema
+  # @param schematron_validator [OpenStudio::XMLValidator] OpenStudio XMLValidator object for the HPXML schematron
   # @return [Boolean] True if the HPXML is valid
-  def validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path)
+  def validate_hpxml(runner, hpxml, hpxml_doc, hpxml_path, schema_validator, schematron_validator)
     # Check for errors in the HPXML object
     errors = []
     hpxml.buildings.each do |hpxml_bldg|
@@ -1197,13 +1221,9 @@ class BuildResidentialHPXML < OpenStudio::Measure::ModelMeasure
     is_valid = true
 
     # Validate input HPXML against schema
-    schema_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schema', 'HPXML.xsd')
-    schema_validator = XMLValidator.get_xml_validator(schema_path)
     xsd_errors, xsd_warnings = XMLValidator.validate_against_schema(hpxml_path, schema_validator)
 
     # Validate input HPXML against schematron docs
-    schematron_path = File.join(File.dirname(__FILE__), '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schematron', 'EPvalidator.sch')
-    schematron_validator = XMLValidator.get_xml_validator(schematron_path)
     sct_errors, sct_warnings = XMLValidator.validate_against_schematron(hpxml_path, schematron_validator, hpxml_doc)
 
     # Handle errors/warnings
