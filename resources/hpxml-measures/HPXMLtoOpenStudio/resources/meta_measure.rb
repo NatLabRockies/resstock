@@ -321,14 +321,19 @@ end
 # @param measure_rb_path [String] Path of an OpenStudio measure's measure.rb file
 # @return [Class] OpenStudio measure class instance
 def get_measure_instance(measure_rb_path)
-  # Parse XML file for class name
+  # Parse XML file for class name (cached per path)
   # Avoid REXML for performance reasons
-  measure_class = nil
-  File.readlines(measure_rb_path.sub('.rb', '.xml')).each do |xml_line|
-    next unless xml_line.include? '<class_name>'
+  $measure_class_name_cache ||= {}
+  measure_rb_path = File.absolute_path(measure_rb_path) # avoid collisions between relative paths
+  measure_class = $measure_class_name_cache[measure_rb_path]
+  if measure_class.nil?
+    File.readlines(measure_rb_path.sub('.rb', '.xml')).each do |xml_line|
+      next unless xml_line.include? '<class_name>'
 
-    measure_class = xml_line.gsub('<class_name>', '').gsub('</class_name>', '').strip
-    break
+      measure_class = xml_line.gsub('<class_name>', '').gsub('</class_name>', '').strip
+      break
+    end
+    $measure_class_name_cache[measure_rb_path] = measure_class
   end
   # Create new instance
   require File.absolute_path(measure_rb_path)

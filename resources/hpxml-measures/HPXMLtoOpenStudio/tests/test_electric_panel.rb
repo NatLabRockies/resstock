@@ -163,8 +163,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_120v_room_air_conditioner_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-room-ac-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -177,8 +176,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_240v_room_air_conditioner_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-room-ac-only.xml')
     branch_circuits = hpxml_bldg.electric_panels[0].branch_circuits
@@ -200,8 +198,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_gas_furnace_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-furnace-gas-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -214,8 +211,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_electric_furnace_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-furnace-elec-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -228,8 +224,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_large_electric_furnace_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-furnace-elec-only.xml')
     hpxml_bldg.heating_systems[0].heating_capacity = 48000
@@ -243,8 +238,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_gas_furnace_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -257,8 +251,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_electric_furnace_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-furnace-elec-central-ac-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -271,8 +264,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_larger_electric_furnace_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-furnace-elec-central-ac-1-speed.xml')
     hpxml_bldg.heating_systems[0].heating_capacity = 48000
@@ -286,8 +278,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_central_air_conditioner_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-central-ac-only-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -300,8 +291,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_large_central_air_conditioner_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-central-ac-only-1-speed.xml')
     hpxml_bldg.cooling_systems[0].cooling_capacity = 48000
@@ -315,8 +305,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_gas_boiler_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-boiler-gas-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -329,8 +318,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_electric_boiler_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-boiler-elec-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -343,8 +331,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_large_electric_boiler_only
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-boiler-elec-only.xml')
     hpxml_bldg.heating_systems[0].heating_capacity = 48000
@@ -358,8 +345,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_gas_boiler_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-boiler-gas-central-ac-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -372,8 +358,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_electric_boiler_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-boiler-gas-central-ac-1-speed.xml')
     hpxml_bldg.heating_systems[0].heating_system_fuel = HPXML::FuelTypeElectricity
@@ -387,8 +372,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_large_electric_boiler_and_central_air_conditioner
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-boiler-gas-central-ac-1-speed.xml')
     hpxml_bldg.heating_systems[0].heating_capacity = 48000
@@ -403,8 +387,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
     hpxml_bldg.heat_pumps[0].backup_type = nil
@@ -418,8 +401,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_with_integrated_electric_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -431,8 +413,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_with_integrated_gas_backup_switchover
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-dual-fuel-air-to-air-heat-pump-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -444,8 +425,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_with_separate_gas_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-var-speed-backup-boiler.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -457,8 +437,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_with_separate_gas_backup_switchover
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-var-speed-backup-boiler-switchover-temperature.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -470,8 +449,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_heating_only_with_integrated_electric_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed-heating-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -483,8 +461,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ashp_cooling_only_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed-cooling-only.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -496,8 +473,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_gshp_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-ground-to-air-heat-pump-1-speed.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -509,8 +485,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ducted_mshp_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-mini-split-heat-pump-ducted.xml')
     hpxml_bldg.heat_pumps[0].backup_type = nil
@@ -524,8 +499,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ducted_mshp_with_integrated_electric_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-mini-split-heat-pump-ducted.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -537,8 +511,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ducted_mshp_with_integrated_gas_backup_switchover
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-dual-fuel-mini-split-heat-pump-ducted.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -550,8 +523,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ductless_mshp_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-mini-split-heat-pump-ductless.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -563,8 +535,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ductless_mshp_with_separate_electric_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-mini-split-heat-pump-ductless-backup-baseboard.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -576,8 +547,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_hvac_ductless_mshp_with_separate_gas_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-hvac-mini-split-heat-pump-ductless-backup-furnace.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -589,8 +559,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_water_heater_electric_storage
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -601,8 +570,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_water_heater_electric_tankless
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-dhw-tankless-electric.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -613,8 +581,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_water_heater_hpwh_with_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -625,8 +592,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_water_heater_hpwh_without_backup
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump-capacities.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -637,8 +603,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_water_heater_hpwh_120v
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump-120v.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -649,8 +614,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_conventional
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -661,8 +625,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_120v_conventional
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
     branch_circuits = hpxml_bldg.electric_panels[0].branch_circuits
@@ -682,8 +645,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_condensing
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-appliances-modified.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -694,8 +656,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_120v_condensing
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-appliances-modified.xml')
     branch_circuits = hpxml_bldg.electric_panels[0].branch_circuits
@@ -715,8 +676,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_heat_pump
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-appliances-modified.xml')
     hpxml_bldg.clothes_dryers[0].drying_method = HPXML::DryingMethodHeatPump
@@ -728,8 +688,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_clothes_dryer_120v_heat_pump
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base-appliances-modified.xml')
     hpxml_bldg.clothes_dryers[0].drying_method = HPXML::DryingMethodHeatPump
@@ -750,8 +709,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_cooking_range_resistance
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -762,8 +720,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_cooking_range_120v_resistance
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
     branch_circuits = hpxml_bldg.electric_panels[0].branch_circuits
@@ -783,8 +740,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_cooking_range_induction
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
     hpxml_bldg.cooking_ranges[0].is_induction = true
@@ -796,8 +752,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_cooking_range_120v_induction
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
     hpxml_bldg.cooking_ranges[0].is_induction = true
@@ -818,8 +773,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_ventilation_fans_kitchen_and_bath
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-mechvent-bath-kitchen-fans.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -830,8 +784,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
   end
 
   def test_ventilation_fans_mech_vent_exhaust
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
 
     hpxml, _hpxml_bldg = _create_hpxml('base-mechvent-exhaust.xml')
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -893,7 +846,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
     sf.is_new_load = true
     branch_circuits.add(id: "BranchCircuit#{branch_circuits.size + 1}",
                         voltage: HPXML::ElectricPanelVoltage240,
-                        occupied_spaces: 5,
+                        occupied_spaces: 2,
                         component_idrefs: [hpxml_bldg.heating_systems[0].id])
     sf = service_feeders.find { |sf| sf.type == HPXML::ElectricPanelLoadTypeCooling }
     sf.power = 16942
@@ -955,14 +908,13 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc(), @tmp_hpxml_path)
 
     args_hash['hpxml_path'] = @tmp_hpxml_path
-    args_hash['skip_validation'] = true
     _model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
     electric_panel_path = File.absolute_path(File.join(File.dirname(__FILE__), 'results_panel.json'))
     json = JSON.parse(File.read(electric_panel_path))
 
     assert_equal(16, json['Electric Panel Breaker Spaces']['Total Count'])
-    assert_equal(27, json['Electric Panel Breaker Spaces']['Occupied Count'])
-    assert_equal(-11, json['Electric Panel Breaker Spaces']['Headroom Count'])
+    assert_equal(24, json['Electric Panel Breaker Spaces']['Occupied Count'])
+    assert_equal(-8, json['Electric Panel Breaker Spaces']['Headroom Count'])
     assert_equal(37463.6, json['Electric Panel Load']['2023 Existing Dwelling Load-Based: Total Load (W)'])
     assert_equal(156.1, json['Electric Panel Load']['2023 Existing Dwelling Load-Based: Total Capacity (A)'])
     assert_in_epsilon(100.0 - 156.1, json['Electric Panel Load']['2023 Existing Dwelling Load-Based: Headroom Capacity (A)'], 0.01)
@@ -1053,16 +1005,7 @@ class HPXMLtoOpenStudioElectricPanelTest < Minitest::Test
     assert_equal('Success', result.value.valueName)
 
     hpxml_defaults_path = File.join(File.dirname(__FILE__), 'in.xml')
-    if args_hash['hpxml_path'] == @tmp_hpxml_path
-      # Since there is a penalty to performing schema/schematron validation, we only do it for custom models
-      # Sample files already have their in.xml's checked in the workflow tests
-      schema_validator = @schema_validator
-      schematron_validator = @schematron_validator
-    else
-      schema_validator = nil
-      schematron_validator = nil
-    end
-    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: schema_validator, schematron_validator: schematron_validator)
+    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: @schema_validator, schematron_validator: @schematron_validator)
     if not hpxml.errors.empty?
       puts 'ERRORS:'
       hpxml.errors.each do |error|

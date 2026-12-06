@@ -24,6 +24,7 @@ __Features__
 - Allows HPs that, e.g., only provide heating (FractionCoolLoadServed = 0) to not require the efficiency of the other mode (i.e. SEER2 for air-source HPs). Similar for HPs that only provide cooling.
 - Updates infiltration described using `LeakinessDescription` to match Home Energy Score approach: the home is now considered professionally air sealed for the LBL regression if "tight" or "very tight".
 - HPXMLtoOpenStudio measure: Allow output files to be individually skipped from being written.
+- Miscellaneous performance improvements.
 
 __Bugfixes__
 - **Breaking change**: Prevent possible error if heat pump water heater in confined space with very small containment volume; minimum allowed volume now 32 ft3.
