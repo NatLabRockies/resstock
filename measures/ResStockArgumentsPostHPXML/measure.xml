@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>res_stock_arguments_post_hpxml</name>
   <uid>db102ce5-ac96-4ef9-90d3-abbe53478716</uid>
-  <version_id>18fd7071-fc5f-4fd8-b5ce-d43eef1d9dc3</version_id>
-  <version_modified>2026-05-08T21:33:05Z</version_modified>
+  <version_id>3dcf6698-d4a9-458d-8fdd-4cd174c19d2c</version_id>
+  <version_modified>2026-12-07T17:53:00Z</version_modified>
   <xml_checksum>2C38F48B</xml_checksum>
   <class_name>ResStockArgumentsPostHPXML</class_name>
   <display_name>ResStock Arguments Post-HPXML</display_name>
@@ -12336,6 +12336,14 @@
       <model_dependent>false</model_dependent>
     </argument>
     <argument>
+      <name>emissions_electricity_values</name>
+      <display_name>Emissions: Electricity Values</display_name>
+      <description>Electricity emissions factors values, specified as an annual factor. If multiple scenarios, use a comma-separated list.</description>
+      <type>String</type>
+      <required>false</required>
+      <model_dependent>false</model_dependent>
+    </argument>
+    <argument>
       <name>emissions_natural_gas_values</name>
       <display_name>Emissions: Natural Gas Values</display_name>
       <description>Natural gas emissions factors values, specified as an annual factor. If multiple scenarios, use a comma-separated list.</description>
@@ -12542,7 +12550,7 @@
       <filename>measure.rb</filename>
       <filetype>rb</filetype>
       <usage_type>script</usage_type>
-      <checksum>DE1AA52C</checksum>
+      <checksum>D02554E7</checksum>
     </file>
     <file>
       <filename>common/README.md</filename>
