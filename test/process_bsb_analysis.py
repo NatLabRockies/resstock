@@ -132,27 +132,25 @@ if __name__ == '__main__':
 
     df_nationals = []
     df_testings = []
-    index_col = ['time']
-    drops = ['timedst', 'timeutc']
+    # buildstockbatch writes one timestamp column (Eastern Standard Time, end of interval) in place of time/timedst/timeutc
+    index_col = ['timestamp']
 
     groups = sorted(os.listdir('project_national/national_baseline/parquet/timeseries/upgrade=0'))
     for group in groups:
         df_national = pd.read_parquet('project_national/national_baseline/parquet/timeseries/upgrade=0/{}'.format(group)).reset_index()
-        df_national = df_national.drop(drops, axis=1)
         df_nationals.append(df_national)
 
     groups = sorted(os.listdir('project_testing/testing_baseline/parquet/timeseries/upgrade=0'))
     for group in groups:
         df_testing = pd.read_parquet('project_testing/testing_baseline/parquet/timeseries/upgrade=0/{}'.format(group)).reset_index()
-        df_testing = df_testing.drop(drops, axis=1)
         df_testings.append(df_testing)
 
-    df_national = pd.concat(df_nationals).sort_values(['building_id', 'time'])
+    df_national = pd.concat(df_nationals).sort_values(['building_id', 'timestamp'])
     df_national = df_national.drop(['building_id'], axis=1)
     df_national = df_national.groupby(index_col).sum().round(1)
     df_national['PROJECT'] = 'project_national'
 
-    df_testing = pd.concat(df_testings).sort_values(['building_id', 'time'])
+    df_testing = pd.concat(df_testings).sort_values(['building_id', 'timestamp'])
     df_testing = df_testing.drop(['building_id'], axis=1)
     df_testing = df_testing.groupby(index_col).sum().round(1)
     df_testing['PROJECT'] = 'project_testing'

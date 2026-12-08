@@ -254,12 +254,12 @@ class TestBuildStockBatch < Minitest::Test
   def test_timeseries_buildstockbatch_outputs
     ts_col = 'Timeseries BuildStockBatch Name'
 
-    @expected_outputs[ts_col] = _map_scenario_names(@expected_outputs[ts_col], 'emissions__<type>__<scenario_name>', 'emissions__co2e__lrmer_midcase_15')
+    @expected_outputs[ts_col] = _map_scenario_names(@expected_outputs[ts_col], 'Emissions: <type>: <scenario_name>', 'Emissions: CO2e: LRMER_MidCase_15')
     expected_timeseries_names = @expected_outputs[ts_col].select { |n| !n.nil? }
 
     actual_outputs = CSV.read(File.join('baseline', 'timeseries', 'buildstockbatch.csv'), headers: true)
-    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('emissions__co2e__lrmer_midcase_25__') }
-    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('emissions__co2e__fuel__') }
+    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('Emissions: CO2e: LRMER_MidCase_25:') }
+    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('Emissions: CO2e: Fuel:') }
     actual_timeseries_names = actual_outputs.headers
 
     extra_timeseries_outputs = actual_timeseries_names - expected_timeseries_names
