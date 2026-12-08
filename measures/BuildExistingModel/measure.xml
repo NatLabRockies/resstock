@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>build_existing_model</name>
   <uid>dedf59bb-3b88-4f16-8755-2c1ff5519cbf</uid>
-  <version_id>e5843603-486b-4647-9c33-d93987058dbf</version_id>
-  <version_modified>2026-12-07T17:52:55Z</version_modified>
+  <version_id>e4f05091-773a-4af4-b527-d47d9b851960</version_id>
+  <version_modified>2026-12-08T18:29:04Z</version_modified>
   <xml_checksum>2C38F48B</xml_checksum>
   <class_name>BuildExistingModel</class_name>
   <display_name>Build Existing Model</display_name>
@@ -133,7 +133,7 @@
     <argument>
       <name>emissions_electricity_folders</name>
       <display_name>Emissions: Electricity Folders</display_name>
-      <description>Relative paths of electricity emissions factor schedule files with hourly values. Paths are relative to the resources folder. If multiple scenarios, use a comma-separated list. File names must contain GEA region names.</description>
+      <description>Relative paths of electricity emissions factor schedule files with hourly values. Paths are relative to the resources folder. If multiple scenarios, use a comma-separated list. CSV basenames (without the .csv extension) must exactly match GEA region names.</description>
       <type>String</type>
       <required>false</required>
       <model_dependent>false</model_dependent>
@@ -348,7 +348,7 @@
       <filename>README.md</filename>
       <filetype>md</filetype>
       <usage_type>readme</usage_type>
-      <checksum>C8477B92</checksum>
+      <checksum>13FD8A5F</checksum>
     </file>
     <file>
       <filename>README.md.erb</filename>
@@ -365,7 +365,31 @@
       <filename>measure.rb</filename>
       <filetype>rb</filetype>
       <usage_type>script</usage_type>
-      <checksum>1B18F0F8</checksum>
+      <checksum>8A544EAC</checksum>
+    </file>
+    <file>
+      <filename>emission_scenarios.rb</filename>
+      <filetype>rb</filetype>
+      <usage_type>resource</usage_type>
+      <checksum>94CF2E76</checksum>
+    </file>
+    <file>
+      <filename>sampling_region.rb</filename>
+      <filetype>rb</filetype>
+      <usage_type>resource</usage_type>
+      <checksum>7CE94EAE</checksum>
+    </file>
+    <file>
+      <filename>utility_bill_scenarios.rb</filename>
+      <filetype>rb</filetype>
+      <usage_type>resource</usage_type>
+      <checksum>502D95E6</checksum>
+    </file>
+    <file>
+      <filename>build_existing_model_test.rb</filename>
+      <filetype>rb</filetype>
+      <usage_type>test</usage_type>
+      <checksum>415B68F6</checksum>
     </file>
   </files>
 </measure>
