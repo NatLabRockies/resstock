@@ -323,8 +323,8 @@ jobs:
 
       - name: Unzip results
         run: |
-          gunzip -v project_national/national_baseline/results_csvs/*.csv.gz
-          gunzip -v project_testing/testing_baseline/results_csvs/*.csv.gz
+          # buildstockbatch writes the annual results only as parquet now; write the results_csvs CSVs from it
+          python .github/scripts/parquet_results_to_csv.py project_national/national_baseline project_testing/testing_baseline
           
           tar -xvf project_national/national_baseline/simulation_output/*.tar.gz -C project_national/national_baseline/simulation_output --wildcards '*results_timeseries.csv' --wildcards '*.xml' --wildcards '*data_point_out.json' --wildcards '*.osw'
           tar -xvf project_testing/testing_baseline/simulation_output/*.tar.gz -C project_testing/testing_baseline/simulation_output --wildcards '*results_timeseries.csv' --wildcards '*.xml' --wildcards '*data_point_out.json' --wildcards '*.osw' --wildcards '*in.osm' --wildcards '*in.idf'
@@ -644,7 +644,7 @@ jobs:
 
           # The committed YAML uses the stratified sampler for production runs. CI runs the
           # minimal buildstock from sdr-options-analysis instead, with ACS 2021 5-year B25001
-          # (no territories) as the flat weight total.
+          # (no territories) as the flat weight total, and turns on publish_annual_results.
           python .github/scripts/use_precomputed_sample_in_yaml.py project_national/sdr_upgrades_amy2018.yml resources/sdr_minimal_buildstock.csv 139647020
 
           EXTRA_ARGS=""
@@ -669,14 +669,16 @@ jobs:
 
       - name: Unzip results
         run: |
-          gunzip -v project_national/sdr_upgrades_amy2018/results_csvs_pub/*.csv.gz
-          gunzip -v project_national/sdr_upgrades_amy2018/results_csvs/*.csv.gz
+          # buildstockbatch writes the annual results only as parquet now; write CSVs from the raw
+          # results and from publish_annual_results' per-building published results
+          python .github/scripts/parquet_results_to_csv.py project_national/sdr_upgrades_amy2018
+          python .github/scripts/parquet_results_to_csv.py --publication project_national/sdr_upgrades_amy2018
 
       - name: Upload buildstockbatch results - published
         uses: actions/upload-artifact@v7
         with:
           name: buildstockbatch_results_sdr_published_csvs
-          path: project_national/sdr_upgrades_amy2018/results_csvs_pub
+          path: project_national/sdr_upgrades_amy2018/publication/results_csvs
           if-no-files-found: error
 
       - name: Upload buildstockbatch results - raw
@@ -704,7 +706,7 @@ jobs:
           git checkout resources/options_lookup.tsv
           git pull --ff-only --no-tags --depth=3 origin $branch_name
           rm -rf test/base_results/upgrades/sdr_annual/*
-          cp -r project_national/sdr_upgrades_amy2018/results_csvs_pub/* test/base_results/upgrades/sdr_annual
+          cp -r project_national/sdr_upgrades_amy2018/publication/results_csvs/* test/base_results/upgrades/sdr_annual
           git add test/base_results/upgrades/sdr_annual
           git status
           if [[ $(git diff --cached --exit-code) ]]; then

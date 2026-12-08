@@ -12,6 +12,12 @@ minimal buildstock from the sdr-options-analysis job instead. The precomputed sa
 building the flat weight n_buildings_represented / n_datapoints, so it needs
 baseline:n_buildings_represented, which the stratified sampler rejects. The sample file path is
 relative to the project directory, as in the sampler args.
+
+It also turns on postprocessing:publish_annual_results. The committed project file leaves it off
+because a production run publishes separately from the combined results, but CI publishes the
+minimal run so the published results can be compared. buildstockbatch publishes a precomputed
+sample as stratified, allocating its buildings to the housing unit catalogue, so the flat weight
+above is not the published one.
 """
 
 import sys
@@ -26,9 +32,10 @@ with open(file_path, "r") as f:
 old_type = data["sampler"]["type"]
 data["sampler"] = {"type": "precomputed", "args": {"sample_file": sample_file}}
 data.setdefault("baseline", {})["n_buildings_represented"] = n_buildings_represented
+data.setdefault("postprocessing", {})["publish_annual_results"] = True
 print(
     f"Replaced the {old_type} sampler in {file_path} with precomputed {sample_file}, "
-    f"n_buildings_represented {n_buildings_represented}"
+    f"n_buildings_represented {n_buildings_represented}, and turned on publish_annual_results"
 )
 
 with open(file_path, "w") as f:
