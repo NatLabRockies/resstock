@@ -23,6 +23,7 @@ sampler:
       - Vintage
       - Heating Fuel
       - Sampling Region
+    segment_family_vars: [] # 250 datapoints keep only 20 segments, too few for one per region x type x fuel family
     segment_selection_sample_size: 5000000
     num_samples_per_segment: 12
 
