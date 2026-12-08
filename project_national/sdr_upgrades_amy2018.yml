@@ -4,7 +4,8 @@ os_sha: 241b8abb4d
 buildstock_directory: ../ # Relative to this file or absolute
 project_directory: project_national # Relative to buildstock_directory
 output_directory: sdr_upgrades_amy2018
-weather_files_url: https://data.nlr.gov/system/files/156/Buildstock_TMY3_FIPS-1678817889.zip
+weather_files_url: https://github.com/NatLabRockies/resstock/releases/download/weather-tmy3-fips/Buildstock_TMY3_FIPS-1678817889.zip
+# weather_files_url: https://data.nlr.gov/system/files/156/Buildstock_TMY3_FIPS-1678817889.zip
 # weather_files_path: c:/OpenStudio/BuildStock_TMY3_FIPS.zip # Local weather files example
 # weather_files_path: /kfs2/shared-projects/buildstock/weather/BuildStock_TMY3_FIPS.zip # Kestrel TMY3 weather files
 # weather_files_path: /kfs2/shared-projects/buildstock/weather/BuildStock_2018_FIPS.zip # Kestrel 2018 weather files
@@ -34,55 +35,33 @@ sampler:
 kestrel:
   n_jobs: 1000
   # 1,000,000 x 35 runs = 35M sims / 1000 jobs = 35,000/job = 337 rounds of 104 cores -> 506 min requested.
-  # test_11 (300 jobs, 5,625 sims/job = 55 rounds) ran in 47-49 min, i.e. 0.85-0.89 min/round across all
-  # 300 jobs, so expect ~5 h/job and 1.7x headroom. Only ~256 nodes exist in the nvme partition, so 1000
+  # 300 jobs, 5,625 sims/job = 55 rounds ran in 47-49 min, i.e. 0.85-0.89 min/round,
+  # expect ~5 h/job and 1.7x headroom. Only ~256 nodes exist in the nvme partition, so 1000
   # jobs run in ~4 waves: ~20 h wall clock plus queue. Jobs that do time out can be --rerun_failed.
   minutes_per_sim: 1.5
   account: <account>
   postprocessing:
-    # WARNING: at 1M x 35 with timestep (15 min) output, postprocessing does not fit. test_11 (1.69M sims)
-    # combined in 20.3 h on 20 nodes x 2 procs = 40 workers, ~26 min per upgrade for 48k datapoints; 1M
-    # datapoints scales that to ~9 h per upgrade, ~300 h for all 35, against the nvme partition's 48 h
-    # (2880 min) cap. n_workers (nodes) is at the schema max of 32; n_procs is dask processes per node,
-    # each --nthreads 1, so 32 x 6 = 192 workers, 4.8x test_11, peaking at 6 x 23.8 GiB = 143 of 229 GiB
-    # (MaxRSS per process in test_11).
-    # Do NOT try to set node_memory_mb to the node total divided by n_procs: bsb passes that one value to
-    # BOTH sbatch --mem (per node: test_11 shows ReqMem 4,920,000M = 20 x 246,000M) and to dask worker
-    # --memory-limit (per process), so lowering it shrinks the node's cgroup rather than partitioning it,
-    # and the processes get OOM-killed. nvme nodes hold 246,064 MB and the schema floor is 85,248 MB, so
-    # leaving it at the 246,000 default is the only sane setting; dask's per-process limit is then fiction.
-    # Expect sub-linear gains anyway -- test_11's workers were only 34.8% busy (sacct TotalCPU 282 h of
-    # 811 process-h) and 0.67% of allocated cores, so the combine is lustre-bound, not CPU-bound.
-    # bsb also has no per-upgrade or resume path for the combine -- --postprocessonly refuses to start
-    # once results/parquet exists, and --continue_upload resumes the S3 upload only.
     time: 2880
     n_workers: 32
     n_procs: 6
     parquet_memory_mb: 4096
+  publication:
+    time: 2880
   sampling:
-    time: 60 # test_10 sampled 1M in 11 min, test_11 50k in 14.6 min: the cost is the 50M-row catalogue, not n_datapoints
+    time: 60
 
 # Timeout to avoid whole-job failures from long-running models
 max_minutes_per_sim: 240
 
 # Post processing and Amazon Web Services
 postprocessing:
-  # Each simulation writes its timeseries parquet straight to S3, under
-  # <bucket>/<prefix>/<run_name>/timeseries_raw/up{XX}/{bb}/bldg{NNNNNNN}.parquet, and the combine
-  # is skipped. At 1M x 35 the raw timeseries do not fit on /kfs2 (~763 TB before the write-time
-  # column pruning, against ~44.5 TB free) and the combine does not fit in the 48 h nvme wall
-  # (test_11's 20.3 h for 48k datapoints scales to ~300 h). telescope reads the per-building files.
   raw_timeseries_s3: true
   combine_timeseries: false
-  # Moot while raw_timeseries_s3 is set -- nothing lands on the cluster to remove -- but kept
-  # honest for runs that do not use it. Until now nothing called the cleanup this names, which is
-  # why test_11_15 kept ~37 TB of per-simulation parquet despite asking for false.
   keep_individual_timeseries: false
-  # Post simulation partitioning
-  partition_columns:
-    - State
-    - County
-  publish_annual_results: false
+  publish_annual_results: false  # Left false, run separately with --publishannualonly
+  publication:
+    sampling_region_version: v7
+    null_building_threshold: 0.01
   # AWS upload bucket and athena setup (uncomment during production and testing runs)
   aws:
    region_name: us-west-2
