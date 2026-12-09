@@ -1429,7 +1429,7 @@ module HVAC
                                    hvac_unavailable_periods, hvac_remaining_load_fracs)
     conditioned_zone = spaces[HPXML::LocationConditionedSpace].thermalZone.get
 
-    if hpxml_header.apply_ashrae140_assumptions && (hpxml_bldg.total_fraction_heat_load_served + hpxml_bldg.total_fraction_heat_load_served == 0.0)
+    if hpxml_header.apply_ashrae140_assumptions && (hpxml_bldg.total_fraction_heat_load_served + hpxml_bldg.total_fraction_cool_load_served == 0.0)
       cooling_load_frac = 1.0
       heating_load_frac = 1.0
       if hpxml_header.apply_ashrae140_assumptions

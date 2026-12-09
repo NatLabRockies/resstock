@@ -69,23 +69,27 @@ module Outputs
       conditioned_zone = unit_model.getThermalZones.find { |z| z.additionalProperties.getFeatureAsString('ObjectType').to_s == HPXML::LocationConditionedSpace }
       conditioned_zone_name = conditioned_zone.name.to_s
 
-      # EMS sensors
-      htg_sensors[unit] = Model.add_ems_sensor(
-        model,
-        name: "#{conditioned_zone_name} htg unmet s",
-        output_var_or_meter_name: 'Zone Heating Setpoint Not Met Time',
-        key_name: conditioned_zone_name
-      )
-
-      clg_sensors[unit] = Model.add_ems_sensor(
-        model,
-        name: "#{conditioned_zone_name} clg unmet s",
-        output_var_or_meter_name: 'Zone Cooling Setpoint Not Met Time',
-        key_name: conditioned_zone_name
-      )
-
       total_heat_load_serveds[unit] = hpxml_bldg.total_fraction_heat_load_served
       total_cool_load_serveds[unit] = hpxml_bldg.total_fraction_cool_load_served
+
+      # EMS sensors
+      if total_heat_load_serveds[unit] > 0
+        htg_sensors[unit] = Model.add_ems_sensor(
+          model,
+          name: "#{conditioned_zone_name} htg unmet s",
+          output_var_or_meter_name: 'Zone Heating Setpoint Not Met Time',
+          key_name: conditioned_zone_name
+        )
+      end
+
+      if total_cool_load_serveds[unit] > 0
+        clg_sensors[unit] = Model.add_ems_sensor(
+          model,
+          name: "#{conditioned_zone_name} clg unmet s",
+          output_var_or_meter_name: 'Zone Cooling Setpoint Not Met Time',
+          key_name: conditioned_zone_name
+        )
+      end
 
       hvac_control = hpxml_bldg.hvac_controls[0]
       next if hvac_control.nil?
@@ -1620,6 +1624,7 @@ module Outputs
     vars = {}
     model.getModelObjects.sort.each do |object|
       next if object.to_AdditionalProperties.is_initialized
+      next unless object.hasAdditionalProperties # Avoid creating AdditionalProperties objects
 
       obj_id = object.additionalProperties.getFeatureAsString('HPXML_ID')
       next unless obj_id.is_initialized
@@ -1644,8 +1649,17 @@ module Outputs
   # @param class_type [Module] The output class type
   # @return [Hash] Map of output key => array of EnergyPlus output variable/meter names
   def self.get_object_outputs_by_key(object, class_type)
-    object_type = object.additionalProperties.getFeatureAsString('ObjectType')
-    object_type = object_type.get if object_type.is_initialized
+    # Quickly skip object types previously found to never have outputs for this class type.
+    # Note: This requires the top-level if/elsif conditions below to only check the object type.
+    @types_without_outputs ||= {}
+    types_key = [class_type, object.iddObjectType.value]
+    return {} if @types_without_outputs[types_key]
+
+    object_type = nil
+    if object.hasAdditionalProperties # Avoid creating AdditionalProperties objects
+      object_type = object.additionalProperties.getFeatureAsString('ObjectType')
+      object_type = object_type.get if object_type.is_initialized
+    end
 
     # Map of EPlus => FT fuel
     to_ft = FT_to_EPlus_fuel_map.invert
@@ -1862,6 +1876,8 @@ module Outputs
           return { ems: [object.name.to_s] }
         end
 
+      else
+        @types_without_outputs[types_key] = true
       end
 
     elsif class_type == HWT
@@ -1875,6 +1891,8 @@ module Outputs
                           Constants::ObjectTypeDishwasher => HWT::Dishwasher }[object.to_WaterUseEquipment.get.waterUseEquipmentDefinition.endUseSubcategory]
         return { hot_water_use => ['Water Use Equipment Hot Water Volume'] }
 
+      else
+        @types_without_outputs[types_key] = true
       end
 
     elsif class_type == LT
@@ -1924,6 +1942,8 @@ module Outputs
           return { LT::HeatingHeatPumpBackup => [object.name.to_s] }
         end
 
+      else
+        @types_without_outputs[types_key] = true
       end
 
     elsif class_type == RT
@@ -1935,6 +1955,8 @@ module Outputs
           return { RT::Battery => ['Electric Storage Charge Fraction'] }
         end
 
+      else
+        @types_without_outputs[types_key] = true
       end
     end
 
