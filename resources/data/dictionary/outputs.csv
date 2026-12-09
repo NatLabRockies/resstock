@@ -574,13 +574,13 @@ Row Index,Sums To,Annual Name,Annual Units,Timeseries ResStock Name,Timeseries B
 573,,,,,Schedules: hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
 574,,,,,Schedules: lighting_garage,frac,Garage lighting energy use schedule.
 575,,,,,Schedules: lighting_interior,frac,Interior lighting energy use schedule.
-576,,,,,Schedules: no_space_cooling,,Unavailable period.
-577,,,,,Schedules: no_space_heating,,Unavailable period.
+576,,,,,Schedules: No Space Cooling,,Unavailable period.
+577,,,,,Schedules: No Space Heating,,Unavailable period.
 578,,,,,Schedules: occupants,frac,Occupant heat gain schedule.
 579,,,,,Schedules: plug_loads_other,frac,Other plug load energy use schedule.
 580,,,,,Schedules: plug_loads_tv,frac,Television plug load energy use schedule.
-581,,,,,Schedules: power_outage,,Unavailable period.
-582,,,,,Schedules: vacancy,,Unavailable period.
+581,,,,,Schedules: Power Outage,,Unavailable period.
+582,,,,,Schedules: Vacancy,,Unavailable period.
 583,,,,,Schedules: electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
 584,,,,,Schedules: electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
 585,,,,,Schedules: peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.

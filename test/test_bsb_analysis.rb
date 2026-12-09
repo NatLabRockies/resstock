@@ -79,7 +79,9 @@ class TestBuildStockBatch < Minitest::Test
   end
 
   def test_national_inputs
-    expected_input_names = @expected_inputs['Input Name']
+    # The national project uses the stratified sampler, which has no baseline:n_buildings_represented,
+    # so buildstockbatch passes no sample_weight to BuildExistingModel; weights come from the allocation.
+    expected_input_names = @expected_inputs['Input Name'] - ['build_existing_model.sample_weight']
     expected_annual_names = @expected_outputs['Annual Name'].select { |n| !n.nil? }
 
     actual_outputs = CSV.read(File.join(@national_baseline, 'results_csvs', 'results_up00.csv'), headers: true)
