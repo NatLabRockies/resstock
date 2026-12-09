@@ -20,7 +20,18 @@ Using run_analysis.rb
 ---------------------
 
 You also have the option of running (small-scale) projects using the OpenStudio `Command Line Interface <http://nrel.github.io/OpenStudio-user-documentation/reference/command_line_interface/>`_ (CLI) with buildstockbatch yml input files.
-This method needs only the OpenStudio CLI.
+With the ``residential_quota`` or ``precomputed`` sampler, this method needs only the OpenStudio CLI.
+
+.. note::
+
+  The ``residential_stratified`` sampler (used by, e.g., ``project_national/national_baseline.yml``) is written in Python.
+  ``run_analysis.rb`` calls it with the ``python`` command, so a Python 3.8+ interpreter must be on your PATH, with the sampler's packages (pandas, networkx, click, joblib, numpy, pyarrow, polars, and pyyaml) installed.
+  To install them, from the top level of the repository run:
+
+  ``pip install -e samplers/stratified``
+
+  See ``samplers/stratified/README.md`` for installing with ``uv`` instead.
+  With this sampler, the number of buildings sampled can be smaller than ``n_datapoints``.
 
 The primary differences relative to buildstockbatch are:
 

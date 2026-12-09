@@ -91,7 +91,7 @@ def run_workflow(yml, in_threads, measures_only, debug_arg, overwrite, building_
   # Create or read buildstock.csv
   if !['precomputed'].include?(sampler['type'])
     buildstock_csv_path = File.join(results_dir, 'buildstock.csv')
-    create_buildstock_csv(project_directory, sampler, buildstock_csv_path)
+    return false unless create_buildstock_csv(project_directory, sampler, buildstock_csv_path)
     return if samplingonly
 
     buildstock_csv = CSV.read(buildstock_csv_path, headers: true)
@@ -536,9 +536,16 @@ def create_buildstock_csv(project_dir, sampler, outfile)
     command += " -c \"#{sampler_config}\""
     command += " -o \"#{outfile}\""
 
-    system(command)
+    # system returns nil if python could not be started at all, and false if the sampler exited with an error
+    # (e.g., a missing package such as networkx). Either way there is no buildstock.csv to read, so stop here.
+    if !system(command) || !File.exist?(outfile)
+      puts "Error: The residential_stratified sampler failed (command: #{command})."
+      puts "It needs Python 3.8+ on your PATH as 'python', with the sampler's packages installed: from the top level of the repository, run 'pip install -e samplers/stratified'."
+      return false
+    end
   end
   puts "Sampling took: #{get_elapsed_time(Time.now, $start_time)}."
+  return true
 end
 
 # Defaults match samplers/stratified/sampler/sampler_config.yaml: the segment variables are the
