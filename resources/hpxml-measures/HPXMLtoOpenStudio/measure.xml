@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>hpxml_to_openstudio</name>
   <uid>b1543b30-9465-45ff-ba04-1d1f85e763bc</uid>
-  <version_id>25c58f13-4794-4ad0-8427-6030ba7539a3</version_id>
-  <version_modified>2026-12-05T21:11:34Z</version_modified>
+  <version_id>44ad0290-dadd-4c67-a200-1410145f3738</version_id>
+  <version_modified>2026-12-09T18:29:42Z</version_modified>
   <xml_checksum>D8922A73</xml_checksum>
   <class_name>HPXMLToOpenStudio</class_name>
   <display_name>HPXML to OpenStudio Translator</display_name>
@@ -211,13 +211,13 @@
       <filename>measure.rb</filename>
       <filetype>rb</filetype>
       <usage_type>script</usage_type>
-      <checksum>8140B632</checksum>
+      <checksum>1D6DF7FE</checksum>
     </file>
     <file>
       <filename>airflow.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>B7144577</checksum>
+      <checksum>79EB3D3C</checksum>
     </file>
     <file>
       <filename>battery.rb</filename>
@@ -229,7 +229,7 @@
       <filename>calendar.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>F1F0073A</checksum>
+      <checksum>0FDCA9F1</checksum>
     </file>
     <file>
       <filename>constants.rb</filename>
@@ -403,7 +403,7 @@
       <filename>hpxml.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>38CE708C</checksum>
+      <checksum>E5D62F8E</checksum>
     </file>
     <file>
       <filename>hpxml_schema/HPXML.xsd</filename>
@@ -445,7 +445,7 @@
       <filename>hvac.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>3237125C</checksum>
+      <checksum>8C47A5F4</checksum>
     </file>
     <file>
       <filename>hvac_sizing.rb</filename>
@@ -505,13 +505,13 @@
       <filename>model.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>2F743F46</checksum>
+      <checksum>6E8B2CC8</checksum>
     </file>
     <file>
       <filename>output.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>352A3B8A</checksum>
+      <checksum>0AF861F5</checksum>
     </file>
     <file>
       <filename>psychrometrics.rb</filename>
@@ -721,13 +721,13 @@
       <filename>version.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>61087CF3</checksum>
+      <checksum>61895F92</checksum>
     </file>
     <file>
       <filename>waterheater.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>FD8F02AD</checksum>
+      <checksum>CCFD57E2</checksum>
     </file>
     <file>
       <filename>weather.rb</filename>
@@ -739,7 +739,7 @@
       <filename>xmlhelper.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>2C421529</checksum>
+      <checksum>0F67064C</checksum>
     </file>
     <file>
       <filename>xmlvalidator.rb</filename>

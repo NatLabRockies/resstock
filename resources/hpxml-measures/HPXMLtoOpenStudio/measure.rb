@@ -341,7 +341,7 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     spaces = {} # Map of HPXML locations => OpenStudio Space objects
     Geometry.create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg)
     hvac_season_days = HVAC.apply_setpoints(runner, model, weather, spaces, hpxml_bldg, hpxml.header, schedules_file)
-    create_global_ems_sensors(model, spaces)
+    create_global_ems_sensors(model, spaces, hpxml_bldg)
 
     # Geometry & Enclosure
     Geometry.apply_foundation_and_walls_top(hpxml_bldg, hpxml.header)
@@ -433,8 +433,14 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @return [nil]
-  def create_global_ems_sensors(model, spaces)
+  def create_global_ems_sensors(model, spaces, hpxml_bldg)
+    # Some sensors are only needed for particular inputs; avoid creating unused sensors
+    has_hpwh = hpxml_bldg.water_heating_systems.any? { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump }
+    has_combi = hpxml_bldg.water_heating_systems.any? { |wh| [HPXML::WaterHeaterTypeCombiStorage, HPXML::WaterHeaterTypeCombiTankless].include? wh.water_heater_type }
+    has_under_slab = hpxml_bldg.hvac_distributions.any? { |d| d.ducts.any? { |duct| duct.duct_location == HPXML::LocationUnderSlab } }
+
     # Create site sensors
 
     s = Model.add_ems_sensor(
@@ -445,13 +451,15 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     )
     s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteOutdoorAirDBTemp)
 
-    s = Model.add_ems_sensor(
-      model,
-      name: 'out_rh_s',
-      output_var_or_meter_name: 'Site Outdoor Air Relative Humidity',
-      key_name: 'Environment'
-    )
-    s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteOutdoorAirRH)
+    if has_hpwh
+      s = Model.add_ems_sensor(
+        model,
+        name: 'out_rh_s',
+        output_var_or_meter_name: 'Site Outdoor Air Relative Humidity',
+        key_name: 'Environment'
+      )
+      s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteOutdoorAirRH)
+    end
 
     s = Model.add_ems_sensor(
       model,
@@ -477,21 +485,25 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     )
     s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteWindSpeed)
 
-    s = Model.add_ems_sensor(
-      model,
-      name: 'ground_temp_s',
-      output_var_or_meter_name: 'Site Surface Ground Temperature',
-      key_name: nil
-    )
-    s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteGroundTemp)
+    if has_under_slab
+      s = Model.add_ems_sensor(
+        model,
+        name: 'ground_temp_s',
+        output_var_or_meter_name: 'Site Surface Ground Temperature',
+        key_name: 'Environment'
+      )
+      s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteGroundTemp)
+    end
 
-    s = Model.add_ems_sensor(
-      model,
-      name: 'mains_temp_s',
-      output_var_or_meter_name: 'Site Mains Water Temperature',
-      key_name: 'Environment'
-    )
-    s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteMainsWaterTemp)
+    if has_combi
+      s = Model.add_ems_sensor(
+        model,
+        name: 'mains_temp_s',
+        output_var_or_meter_name: 'Site Mains Water Temperature',
+        key_name: 'Environment'
+      )
+      s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteMainsWaterTemp)
+    end
 
     # Create conditioned zone temperatures
 
@@ -505,13 +517,15 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     )
     s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorIndoorAirDBTemp)
 
-    s = Model.add_ems_sensor(
-      model,
-      name: 'in_rh_s',
-      output_var_or_meter_name: 'Zone Air Relative Humidity',
-      key_name: conditioned_zone.name
-    )
-    s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorIndoorAirRH)
+    if has_hpwh
+      s = Model.add_ems_sensor(
+        model,
+        name: 'in_rh_s',
+        output_var_or_meter_name: 'Zone Air Relative Humidity',
+        key_name: conditioned_zone.name
+      )
+      s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorIndoorAirRH)
+    end
 
     s = Model.add_ems_sensor(
       model,

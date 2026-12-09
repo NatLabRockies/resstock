@@ -1,3 +1,10 @@
+## OpenStudio-HPXML v1.14.0
+
+__Features__
+- Miscellaneous performance improvements.
+
+__Bugfixes__
+
 ## OpenStudio-HPXML v1.13.0
 
 __Features__

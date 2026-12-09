@@ -255,7 +255,7 @@ module Waterheater
     Model.add_ems_program_calling_manager(
       model,
       name: "#{hpwh_ctrl_program.name} manager",
-      calling_point: 'InsideHVACSystemIterationLoop',
+      calling_point: 'BeginZoneTimestepAfterInitHeatBalance',
       ems_programs: [hpwh_ctrl_program, hpwh_zone_heat_gain_program]
     )
 

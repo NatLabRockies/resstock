@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'date'
+
 # Collection of helper methods related to calendar dates/time.
 module Calendar
   # Returns the number of days in each month of the specified calendar year.
@@ -7,7 +9,6 @@ module Calendar
   # @param year [Integer] the calendar year
   # @return [Array<Double>] number of days in each month
   def self.num_days_in_months(year)
-    require 'date'
     n_days_in_months = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     n_days_in_months[1] += 1 if Date.leap?(year)
     return n_days_in_months
@@ -121,7 +122,6 @@ module Calendar
       fail "Invalid date format specified for '#{date_time_range}'."
     end
 
-    require 'date'
     begin_month = Date::ABBR_MONTHNAMES.index(begin_values[0].capitalize)
     end_month = Date::ABBR_MONTHNAMES.index(end_values[0].capitalize)
     begin_day = begin_values[1].to_i
