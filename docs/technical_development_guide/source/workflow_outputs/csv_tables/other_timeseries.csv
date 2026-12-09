@@ -2,6 +2,7 @@ Timeseries ResStock Name,Timeseries BuildStockBatch Name,Timeseries Units,Notes
 Time,,,Local clock.
 TimeDST,,,Local clock daylight saving time.
 TimeUTC,,,Local clock coordinated universal time.
+,timestamp,,"End of the time interval, in Eastern Standard Time, with the year set to the simulation year."
 Temperature: Attic - Unvented,Temperature: Attic - Unvented: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
 Temperature: Attic - Vented,Temperature: Attic - Vented: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
 Temperature: Basement - Unconditioned,Temperature: Basement - Unconditioned: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
@@ -68,15 +69,14 @@ Electricity:Facility,Electricity:Facility: J,J,"Any user-specified EnergyPlus ou
 ,Schedules: hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
 ,Schedules: lighting_garage,frac,Garage lighting energy use schedule.
 ,Schedules: lighting_interior,frac,Interior lighting energy use schedule.
-,Schedules: no_space_cooling,,Unavailable period.
-,Schedules: no_space_heating,,Unavailable period.
+,Schedules: No Space Cooling,,Unavailable period.
+,Schedules: No Space Heating,,Unavailable period.
 ,Schedules: occupants,frac,Occupant heat gain schedule.
 ,Schedules: plug_loads_other,frac,Other plug load energy use schedule.
 ,Schedules: plug_loads_tv,frac,Television plug load energy use schedule.
-,Schedules: power_outage,,Unavailable period.
-,Schedules: vacancy,,Unavailable period.
+,Schedules: Power Outage,,Unavailable period.
+,Schedules: Vacancy,,Unavailable period.
 ,Schedules: electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
 ,Schedules: electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
 ,Schedules: peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.
 ,Schedules: pre_peak_period,frac,Load flexibility measure ouput that identifies when the system is in the period leading up to the peak demand period.
-,timestamp,,"End of the time interval, in Eastern Standard Time, with the year set to the simulation year."
