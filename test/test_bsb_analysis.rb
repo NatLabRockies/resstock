@@ -281,7 +281,7 @@ class TestBuildStockBatch < Minitest::Test
         puts "\t- #{missing_timeseries_output}"
       end
     end
-    # assert_equal(0, missing_timeseries_outputs.size) # Allow missing timeseries outputs for the national project (e.g., component_load__cooling__skylights_conduction__kbtu, fuel_use__wood_pellets__total__kbtu).
+    # assert_equal(0, missing_timeseries_outputs.size) # Allow missing timeseries outputs for the national project (e.g., Component Load: Cooling: Skylights Conduction: kBtu, Fuel Use: Wood Pellets: Total: kBtu).
 
     tol = 0.001
     sums_to_indexes = @expected_outputs['Sums To'].select { |n| !n.nil? }.uniq
@@ -294,11 +294,15 @@ class TestBuildStockBatch < Minitest::Test
         terms << annual_name if ix == sums_to_ix
       end
 
+      # buildstockbatch drops some timeseries columns by name (e.g., the scenario-level emissions Total and the
+      # emissions end uses); these have no BuildStockBatch Name, so there is no sum to check.
+      next if sums_to.nil? || terms.compact.empty?
+
       sums_to_val = actual_outputs.headers.include?(sums_to) ? actual_outputs[sums_to].map { |x| Float(x) }.sum : 0.0
       terms_vals = []
       terms.each do |term|
         if actual_outputs.headers.include?(term)
-          terms_vals << actual_outputs[term].map { |x| term != 'fuel_use__electricity__total__kwh' ? Float(x) : UnitConversions.convert(Float(x), 'kWh', 'kBtu') }.sum
+          terms_vals << actual_outputs[term].map { |x| term != 'Fuel Use: Electricity: Total: kWh' ? Float(x) : UnitConversions.convert(Float(x), 'kWh', 'kBtu') }.sum
         else
           terms_vals << 0.0
         end
