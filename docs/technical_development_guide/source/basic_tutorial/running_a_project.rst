@@ -33,6 +33,14 @@ With the ``residential_quota`` or ``precomputed`` sampler, this method needs onl
   See ``samplers/stratified/README.md`` for installing with ``uv`` instead.
   With this sampler, the number of buildings sampled can be smaller than ``n_datapoints``.
 
+.. warning::
+
+  ``run_analysis.rb`` does not allocate weights for the ``residential_stratified`` sampler; buildstockbatch does that in its ``publish_annual_results`` postprocessing step, by allocating the ACS housing unit catalogue to the sample.
+  The stratified sampler takes the same number of buildings from each segment it keeps, regardless of how many housing units the segment holds, so results from ``run_analysis.rb`` are unweighted and not representative of the housing stock.
+  Utility bills and emissions are also not looked up for the state or region each housing unit is allocated to.
+  Use these results for debugging and comparing individual buildings, not for stock totals or averages.
+  For those, run the project (or its ``buildstock.csv``, as a ``precomputed`` sample created with ``--samplingonly``) through buildstockbatch with ``postprocessing: publish_annual_results: true``.
+
 The primary differences relative to buildstockbatch are:
 
 #. ``Debugging``: Individual, or sets of (e.g., 1, 2, 4), building ID(s) from the entire sampled space can be run. (See the related ``--building_id`` argument below.)
