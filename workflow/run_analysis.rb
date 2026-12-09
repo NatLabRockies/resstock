@@ -520,10 +520,15 @@ def create_buildstock_csv(project_dir, sampler, outfile)
   elsif sampler_type == 'residential_stratified'
     sampler_args = sampler['args']
     # A key the YAML omits comes back nil, which would bypass the method defaults if passed through.
+    segment_vars = sampler_args['segment_vars'] || DEFAULT_SEGMENT_VARS
+    # Same rule as buildstockbatch: an omitted segment_family_vars means the default families that are in
+    # segment_vars, while an explicit [] turns the family guarantee off. Both tools must agree, or they draw different samples.
+    segment_family_vars = sampler_args['segment_family_vars'] || DEFAULT_SEGMENT_FAMILY_VARS.select { |v| segment_vars.include?(v) }
     sampler_config = create_sampler_config(File.dirname(outfile),
-                                           sampler_args['segment_vars'] || DEFAULT_SEGMENT_VARS,
+                                           segment_vars,
                                            sampler_args['segment_selection_sample_size'] || DEFAULT_SEGMENT_SELECTION_SAMPLE_SIZE,
-                                           sampler_args['num_samples_per_segment'] || DEFAULT_NUM_SAMPLES_PER_SEGMENT)
+                                           sampler_args['num_samples_per_segment'] || DEFAULT_NUM_SAMPLES_PER_SEGMENT,
+                                           segment_family_vars)
 
     command = "python #{File.dirname(__FILE__)}/../samplers/stratified/sampler/run_sampler.py sample"
     command += " -p \"#{project_dir}\""
@@ -539,14 +544,17 @@ end
 # Defaults match samplers/stratified/sampler/sampler_config.yaml: the segment variables are the
 # characteristics the allocator joins on (Geometry Floor Area Bin flows downhill through the TSVs
 # and is invisible to the allocator, so it must not split segments), and the take per segment is
-# run_sampler.py's DEFAULT_NUM_SAMPLES_PER_SEGMENT.
+# run_sampler.py's DEFAULT_NUM_SAMPLES_PER_SEGMENT. Every combination (family) of the segment family
+# variables keeps its most populous segment before the rest are ranked by size.
 DEFAULT_SEGMENT_VARS = ['Federal Poverty Level', 'Geometry Building Type RECS', 'Vintage', 'Heating Fuel', 'Sampling Region'].freeze
+DEFAULT_SEGMENT_FAMILY_VARS = ['Sampling Region', 'Geometry Building Type RECS', 'Heating Fuel'].freeze
 DEFAULT_SEGMENT_SELECTION_SAMPLE_SIZE = 10000000
 DEFAULT_NUM_SAMPLES_PER_SEGMENT = 12
 
-def create_sampler_config(folderpath, segment_vars = DEFAULT_SEGMENT_VARS, segment_selection_sample_size = DEFAULT_SEGMENT_SELECTION_SAMPLE_SIZE, num_samples_per_segment = DEFAULT_NUM_SAMPLES_PER_SEGMENT)
+def create_sampler_config(folderpath, segment_vars = DEFAULT_SEGMENT_VARS, segment_selection_sample_size = DEFAULT_SEGMENT_SELECTION_SAMPLE_SIZE, num_samples_per_segment = DEFAULT_NUM_SAMPLES_PER_SEGMENT, segment_family_vars = DEFAULT_SEGMENT_FAMILY_VARS)
   data = {}
   data['segment_vars'] = segment_vars
+  data['segment_family_vars'] = segment_family_vars
   data['segment_selection_sample_size'] = segment_selection_sample_size
   data['num_samples_per_segment'] = num_samples_per_segment
   filename = File.join(folderpath, 'sampler_config.yaml')
