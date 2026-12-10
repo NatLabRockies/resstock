@@ -244,7 +244,8 @@ Full simulation test of SDR baseline and upgrades on the minimal buildstock from
 - Executes BuildStockBatch ``buildstock_local`` using ``project_national/sdr_upgrades_amy2018.yml``
 - Validates successful simulations (no failures in the simulations)
 
-Only the develop branch uploads results to S3 and creates Athena tables, and only develop configures AWS credentials for this job.
+The job configures AWS credentials on every branch, because ``publish_annual_results`` reads the weight allocation's inputs (e.g., the ACS housing unit catalogue) from ``s3://resstock-core/truth_data``.
+Only the develop branch uploads results to S3 and creates Athena tables.
 On every other branch, ``.github/scripts/remove_aws_from_yaml.py`` removes ``postprocessing.aws`` from the project file, along with ``postprocessing.raw_timeseries_s3``, which needs it; the timeseries are then written locally.
 
 Artifacts uploaded:
