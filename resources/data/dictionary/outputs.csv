@@ -330,259 +330,260 @@ Row Index,Sums To,Annual Name,Annual Units,Timeseries ResStock Name,Timeseries B
 329,,report_simulation_output.electric_panel_breaker_spaces_pool_pump_count,#,,,,Sum of pool pump occupied spaces
 330,,report_simulation_output.electric_panel_breaker_spaces_range_oven_count,#,,,,Sum of range/oven occupied spaces
 331,,report_simulation_output.electric_panel_breaker_spaces_well_pump_count,#,,,,Sum of well pump occupied spaces
-332,,report_simulation_output.electric_panel_breaker_spaces_headroom_count,#,,,,Total rated spaces minus occupied spaces
+332,,report_simulation_output.electric_panel_breaker_spaces_headroom_count,#,,,,Total number of available (unoccupied) spaces on the panel
 333,,report_simulation_output.electric_panel_breaker_spaces_occupied_count,#,,,,Total number of occupied spaces on the panel
-334,,report_simulation_output.electric_panel_breaker_spaces_total_count,#,,,,Total rated number of spaces on the panel
-335,,report_simulation_output.electric_panel_load_clothes_dryer_w,W,,,,Sum of clothes dryer demand loads
-336,,report_simulation_output.electric_panel_load_cooling_w,W,,,,Sum of cooling system and heat pump cooling demand loads
-337,,report_simulation_output.electric_panel_load_dishwasher_w,W,,,,Sum of dishwasher demand loads
-338,,report_simulation_output.electric_panel_load_electric_vehicle_charging_w,W,,,,Sum of electric vehicle charging demand loads
-339,,report_simulation_output.electric_panel_load_heating_w,W,,,,Sum of heating system and heat pump heating demand loads
-340,,report_simulation_output.electric_panel_load_hot_water_w,W,,,,Sum of water heating system demand loads
-341,,report_simulation_output.electric_panel_load_mech_vent_w,W,,,,Sum of mechanical ventilation demand loads
-342,,report_simulation_output.electric_panel_load_other_w,W,,,,Sum of other demand loads
-343,,report_simulation_output.electric_panel_load_permanent_spa_heater_w,W,,,,Sum of permanent spa heater demand loads
-344,,report_simulation_output.electric_panel_load_permanent_spa_pump_w,W,,,,Sum of permanent spa pump demand loads
-345,,report_simulation_output.electric_panel_load_pool_heater_w,W,,,,Sum of pool heater demand loads
-346,,report_simulation_output.electric_panel_load_pool_pump_w,W,,,,Sum of pool pump demand loads
-347,,report_simulation_output.electric_panel_load_range_oven_w,W,,,,Sum of range/oven demand loads
-348,,report_simulation_output.electric_panel_load_well_pump_w,W,,,,Sum of well pump demand loads
-349,,report_simulation_output.electric_panel_load_<type>_headroom_capacity_a,A,,,,Panel max current rating (A) minus Total Capacity (A)
-350,,report_simulation_output.electric_panel_load_<type>_total_capacity_a,A,,,,Total Load (W) divided by panel voltage
-351,,report_simulation_output.electric_panel_load_<type>_total_load_w,W,,,,Calculated NEC demand load capacity
-352,354,report_utility_bills.<scenario_name>_coal_energy_usd,$,,,,Scenario annual energy charges for coal.
-353,354,report_utility_bills.<scenario_name>_coal_fixed_usd,$,,,,Scenario annual fixed charges for coal.
-354,428,report_utility_bills.<scenario_name>_coal_total_usd,$,,,,Scenario annual total charges for coal.
-355,,report_utility_bills.<scenario_name>_coal_total_usd_2007_01_01,$,,,,Scenario January total charges for coal.
-356,,report_utility_bills.<scenario_name>_coal_total_usd_2007_02_01,$,,,,Scenario February total charges for coal.
-357,,report_utility_bills.<scenario_name>_coal_total_usd_2007_03_01,$,,,,Scenario March total charges for coal.
-358,,report_utility_bills.<scenario_name>_coal_total_usd_2007_04_01,$,,,,Scenario April total charges for coal.
-359,,report_utility_bills.<scenario_name>_coal_total_usd_2007_05_01,$,,,,Scenario May total charges for coal.
-360,,report_utility_bills.<scenario_name>_coal_total_usd_2007_06_01,$,,,,Scenario June total charges for coal.
-361,,report_utility_bills.<scenario_name>_coal_total_usd_2007_07_01,$,,,,Scenario July total charges for coal.
-362,,report_utility_bills.<scenario_name>_coal_total_usd_2007_08_01,$,,,,Scenario August total charges for coal.
-363,,report_utility_bills.<scenario_name>_coal_total_usd_2007_09_01,$,,,,Scenario September total charges for coal.
-364,,report_utility_bills.<scenario_name>_coal_total_usd_2007_10_01,$,,,,Scenario October total charges for coal.
-365,,report_utility_bills.<scenario_name>_coal_total_usd_2007_11_01,$,,,,Scenario November total charges for coal.
-366,,report_utility_bills.<scenario_name>_coal_total_usd_2007_12_01,$,,,,Scenario December total charges for coal.
-367,370,report_utility_bills.<scenario_name>_electricity_energy_usd,$,,,,Scenario annual energy charges for electricity.
-368,370,report_utility_bills.<scenario_name>_electricity_fixed_usd,$,,,,Scenario annual fixed charges for electricity.
-369,370,report_utility_bills.<scenario_name>_electricity_pv_credit_usd,$,,,,Scenario annual production credit (negative value) for PV.
-370,428,report_utility_bills.<scenario_name>_electricity_total_usd,$,,,,Scenario annual total charges for electricity.
-371,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_01_01,$,,,,Scenario January total charges for electricity.
-372,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_02_01,$,,,,Scenario February total charges for electricity.
-373,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_03_01,$,,,,Scenario March total charges for electricity.
-374,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_04_01,$,,,,Scenario April total charges for electricity.
-375,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_05_01,$,,,,Scenario May total charges for electricity.
-376,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_06_01,$,,,,Scenario June total charges for electricity.
-377,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_07_01,$,,,,Scenario July total charges for electricity.
-378,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_08_01,$,,,,Scenario August total charges for electricity.
-379,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_09_01,$,,,,Scenario September total charges for electricity.
-380,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_10_01,$,,,,Scenario October total charges for electricity.
-381,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_11_01,$,,,,Scenario November total charges for electricity.
-382,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_12_01,$,,,,Scenario December total charges for electricity.
-383,385,report_utility_bills.<scenario_name>_fuel_oil_energy_usd,$,,,,Scenario annual energy charges for fuel oil.
-384,385,report_utility_bills.<scenario_name>_fuel_oil_fixed_usd,$,,,,Scenario annual fixed charges for fuel oil.
-385,428,report_utility_bills.<scenario_name>_fuel_oil_total_usd,$,,,,Scenario annual total charges for fuel oil.
-386,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_01_01,$,,,,Scenario January total charges for fuel oil.
-387,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_02_01,$,,,,Scenario February total charges for fuel oil.
-388,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_03_01,$,,,,Scenario March total charges for fuel oil.
-389,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_04_01,$,,,,Scenario April total charges for fuel oil.
-390,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_05_01,$,,,,Scenario May total charges for fuel oil.
-391,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_06_01,$,,,,Scenario June total charges for fuel oil.
-392,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_07_01,$,,,,Scenario July total charges for fuel oil.
-393,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_08_01,$,,,,Scenario August total charges for fuel oil.
-394,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_09_01,$,,,,Scenario September total charges for fuel oil.
-395,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_10_01,$,,,,Scenario October total charges for fuel oil.
-396,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_11_01,$,,,,Scenario November total charges for fuel oil.
-397,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_12_01,$,,,,Scenario December total charges for fuel oil.
-398,400,report_utility_bills.<scenario_name>_natural_gas_energy_usd,$,,,,Scenario annual energy charges for natural gas.
-399,400,report_utility_bills.<scenario_name>_natural_gas_fixed_usd,$,,,,Scenario annual fixed charges for natural gas.
-400,428,report_utility_bills.<scenario_name>_natural_gas_total_usd,$,,,,Scenario annual total charges for natural gas.
-401,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_01_01,$,,,,Scenario January total charges for natural gas.
-402,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_02_01,$,,,,Scenario February total charges for natural gas.
-403,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_03_01,$,,,,Scenario March total charges for natural gas.
-404,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_04_01,$,,,,Scenario April total charges for natural gas.
-405,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_05_01,$,,,,Scenario May total charges for natural gas.
-406,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_06_01,$,,,,Scenario June total charges for natural gas.
-407,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_07_01,$,,,,Scenario July total charges for natural gas.
-408,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_08_01,$,,,,Scenario August total charges for natural gas.
-409,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_09_01,$,,,,Scenario September total charges for natural gas.
-410,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_10_01,$,,,,Scenario October total charges for natural gas.
-411,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_11_01,$,,,,Scenario November total charges for natural gas.
-412,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_12_01,$,,,,Scenario December total charges for natural gas.
-413,415,report_utility_bills.<scenario_name>_propane_energy_usd,$,,,,Scenario annual energy charges for propane.
-414,415,report_utility_bills.<scenario_name>_propane_fixed_usd,$,,,,Scenario annual fixed charges for propane.
-415,428,report_utility_bills.<scenario_name>_propane_total_usd,$,,,,Scenario annual total charges for propane.
-416,,report_utility_bills.<scenario_name>_propane_total_usd_2007_01_01,$,,,,Scenario January total charges for propane.
-417,,report_utility_bills.<scenario_name>_propane_total_usd_2007_02_01,$,,,,Scenario February total charges for propane.
-418,,report_utility_bills.<scenario_name>_propane_total_usd_2007_03_01,$,,,,Scenario March total charges for propane.
-419,,report_utility_bills.<scenario_name>_propane_total_usd_2007_04_01,$,,,,Scenario April total charges for propane.
-420,,report_utility_bills.<scenario_name>_propane_total_usd_2007_05_01,$,,,,Scenario May total charges for propane.
-421,,report_utility_bills.<scenario_name>_propane_total_usd_2007_06_01,$,,,,Scenario June total charges for propane.
-422,,report_utility_bills.<scenario_name>_propane_total_usd_2007_07_01,$,,,,Scenario July total charges for propane.
-423,,report_utility_bills.<scenario_name>_propane_total_usd_2007_08_01,$,,,,Scenario August total charges for propane.
-424,,report_utility_bills.<scenario_name>_propane_total_usd_2007_09_01,$,,,,Scenario September total charges for propane.
-425,,report_utility_bills.<scenario_name>_propane_total_usd_2007_10_01,$,,,,Scenario October total charges for propane.
-426,,report_utility_bills.<scenario_name>_propane_total_usd_2007_11_01,$,,,,Scenario November total charges for propane.
-427,,report_utility_bills.<scenario_name>_propane_total_usd_2007_12_01,$,,,,Scenario December total charges for propane.
-428,,report_utility_bills.<scenario_name>_total_usd,$,,,,Scenario annual total charges.
-429,,report_utility_bills.<scenario_name>_total_usd_2007_01_01,$,,,,Scenario January total charges.
-430,,report_utility_bills.<scenario_name>_total_usd_2007_02_01,$,,,,Scenario February total charges.
-431,,report_utility_bills.<scenario_name>_total_usd_2007_03_01,$,,,,Scenario March total charges.
-432,,report_utility_bills.<scenario_name>_total_usd_2007_04_01,$,,,,Scenario April total charges.
-433,,report_utility_bills.<scenario_name>_total_usd_2007_05_01,$,,,,Scenario May total charges.
-434,,report_utility_bills.<scenario_name>_total_usd_2007_06_01,$,,,,Scenario June total charges.
-435,,report_utility_bills.<scenario_name>_total_usd_2007_07_01,$,,,,Scenario July total charges.
-436,,report_utility_bills.<scenario_name>_total_usd_2007_08_01,$,,,,Scenario August total charges.
-437,,report_utility_bills.<scenario_name>_total_usd_2007_09_01,$,,,,Scenario September total charges.
-438,,report_utility_bills.<scenario_name>_total_usd_2007_10_01,$,,,,Scenario October total charges.
-439,,report_utility_bills.<scenario_name>_total_usd_2007_11_01,$,,,,Scenario November total charges.
-440,,report_utility_bills.<scenario_name>_total_usd_2007_12_01,$,,,,Scenario December total charges.
-441,443,report_utility_bills.<scenario_name>_wood_cord_energy_usd,$,,,,Scenario annual energy charges for wood cord.
-442,443,report_utility_bills.<scenario_name>_wood_cord_fixed_usd,$,,,,Scenario annual fixed charges for wood cord.
-443,428,report_utility_bills.<scenario_name>_wood_cord_total_usd,$,,,,Scenario annual total charges for wood cord.
-444,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_01_01,$,,,,Scenario January total charges for wood cord.
-445,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_02_01,$,,,,Scenario February total charges for wood cord.
-446,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_03_01,$,,,,Scenario March total charges for wood cord.
-447,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_04_01,$,,,,Scenario April total charges for wood cord.
-448,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_05_01,$,,,,Scenario May total charges for wood cord.
-449,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_06_01,$,,,,Scenario June total charges for wood cord.
-450,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_07_01,$,,,,Scenario July total charges for wood cord.
-451,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_08_01,$,,,,Scenario August total charges for wood cord.
-452,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_09_01,$,,,,Scenario September total charges for wood cord.
-453,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_10_01,$,,,,Scenario October total charges for wood cord.
-454,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_11_01,$,,,,Scenario November total charges for wood cord.
-455,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_12_01,$,,,,Scenario December total charges for wood cord.
-456,458,report_utility_bills.<scenario_name>_wood_pellets_energy_usd,$,,,,Scenario annual energy charges for wood pellets.
-457,458,report_utility_bills.<scenario_name>_wood_pellets_fixed_usd,$,,,,Scenario annual fixed charges for wood pellets.
-458,428,report_utility_bills.<scenario_name>_wood_pellets_total_usd,$,,,,Scenario annual total charges for wood pellets.
-459,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_01_01,$,,,,Scenario January total charges for wood pellets.
-460,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_02_01,$,,,,Scenario February total charges for wood pellets.
-461,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_03_01,$,,,,Scenario March total charges for wood pellets.
-462,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_04_01,$,,,,Scenario April total charges for wood pellets.
-463,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_05_01,$,,,,Scenario May total charges for wood pellets.
-464,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_06_01,$,,,,Scenario June total charges for wood pellets.
-465,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_07_01,$,,,,Scenario July total charges for wood pellets.
-466,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_08_01,$,,,,Scenario August total charges for wood pellets.
-467,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_09_01,$,,,,Scenario September total charges for wood pellets.
-468,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_10_01,$,,,,Scenario October total charges for wood pellets.
-469,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_11_01,$,,,,Scenario November total charges for wood pellets.
-470,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_12_01,$,,,,Scenario December total charges for wood pellets.
-471,,upgrade_costs.door_area_ft_2,ft^2,,,,Door Area
-472,,upgrade_costs.duct_unconditioned_surface_area_ft_2,ft^2,,,,Duct Unconditioned Surface Area
-473,,upgrade_costs.floor_area_attic_ft_2,ft^2,,,,"Floor Area, Attic"
-474,,upgrade_costs.floor_area_attic_insulation_increase_ft_2_delta_r_value,ft^2 * Delta R-value,,,,"Floor Area, Attic * Insulation Increase"
-475,,upgrade_costs.floor_area_conditioned_ft_2,ft^2,,,,"Floor Area, Conditioned"
-476,,upgrade_costs.floor_area_conditioned_infiltration_reduction_ft_2_delta_ach_50,ft^2 * Delta ACH50,,,,"Floor Area, Conditioned * Infiltration Reduction"
-477,,upgrade_costs.floor_area_foundation_ft_2,ft^2,,,,"Floor Area, Foundation"
-478,,upgrade_costs.floor_area_lighting_ft_2,ft^2,,,,"Floor Area, Lighting"
-479,,upgrade_costs.flow_rate_mechanical_ventilation_cfm,cfm,,,,"Flow Rate, Mechanical Ventilation"
-480,,upgrade_costs.rim_joist_area_above_grade_exterior_ft_2,ft^2,,,,"Rim Joist Area, Above-Grade, Exterior"
-481,,upgrade_costs.roof_area_ft_2,ft^2,,,,Roof Area
-482,,upgrade_costs.size_cooling_system_primary_k_btu_h,kBtu/h,,,,"Size, Cooling System Primary"
-483,,upgrade_costs.size_heat_pump_backup_primary_k_btu_h,kBtu/h,,,,"Size, Heat Pump Backup Primary"
-484,,upgrade_costs.size_heating_system_primary_k_btu_h,kBtu/h,,,,"Size, Heating System Primary"
-485,,upgrade_costs.size_heating_system_secondary_k_btu_h,kBtu/h,,,,"Size, Heating System Secondary"
-486,,upgrade_costs.size_water_heater_gal,gal,,,,"Size, Water Heater"
-487,,upgrade_costs.slab_perimeter_exposed_conditioned_ft,ft,,,,"Slab Perimeter, Exposed, Conditioned"
-488,,upgrade_costs.wall_area_above_grade_conditioned_ft_2,ft^2,,,,"Wall Area, Above-Grade, Conditioned"
-489,,upgrade_costs.wall_area_above_grade_exterior_ft_2,ft^2,,,,"Wall Area, Above-Grade, Exterior"
-490,,upgrade_costs.wall_area_below_grade_ft_2,ft^2,,,,"Wall Area, Below-Grade"
-491,,upgrade_costs.window_area_ft_2,ft^2,,,,Window Area
-492,,qoi_report.qoi_average_maximum_daily_timing_cooling_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the cooling season.
-493,,qoi_report.qoi_average_maximum_daily_timing_heating_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the heating season.
-494,,qoi_report.qoi_average_maximum_daily_timing_overlap_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the overlap season.
-495,,qoi_report.qoi_average_maximum_daily_use_cooling_kw,kW,,,,The total site electricity average maximum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
-496,,qoi_report.qoi_average_maximum_daily_use_heating_kw,kW,,,,The total site electricity average maximum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
-497,,qoi_report.qoi_average_maximum_daily_use_overlap_kw,kW,,,,The total site electricity average maximum daily use during the overlap season (days with average outdoor air drybulb temperature between 55F and 70F).
-498,,qoi_report.qoi_average_minimum_daily_use_cooling_kw,kW,,,,The total site electricity average minimum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
-499,,qoi_report.qoi_average_minimum_daily_use_heating_kw,kW,,,,The total site electricity average minimum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
-500,,qoi_report.qoi_average_minimum_daily_use_overlap_kw,kW,,,,The total site electricity average minimum daily use during the overlap season (days with average outdoor air drybulb temperature between 55F and 70F).
-501,,qoi_report.qoi_average_of_top_ten_highest_peaks_timing_cooling_hour,hr,,,,The average hour (average daily index) for which the total site electricity average of top 10 maximum daily use occurs during the cooling season.
-502,,qoi_report.qoi_average_of_top_ten_highest_peaks_timing_heating_hour,hr,,,,The average hour (average daily index) for which the total site electricity average of top 10 maximum daily use occurs during the heating season.
-503,,qoi_report.qoi_average_of_top_ten_highest_peaks_use_cooling_kw,kW,,,,The total site electricity average of top 10 maximum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
-504,,qoi_report.qoi_average_of_top_ten_highest_peaks_use_heating_kw,kW,,,,The total site electricity average of top 10 maximum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
-505,,qoi_report.qoi_hourly_peak_magnitude_timing_hour,hr,,,,The hour (annual index) for which the total site electricity annual peak use occurs.
-506,,qoi_report.qoi_hourly_peak_magnitude_use_kw,kW,,,,The total site electricity annual peak use (maximum value).
-507,,,,Time,,,Local clock.
-508,,,,TimeDST,,,Local clock daylight saving time.
-509,,,,TimeUTC,,,Local clock coordinated universal time.
-510,,,,,timestamp,,"End of the time interval, in Eastern Standard Time, with the year set to the simulation year."
-511,,,,Temperature: Attic - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-512,,,,Temperature: Attic - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-513,,,,Temperature: Basement - Unconditioned,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-514,,,,Temperature: Crawlspace - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-515,,,,Temperature: Crawlspace - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-516,,,,Temperature: Garage,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-517,,,,Temperature: Conditioned Space,Temperature: Conditioned Space: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-518,,,,Temperature: Other Heated Space,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-519,,,,Temperature: Heating Setpoint,Temperature: Heating Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-520,,,,Temperature: Cooling Setpoint,Temperature: Cooling Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-521,,,,Humidity Ratio: Attic - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-522,,,,Humidity Ratio: Attic - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-523,,,,Humidity Ratio: Basement - Unconditioned,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-524,,,,Humidity Ratio: Crawlspace - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-525,,,,Humidity Ratio: Crawlspace - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-526,,,,Humidity Ratio: Garage,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-527,,,,Humidity Ratio: Conditioned Space,Humidity Ratio: Conditioned Space: fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-528,,,,Relative Humidity: Attic - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-529,,,,Relative Humidity: Attic - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-530,,,,Relative Humidity: Basement - Unconditioned,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-531,,,,Relative Humidity: Crawlspace - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-532,,,,Relative Humidity: Crawlspace - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-533,,,,Relative Humidity: Garage,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-534,,,,Relative Humidity: Conditioned Space,Relative Humidity: Conditioned Space: %,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-535,,,,Dewpoint Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-536,,,,Dewpoint Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-537,,,,Dewpoint Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-538,,,,Dewpoint Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-539,,,,Dewpoint Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-540,,,,Dewpoint Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-541,,,,Dewpoint Temperature: Conditioned Space,Dewpoint Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-542,,,,Radiant Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-543,,,,Radiant Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-544,,,,Radiant Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-545,,,,Radiant Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-546,,,,Radiant Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-547,,,,Radiant Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-548,,,,Radiant Temperature: Conditioned Space,Radiant Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-549,,,,Operative Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-550,,,,Operative Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-551,,,,Operative Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-552,,,,Operative Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-553,,,,Operative Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-554,,,,Operative Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-555,,,,Operative Temperature: Conditioned Space,Operative Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-556,,,,Airflow: Infiltration,Airflow: Infiltration: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-557,,,,Airflow: Mechanical Ventilation,Airflow: Mechanical Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-558,,,,Airflow: Natural Ventilation,Airflow: Natural Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-559,,,,Weather: Drybulb Temperature,Weather: Drybulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-560,,,,Weather: Wetbulb Temperature,Weather: Wetbulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-561,,,,Weather: Relative Humidity,Weather: Relative Humidity: %,%,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-562,,,,Weather: Wind Speed,Weather: Wind Speed: mph,mph,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-563,,,,Weather: Diffuse Solar Radiation,Weather: Diffuse Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-564,,,,Weather: Direct Solar Radiation,Weather: Direct Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-565,,,,Zone People Occupant Count: Conditioned Space,Zone People Occupant Count: Conditioned Space,,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
-566,,,,Electricity:Facility,Electricity:Facility: J,J,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
-567,,,,,Schedules: ceiling_fan,frac,Ceiling fan energy use schedule.
-568,,,,,Schedules: clothes_dryer,frac,Clothes dryer energy use schedule.
-569,,,,,Schedules: clothes_washer,frac,Clothes washer energy use schedule.
-570,,,,,Schedules: cooking_range,frac,Cooking range & oven energy use schedule.
-571,,,,,Schedules: dishwasher,frac,Dishwasher energy use schedule.
-572,,,,,Schedules: hot_water_clothes_washer,frac,Clothes washer hot water use schedule.
-573,,,,,Schedules: hot_water_dishwasher,frac,Dishwasher hot water use schedule.
-574,,,,,Schedules: hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
-575,,,,,Schedules: lighting_garage,frac,Garage lighting energy use schedule.
-576,,,,,Schedules: lighting_interior,frac,Interior lighting energy use schedule.
-577,,,,,Schedules: No Space Cooling,,Unavailable period.
-578,,,,,Schedules: No Space Heating,,Unavailable period.
-579,,,,,Schedules: occupants,frac,Occupant heat gain schedule.
-580,,,,,Schedules: plug_loads_other,frac,Other plug load energy use schedule.
-581,,,,,Schedules: plug_loads_tv,frac,Television plug load energy use schedule.
-582,,,,,Schedules: Power Outage,,Unavailable period.
-583,,,,,Schedules: Vacancy,,Unavailable period.
-584,,,,,Schedules: electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
-585,,,,,Schedules: electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
-586,,,,,Schedules: peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.
-587,,,,,Schedules: pre_peak_period,frac,Load flexibility measure ouput that identifies when the system is in the period leading up to the peak demand period.
+334,,report_simulation_output.electric_panel_breaker_spaces_total_count,#,,,,Total number of spaces on the panel
+335,,report_simulation_output.electric_panel_load_clothes_dryer_w,W,,,,Sum of clothes dryer loads
+336,,report_simulation_output.electric_panel_load_cooling_w,W,,,,Sum of cooling system and heat pump cooling loads
+337,,report_simulation_output.electric_panel_load_dishwasher_w,W,,,,Sum of dishwasher loads
+338,,report_simulation_output.electric_panel_load_electric_vehicle_charging_w,W,,,,Sum of electric vehicle charging loads
+339,,report_simulation_output.electric_panel_load_heating_w,W,,,,Sum of heating system and heat pump heating loads
+340,,report_simulation_output.electric_panel_load_hot_water_w,W,,,,Sum of water heating system loads
+341,,report_simulation_output.electric_panel_load_mech_vent_w,W,,,,Sum of mechanical ventilation loads
+342,,report_simulation_output.electric_panel_load_other_w,W,,,,Sum of other loads
+343,,report_simulation_output.electric_panel_load_permanent_spa_heater_w,W,,,,Sum of permanent spa heater loads
+344,,report_simulation_output.electric_panel_load_permanent_spa_pump_w,W,,,,Sum of permanent spa pump loads
+345,,report_simulation_output.electric_panel_load_pool_heater_w,W,,,,Sum of pool heater loads
+346,,report_simulation_output.electric_panel_load_pool_pump_w,W,,,,Sum of pool pump loads
+347,,report_simulation_output.electric_panel_load_range_oven_w,W,,,,Sum of range/oven loads
+348,,report_simulation_output.electric_panel_load_well_pump_w,W,,,,Sum of well pump loads
+349,,report_simulation_output.electric_panel_load_max_current_rating_a,A,,,,
+350,,report_simulation_output.electric_panel_load_<type>_headroom_capacity_a,A,,,,Available panel capacity
+351,,report_simulation_output.electric_panel_load_<type>_total_capacity_a,A,,,,Calculated NEC total capacity
+352,,report_simulation_output.electric_panel_load_<type>_total_load_w,W,,,,Calculated NEC total load
+353,355,report_utility_bills.<scenario_name>_coal_energy_usd,$,,,,Scenario annual energy charges for coal.
+354,355,report_utility_bills.<scenario_name>_coal_fixed_usd,$,,,,Scenario annual fixed charges for coal.
+355,429,report_utility_bills.<scenario_name>_coal_total_usd,$,,,,Scenario annual total charges for coal.
+356,,report_utility_bills.<scenario_name>_coal_total_usd_2007_01_01,$,,,,Scenario January total charges for coal.
+357,,report_utility_bills.<scenario_name>_coal_total_usd_2007_02_01,$,,,,Scenario February total charges for coal.
+358,,report_utility_bills.<scenario_name>_coal_total_usd_2007_03_01,$,,,,Scenario March total charges for coal.
+359,,report_utility_bills.<scenario_name>_coal_total_usd_2007_04_01,$,,,,Scenario April total charges for coal.
+360,,report_utility_bills.<scenario_name>_coal_total_usd_2007_05_01,$,,,,Scenario May total charges for coal.
+361,,report_utility_bills.<scenario_name>_coal_total_usd_2007_06_01,$,,,,Scenario June total charges for coal.
+362,,report_utility_bills.<scenario_name>_coal_total_usd_2007_07_01,$,,,,Scenario July total charges for coal.
+363,,report_utility_bills.<scenario_name>_coal_total_usd_2007_08_01,$,,,,Scenario August total charges for coal.
+364,,report_utility_bills.<scenario_name>_coal_total_usd_2007_09_01,$,,,,Scenario September total charges for coal.
+365,,report_utility_bills.<scenario_name>_coal_total_usd_2007_10_01,$,,,,Scenario October total charges for coal.
+366,,report_utility_bills.<scenario_name>_coal_total_usd_2007_11_01,$,,,,Scenario November total charges for coal.
+367,,report_utility_bills.<scenario_name>_coal_total_usd_2007_12_01,$,,,,Scenario December total charges for coal.
+368,371,report_utility_bills.<scenario_name>_electricity_energy_usd,$,,,,Scenario annual energy charges for electricity.
+369,371,report_utility_bills.<scenario_name>_electricity_fixed_usd,$,,,,Scenario annual fixed charges for electricity.
+370,371,report_utility_bills.<scenario_name>_electricity_pv_credit_usd,$,,,,Scenario annual production credit (negative value) for PV.
+371,429,report_utility_bills.<scenario_name>_electricity_total_usd,$,,,,Scenario annual total charges for electricity.
+372,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_01_01,$,,,,Scenario January total charges for electricity.
+373,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_02_01,$,,,,Scenario February total charges for electricity.
+374,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_03_01,$,,,,Scenario March total charges for electricity.
+375,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_04_01,$,,,,Scenario April total charges for electricity.
+376,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_05_01,$,,,,Scenario May total charges for electricity.
+377,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_06_01,$,,,,Scenario June total charges for electricity.
+378,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_07_01,$,,,,Scenario July total charges for electricity.
+379,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_08_01,$,,,,Scenario August total charges for electricity.
+380,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_09_01,$,,,,Scenario September total charges for electricity.
+381,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_10_01,$,,,,Scenario October total charges for electricity.
+382,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_11_01,$,,,,Scenario November total charges for electricity.
+383,,report_utility_bills.<scenario_name>_electricity_total_usd_2007_12_01,$,,,,Scenario December total charges for electricity.
+384,386,report_utility_bills.<scenario_name>_fuel_oil_energy_usd,$,,,,Scenario annual energy charges for fuel oil.
+385,386,report_utility_bills.<scenario_name>_fuel_oil_fixed_usd,$,,,,Scenario annual fixed charges for fuel oil.
+386,429,report_utility_bills.<scenario_name>_fuel_oil_total_usd,$,,,,Scenario annual total charges for fuel oil.
+387,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_01_01,$,,,,Scenario January total charges for fuel oil.
+388,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_02_01,$,,,,Scenario February total charges for fuel oil.
+389,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_03_01,$,,,,Scenario March total charges for fuel oil.
+390,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_04_01,$,,,,Scenario April total charges for fuel oil.
+391,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_05_01,$,,,,Scenario May total charges for fuel oil.
+392,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_06_01,$,,,,Scenario June total charges for fuel oil.
+393,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_07_01,$,,,,Scenario July total charges for fuel oil.
+394,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_08_01,$,,,,Scenario August total charges for fuel oil.
+395,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_09_01,$,,,,Scenario September total charges for fuel oil.
+396,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_10_01,$,,,,Scenario October total charges for fuel oil.
+397,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_11_01,$,,,,Scenario November total charges for fuel oil.
+398,,report_utility_bills.<scenario_name>_fuel_oil_total_usd_2007_12_01,$,,,,Scenario December total charges for fuel oil.
+399,401,report_utility_bills.<scenario_name>_natural_gas_energy_usd,$,,,,Scenario annual energy charges for natural gas.
+400,401,report_utility_bills.<scenario_name>_natural_gas_fixed_usd,$,,,,Scenario annual fixed charges for natural gas.
+401,429,report_utility_bills.<scenario_name>_natural_gas_total_usd,$,,,,Scenario annual total charges for natural gas.
+402,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_01_01,$,,,,Scenario January total charges for natural gas.
+403,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_02_01,$,,,,Scenario February total charges for natural gas.
+404,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_03_01,$,,,,Scenario March total charges for natural gas.
+405,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_04_01,$,,,,Scenario April total charges for natural gas.
+406,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_05_01,$,,,,Scenario May total charges for natural gas.
+407,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_06_01,$,,,,Scenario June total charges for natural gas.
+408,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_07_01,$,,,,Scenario July total charges for natural gas.
+409,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_08_01,$,,,,Scenario August total charges for natural gas.
+410,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_09_01,$,,,,Scenario September total charges for natural gas.
+411,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_10_01,$,,,,Scenario October total charges for natural gas.
+412,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_11_01,$,,,,Scenario November total charges for natural gas.
+413,,report_utility_bills.<scenario_name>_natural_gas_total_usd_2007_12_01,$,,,,Scenario December total charges for natural gas.
+414,416,report_utility_bills.<scenario_name>_propane_energy_usd,$,,,,Scenario annual energy charges for propane.
+415,416,report_utility_bills.<scenario_name>_propane_fixed_usd,$,,,,Scenario annual fixed charges for propane.
+416,429,report_utility_bills.<scenario_name>_propane_total_usd,$,,,,Scenario annual total charges for propane.
+417,,report_utility_bills.<scenario_name>_propane_total_usd_2007_01_01,$,,,,Scenario January total charges for propane.
+418,,report_utility_bills.<scenario_name>_propane_total_usd_2007_02_01,$,,,,Scenario February total charges for propane.
+419,,report_utility_bills.<scenario_name>_propane_total_usd_2007_03_01,$,,,,Scenario March total charges for propane.
+420,,report_utility_bills.<scenario_name>_propane_total_usd_2007_04_01,$,,,,Scenario April total charges for propane.
+421,,report_utility_bills.<scenario_name>_propane_total_usd_2007_05_01,$,,,,Scenario May total charges for propane.
+422,,report_utility_bills.<scenario_name>_propane_total_usd_2007_06_01,$,,,,Scenario June total charges for propane.
+423,,report_utility_bills.<scenario_name>_propane_total_usd_2007_07_01,$,,,,Scenario July total charges for propane.
+424,,report_utility_bills.<scenario_name>_propane_total_usd_2007_08_01,$,,,,Scenario August total charges for propane.
+425,,report_utility_bills.<scenario_name>_propane_total_usd_2007_09_01,$,,,,Scenario September total charges for propane.
+426,,report_utility_bills.<scenario_name>_propane_total_usd_2007_10_01,$,,,,Scenario October total charges for propane.
+427,,report_utility_bills.<scenario_name>_propane_total_usd_2007_11_01,$,,,,Scenario November total charges for propane.
+428,,report_utility_bills.<scenario_name>_propane_total_usd_2007_12_01,$,,,,Scenario December total charges for propane.
+429,,report_utility_bills.<scenario_name>_total_usd,$,,,,Scenario annual total charges.
+430,,report_utility_bills.<scenario_name>_total_usd_2007_01_01,$,,,,Scenario January total charges.
+431,,report_utility_bills.<scenario_name>_total_usd_2007_02_01,$,,,,Scenario February total charges.
+432,,report_utility_bills.<scenario_name>_total_usd_2007_03_01,$,,,,Scenario March total charges.
+433,,report_utility_bills.<scenario_name>_total_usd_2007_04_01,$,,,,Scenario April total charges.
+434,,report_utility_bills.<scenario_name>_total_usd_2007_05_01,$,,,,Scenario May total charges.
+435,,report_utility_bills.<scenario_name>_total_usd_2007_06_01,$,,,,Scenario June total charges.
+436,,report_utility_bills.<scenario_name>_total_usd_2007_07_01,$,,,,Scenario July total charges.
+437,,report_utility_bills.<scenario_name>_total_usd_2007_08_01,$,,,,Scenario August total charges.
+438,,report_utility_bills.<scenario_name>_total_usd_2007_09_01,$,,,,Scenario September total charges.
+439,,report_utility_bills.<scenario_name>_total_usd_2007_10_01,$,,,,Scenario October total charges.
+440,,report_utility_bills.<scenario_name>_total_usd_2007_11_01,$,,,,Scenario November total charges.
+441,,report_utility_bills.<scenario_name>_total_usd_2007_12_01,$,,,,Scenario December total charges.
+442,444,report_utility_bills.<scenario_name>_wood_cord_energy_usd,$,,,,Scenario annual energy charges for wood cord.
+443,444,report_utility_bills.<scenario_name>_wood_cord_fixed_usd,$,,,,Scenario annual fixed charges for wood cord.
+444,429,report_utility_bills.<scenario_name>_wood_cord_total_usd,$,,,,Scenario annual total charges for wood cord.
+445,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_01_01,$,,,,Scenario January total charges for wood cord.
+446,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_02_01,$,,,,Scenario February total charges for wood cord.
+447,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_03_01,$,,,,Scenario March total charges for wood cord.
+448,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_04_01,$,,,,Scenario April total charges for wood cord.
+449,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_05_01,$,,,,Scenario May total charges for wood cord.
+450,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_06_01,$,,,,Scenario June total charges for wood cord.
+451,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_07_01,$,,,,Scenario July total charges for wood cord.
+452,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_08_01,$,,,,Scenario August total charges for wood cord.
+453,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_09_01,$,,,,Scenario September total charges for wood cord.
+454,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_10_01,$,,,,Scenario October total charges for wood cord.
+455,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_11_01,$,,,,Scenario November total charges for wood cord.
+456,,report_utility_bills.<scenario_name>_wood_cord_total_usd_2007_12_01,$,,,,Scenario December total charges for wood cord.
+457,459,report_utility_bills.<scenario_name>_wood_pellets_energy_usd,$,,,,Scenario annual energy charges for wood pellets.
+458,459,report_utility_bills.<scenario_name>_wood_pellets_fixed_usd,$,,,,Scenario annual fixed charges for wood pellets.
+459,429,report_utility_bills.<scenario_name>_wood_pellets_total_usd,$,,,,Scenario annual total charges for wood pellets.
+460,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_01_01,$,,,,Scenario January total charges for wood pellets.
+461,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_02_01,$,,,,Scenario February total charges for wood pellets.
+462,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_03_01,$,,,,Scenario March total charges for wood pellets.
+463,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_04_01,$,,,,Scenario April total charges for wood pellets.
+464,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_05_01,$,,,,Scenario May total charges for wood pellets.
+465,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_06_01,$,,,,Scenario June total charges for wood pellets.
+466,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_07_01,$,,,,Scenario July total charges for wood pellets.
+467,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_08_01,$,,,,Scenario August total charges for wood pellets.
+468,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_09_01,$,,,,Scenario September total charges for wood pellets.
+469,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_10_01,$,,,,Scenario October total charges for wood pellets.
+470,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_11_01,$,,,,Scenario November total charges for wood pellets.
+471,,report_utility_bills.<scenario_name>_wood_pellets_total_usd_2007_12_01,$,,,,Scenario December total charges for wood pellets.
+472,,upgrade_costs.door_area_ft_2,ft^2,,,,Door Area
+473,,upgrade_costs.duct_unconditioned_surface_area_ft_2,ft^2,,,,Duct Unconditioned Surface Area
+474,,upgrade_costs.floor_area_attic_ft_2,ft^2,,,,"Floor Area, Attic"
+475,,upgrade_costs.floor_area_attic_insulation_increase_ft_2_delta_r_value,ft^2 * Delta R-value,,,,"Floor Area, Attic * Insulation Increase"
+476,,upgrade_costs.floor_area_conditioned_ft_2,ft^2,,,,"Floor Area, Conditioned"
+477,,upgrade_costs.floor_area_conditioned_infiltration_reduction_ft_2_delta_ach_50,ft^2 * Delta ACH50,,,,"Floor Area, Conditioned * Infiltration Reduction"
+478,,upgrade_costs.floor_area_foundation_ft_2,ft^2,,,,"Floor Area, Foundation"
+479,,upgrade_costs.floor_area_lighting_ft_2,ft^2,,,,"Floor Area, Lighting"
+480,,upgrade_costs.flow_rate_mechanical_ventilation_cfm,cfm,,,,"Flow Rate, Mechanical Ventilation"
+481,,upgrade_costs.rim_joist_area_above_grade_exterior_ft_2,ft^2,,,,"Rim Joist Area, Above-Grade, Exterior"
+482,,upgrade_costs.roof_area_ft_2,ft^2,,,,Roof Area
+483,,upgrade_costs.size_cooling_system_primary_k_btu_h,kBtu/h,,,,"Size, Cooling System Primary"
+484,,upgrade_costs.size_heat_pump_backup_primary_k_btu_h,kBtu/h,,,,"Size, Heat Pump Backup Primary"
+485,,upgrade_costs.size_heating_system_primary_k_btu_h,kBtu/h,,,,"Size, Heating System Primary"
+486,,upgrade_costs.size_heating_system_secondary_k_btu_h,kBtu/h,,,,"Size, Heating System Secondary"
+487,,upgrade_costs.size_water_heater_gal,gal,,,,"Size, Water Heater"
+488,,upgrade_costs.slab_perimeter_exposed_conditioned_ft,ft,,,,"Slab Perimeter, Exposed, Conditioned"
+489,,upgrade_costs.wall_area_above_grade_conditioned_ft_2,ft^2,,,,"Wall Area, Above-Grade, Conditioned"
+490,,upgrade_costs.wall_area_above_grade_exterior_ft_2,ft^2,,,,"Wall Area, Above-Grade, Exterior"
+491,,upgrade_costs.wall_area_below_grade_ft_2,ft^2,,,,"Wall Area, Below-Grade"
+492,,upgrade_costs.window_area_ft_2,ft^2,,,,Window Area
+493,,qoi_report.qoi_average_maximum_daily_timing_cooling_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the cooling season.
+494,,qoi_report.qoi_average_maximum_daily_timing_heating_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the heating season.
+495,,qoi_report.qoi_average_maximum_daily_timing_overlap_hour,hr,,,,The average hour (average daily index) for which the total site electricity maximum daily use occurs during the overlap season.
+496,,qoi_report.qoi_average_maximum_daily_use_cooling_kw,kW,,,,The total site electricity average maximum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
+497,,qoi_report.qoi_average_maximum_daily_use_heating_kw,kW,,,,The total site electricity average maximum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
+498,,qoi_report.qoi_average_maximum_daily_use_overlap_kw,kW,,,,The total site electricity average maximum daily use during the overlap season (days with average outdoor air drybulb temperature between 55F and 70F).
+499,,qoi_report.qoi_average_minimum_daily_use_cooling_kw,kW,,,,The total site electricity average minimum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
+500,,qoi_report.qoi_average_minimum_daily_use_heating_kw,kW,,,,The total site electricity average minimum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
+501,,qoi_report.qoi_average_minimum_daily_use_overlap_kw,kW,,,,The total site electricity average minimum daily use during the overlap season (days with average outdoor air drybulb temperature between 55F and 70F).
+502,,qoi_report.qoi_average_of_top_ten_highest_peaks_timing_cooling_hour,hr,,,,The average hour (average daily index) for which the total site electricity average of top 10 maximum daily use occurs during the cooling season.
+503,,qoi_report.qoi_average_of_top_ten_highest_peaks_timing_heating_hour,hr,,,,The average hour (average daily index) for which the total site electricity average of top 10 maximum daily use occurs during the heating season.
+504,,qoi_report.qoi_average_of_top_ten_highest_peaks_use_cooling_kw,kW,,,,The total site electricity average of top 10 maximum daily use during the cooling season (days with average outdoor air drybulb temperature greater than 70F).
+505,,qoi_report.qoi_average_of_top_ten_highest_peaks_use_heating_kw,kW,,,,The total site electricity average of top 10 maximum daily use during the heating season (days with average outdoor air drybulb temperature less than 55F).
+506,,qoi_report.qoi_hourly_peak_magnitude_timing_hour,hr,,,,The hour (annual index) for which the total site electricity annual peak use occurs.
+507,,qoi_report.qoi_hourly_peak_magnitude_use_kw,kW,,,,The total site electricity annual peak use (maximum value).
+508,,,,Time,,,Local clock.
+509,,,,TimeDST,,,Local clock daylight saving time.
+510,,,,TimeUTC,,,Local clock coordinated universal time.
+511,,,,,timestamp,,"End of the time interval, in Eastern Standard Time, with the year set to the simulation year."
+512,,,,Temperature: Attic - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+513,,,,Temperature: Attic - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+514,,,,Temperature: Basement - Unconditioned,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+515,,,,Temperature: Crawlspace - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+516,,,,Temperature: Crawlspace - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+517,,,,Temperature: Garage,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+518,,,,Temperature: Conditioned Space,Temperature: Conditioned Space: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+519,,,,Temperature: Other Heated Space,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+520,,,,Temperature: Heating Setpoint,Temperature: Heating Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+521,,,,Temperature: Cooling Setpoint,Temperature: Cooling Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+522,,,,Humidity Ratio: Attic - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+523,,,,Humidity Ratio: Attic - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+524,,,,Humidity Ratio: Basement - Unconditioned,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+525,,,,Humidity Ratio: Crawlspace - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+526,,,,Humidity Ratio: Crawlspace - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+527,,,,Humidity Ratio: Garage,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+528,,,,Humidity Ratio: Conditioned Space,Humidity Ratio: Conditioned Space: fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+529,,,,Relative Humidity: Attic - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+530,,,,Relative Humidity: Attic - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+531,,,,Relative Humidity: Basement - Unconditioned,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+532,,,,Relative Humidity: Crawlspace - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+533,,,,Relative Humidity: Crawlspace - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+534,,,,Relative Humidity: Garage,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+535,,,,Relative Humidity: Conditioned Space,Relative Humidity: Conditioned Space: %,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+536,,,,Dewpoint Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+537,,,,Dewpoint Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+538,,,,Dewpoint Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+539,,,,Dewpoint Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+540,,,,Dewpoint Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+541,,,,Dewpoint Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+542,,,,Dewpoint Temperature: Conditioned Space,Dewpoint Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+543,,,,Radiant Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+544,,,,Radiant Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+545,,,,Radiant Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+546,,,,Radiant Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+547,,,,Radiant Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+548,,,,Radiant Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+549,,,,Radiant Temperature: Conditioned Space,Radiant Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+550,,,,Operative Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+551,,,,Operative Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+552,,,,Operative Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+553,,,,Operative Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+554,,,,Operative Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+555,,,,Operative Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+556,,,,Operative Temperature: Conditioned Space,Operative Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+557,,,,Airflow: Infiltration,Airflow: Infiltration: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+558,,,,Airflow: Mechanical Ventilation,Airflow: Mechanical Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+559,,,,Airflow: Natural Ventilation,Airflow: Natural Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+560,,,,Weather: Drybulb Temperature,Weather: Drybulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+561,,,,Weather: Wetbulb Temperature,Weather: Wetbulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+562,,,,Weather: Relative Humidity,Weather: Relative Humidity: %,%,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+563,,,,Weather: Wind Speed,Weather: Wind Speed: mph,mph,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+564,,,,Weather: Diffuse Solar Radiation,Weather: Diffuse Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+565,,,,Weather: Direct Solar Radiation,Weather: Direct Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+566,,,,Zone People Occupant Count: Conditioned Space,Zone People Occupant Count: Conditioned Space,,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
+567,,,,Electricity:Facility,Electricity:Facility: J,J,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
+568,,,,,Schedules: ceiling_fan,frac,Ceiling fan energy use schedule.
+569,,,,,Schedules: clothes_dryer,frac,Clothes dryer energy use schedule.
+570,,,,,Schedules: clothes_washer,frac,Clothes washer energy use schedule.
+571,,,,,Schedules: cooking_range,frac,Cooking range & oven energy use schedule.
+572,,,,,Schedules: dishwasher,frac,Dishwasher energy use schedule.
+573,,,,,Schedules: hot_water_clothes_washer,frac,Clothes washer hot water use schedule.
+574,,,,,Schedules: hot_water_dishwasher,frac,Dishwasher hot water use schedule.
+575,,,,,Schedules: hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
+576,,,,,Schedules: lighting_garage,frac,Garage lighting energy use schedule.
+577,,,,,Schedules: lighting_interior,frac,Interior lighting energy use schedule.
+578,,,,,Schedules: No Space Cooling,,Unavailable period.
+579,,,,,Schedules: No Space Heating,,Unavailable period.
+580,,,,,Schedules: occupants,frac,Occupant heat gain schedule.
+581,,,,,Schedules: plug_loads_other,frac,Other plug load energy use schedule.
+582,,,,,Schedules: plug_loads_tv,frac,Television plug load energy use schedule.
+583,,,,,Schedules: Power Outage,,Unavailable period.
+584,,,,,Schedules: Vacancy,,Unavailable period.
+585,,,,,Schedules: electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
+586,,,,,Schedules: electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
+587,,,,,Schedules: peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.
+588,,,,,Schedules: pre_peak_period,frac,Load flexibility measure ouput that identifies when the system is in the period leading up to the peak demand period.

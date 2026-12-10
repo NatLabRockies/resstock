@@ -30806,7 +30806,7 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - brick veneer
      - brick veneer
      - fiber cement siding
-     - none
+     - not present
      - asbestos siding
      - composite shingle siding
      - stucco
@@ -34644,11 +34644,11 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - WoodFrame
      - WoodFrame
    * - ``enclosure_floor_over_foundation_assembly_r_value``
-     - 5.3
-     - 5.3
-     - 17.8
-     - 22.6
-     - 30.3
+     - 3.7
+     - 3.7
+     - 16.2
+     - 21.0
+     - 28.7
    * - ``enclosure_floor_over_garage_type``
      - WoodFrame
      - WoodFrame
@@ -34656,11 +34656,11 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - WoodFrame
      - WoodFrame
    * - ``enclosure_floor_over_garage_assembly_r_value``
-     - 5.3
-     - 5.3
-     - 17.8
-     - 22.6
-     - 30.3
+     - 3.7
+     - 3.7
+     - 16.2
+     - 21.0
+     - 28.7
 
 Properties
 **********
@@ -34677,13 +34677,13 @@ Properties
      - The type of floor.
    * - ``enclosure_floor_over_foundation_assembly_r_value``
      - F-ft2-hr/Btu
-     - Assembly R-value for the floor.
+     - Assembly R-value for the floor excluding any carpet.
    * - ``enclosure_floor_over_garage_type``
      - 
      - The type of floor.
    * - ``enclosure_floor_over_garage_assembly_r_value``
      - F-ft2-hr/Btu
-     - Assembly R-value for the floor.
+     - Assembly R-value for the floor excluding any carpet.
 .. _insulation_foundation_wall:
 
 Insulation Foundation Wall
@@ -38098,8 +38098,8 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - heat pump
      - electric resistance
      - gas fired
-     - none
-     - none
+     - not present
+     - not present
 
 Properties
 **********
@@ -46065,16 +46065,16 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 0.26
      - 
    * - ``enclosure_window_exterior_shading_type``
-     - none
-     - none
-     - none
-     - none
-     - none
-     - none
-     - none
-     - none
-     - none
-     - none
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
+     - not present
      - 
    * - ``enclosure_window_storm_glass_type``
      - 
