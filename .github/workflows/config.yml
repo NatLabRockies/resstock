@@ -330,11 +330,13 @@ jobs:
           bash install.sh dev
 
       - name: Run simulations
+        shell: bash
         run: |
-          buildstock_local project_national/national_baseline.yml
-          buildstock_local project_testing/testing_baseline.yml
+          set -o pipefail  # ensures the pipeline fails if buildstock_local fails, not just the tee command
+          buildstock_local project_national/national_baseline.yml 2>&1 | tee buildstock_local_national.log
+          buildstock_local project_testing/testing_baseline.yml 2>&1 | tee buildstock_local_testing.log
 
-      - name: Unzip results
+      - name: Convert annual results parquet to CSV
         run: |
           # buildstockbatch writes the annual results only as parquet now; write the results_csvs CSVs from it
           python .github/scripts/parquet_results_to_csv.py project_national/national_baseline project_testing/testing_baseline
@@ -362,8 +364,29 @@ jobs:
           path: |
             project_national/national_baseline/simulation_output
             project_testing/testing_baseline/simulation_output
-          retention-days: 1  # This is typically about 2.5 GB. Delete quickly to save space.
+          retention-days: 1  # This is typically about 1-2 GB. Delete quickly to save space.
           if-no-files-found: error
+
+      # When any step above fails, keep what buildstockbatch left behind: its logs, the crash
+      # details its error capture writes, the per-job simulation results postprocessing reads, and
+      # any annual results parquet it got to.
+      - name: Upload buildstockbatch failure details
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildstockbatch_failure_details
+          path: |
+            buildstock_local_*.log
+            buildstockbatch_crash_details.log
+            project_national/national_baseline/simulation_output/results_parquet
+            project_national/national_baseline/simulation_output/results_job*.json.gz
+            project_testing/testing_baseline/simulation_output/results_parquet
+            project_testing/testing_baseline/simulation_output/results_job*.json.gz
+            project_national/national_baseline/parquet/baseline
+            project_national/national_baseline/parquet/upgrades
+            project_testing/testing_baseline/parquet/baseline
+            project_testing/testing_baseline/parquet/upgrades
+          if-no-files-found: warn
 
       - name: Run tests
         run: |
@@ -623,6 +646,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Every branch needs the keys: publish_annual_results reads the weight allocation's inputs (the ACS
+      # housing unit catalogue, sampling regions, and lookups) from s3://resstock-core/truth_data. Only
+      # develop also uploads results to S3 and Athena; other branches remove the aws section below.
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6.1.1
         with:
@@ -668,7 +694,8 @@ jobs:
 
           # The committed YAML uses the stratified sampler for production runs. CI runs the
           # minimal buildstock from sdr-options-analysis instead, with ACS 2021 5-year B25001
-          # (no territories) as the flat weight total, and turns on publish_annual_results.
+          # (no territories) as the flat weight total. publish_annual_results stays off: the next
+          # step publishes separately, as a production run does.
           python .github/scripts/use_precomputed_sample_in_yaml.py project_national/sdr_upgrades_amy2018.yml resources/sdr_minimal_buildstock.csv 139647020
 
           EXTRA_ARGS=""
@@ -691,7 +718,38 @@ jobs:
             exit 1
           fi
 
-      - name: Unzip results
+      # Publish the annual results in a run of their own, as production does. --publishannualonly
+      # publishes regardless of postprocessing:publish_annual_results and starts no dask cluster,
+      # so the polars publication pipeline gets the runner's memory to itself. It reads the annual
+      # parquet the previous step wrote; locally, the same command retries a failed publication
+      # without rerunning the simulations.
+      - name: Publish annual results
+        shell: bash
+        run: |
+          set -o pipefail  # ensures the pipeline fails if buildstock_local fails, not just the tee command
+
+          # Log memory every 10 s: used, available, and swap, plus the three largest processes. Each
+          # sample goes to the step output, which streams live and so survives a runner that dies
+          # (exit code 143, "lost communication with the server"), and to memory_usage.log.
+          (
+            while true; do
+              echo "[memory] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/ {printf "used=%sMB avail=%sMB", $3, $7} /^Swap:/ {printf " swap=%sMB", $3}') top: $(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s=%dMB ", $2, $1 / 1024}')" | tee -a memory_usage.log
+              sleep 10
+            done
+          ) &
+          MEMORY_LOGGER_PID=$!
+          trap 'kill $MEMORY_LOGGER_PID 2>/dev/null' EXIT
+
+          buildstock_local --publishannualonly project_national/sdr_upgrades_amy2018.yml 2>&1 | tee -a buildstock_local.log
+
+      # Report whether the kernel killed anything for lack of memory (only reachable when the runner
+      # itself survived; otherwise the [memory] lines in the Publish annual results output are the record)
+      - name: Check for out-of-memory kills
+        if: always()
+        run: |
+          sudo dmesg -T | grep -i -E 'out of memory|oom-kill|killed process' || echo "No out-of-memory kills in the kernel log."
+
+      - name: Convert annual results parquet to CSV
         run: |
           # buildstockbatch writes the annual results only as parquet now; write CSVs from the raw
           # results and from publish_annual_results' per-building published results
@@ -711,6 +769,25 @@ jobs:
           name: buildstockbatch_results_sdr_raw_csvs
           path: project_national/sdr_upgrades_amy2018/results_csvs
           if-no-files-found: error
+
+      # When any step above fails, keep what buildstockbatch left behind: its log, the crash
+      # details its error capture writes, the publication's memory log, the per-job simulation
+      # results postprocessing reads, and any annual results parquet it got to. The per-building
+      # timeseries are left out for size.
+      - name: Upload buildstockbatch failure details
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildstockbatch_sdr_failure_details
+          path: |
+            buildstock_local.log
+            buildstockbatch_crash_details.log
+            memory_usage.log
+            project_national/sdr_upgrades_amy2018/simulation_output/results_parquet
+            project_national/sdr_upgrades_amy2018/simulation_output/results_job*.json.gz
+            project_national/sdr_upgrades_amy2018/parquet/baseline
+            project_national/sdr_upgrades_amy2018/parquet/upgrades
+          if-no-files-found: warn
 
       - name: Check for failed simulations
         run: |
