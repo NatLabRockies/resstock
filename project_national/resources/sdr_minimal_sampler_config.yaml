@@ -1,0 +1,13 @@
+segment_vars:
+    - "Federal Poverty Level"
+    - "Geometry Building Type RECS"
+    - "Vintage"
+    - "Heating Fuel"
+    - "Sampling Region"
+
+# Not strictly needed: run_sampler.py treats a missing key as [] (buildstockbatch does not).
+# Explicit because this sample feeds the options analysis and precomputed CI run, not the allocator.
+segment_family_vars: []
+
+segment_selection_sample_size: 2000000  # Determine segments using 2M samples
+num_samples_per_segment: 10

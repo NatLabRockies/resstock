@@ -195,8 +195,9 @@ Artifacts uploaded:
 
 - base_results
 - buildstockbatch_results_csvs
-- raw_simulation_output
+- raw_simulation_output (kept for 1 day)
 - comparisons
+- buildstockbatch_failure_details (only if a step fails)
 
 .. note::
 
@@ -240,14 +241,20 @@ sdr-integration-tests
 
 Full simulation test of SDR baseline and upgrades on the minimal buildstock from the SDR Options Analysis test:
 
-- Executes BuildStockBatch ``buildstock_local`` using ``project_national/sdr_upgrades_tmy3.yml``
+- Executes BuildStockBatch ``buildstock_local`` using ``project_national/sdr_upgrades_amy2018.yml``
+- Publishes the annual results in a separate ``buildstock_local --publishannualonly`` run, as a production run does, so the publication does not compete with the simulation run's dask cluster for memory
 - Validates successful simulations (no failures in the simulations)
 
-Artifacts uploaded: 
+The job configures AWS credentials on every branch, because ``publish_annual_results`` reads the weight allocation's inputs (e.g., the ACS housing unit catalogue) from ``s3://resstock-core/truth_data``.
+Only the develop branch uploads results to S3 and creates Athena tables.
+On every other branch, ``.github/scripts/remove_aws_from_yaml.py`` removes ``postprocessing.aws`` from the project file, along with ``postprocessing.raw_timeseries_s3``, which needs it; the timeseries are then written locally.
+
+Artifacts uploaded:
 
 - buildstockbatch_results_sdr_raw_csvs
 - buildstockbatch_results_sdr_published_csvs
 - sdr_comparisons
+- buildstockbatch_sdr_failure_details (only if a step fails)
 
 Commits:
 
@@ -310,6 +317,10 @@ Artifacts produced if tests are successful:
 - buildstockbatch_results_sdr_raw_csvs: The results.csv files from the ResStock SDR upgrades project file being run with BuildStock-Batch.
 - buildstockbatch_results_sdr_published_csvs: The results.csv files from the ResStock SDR upgrades project file being run with Buildstock-Batch transformed into what is being published on OEDI.
 - sdr_comparisons: Plots that show the difference in the results between the base branch and feature branch for sdr-integration-tests. Helpful during model changes, not characteristics changes.
+
+Artifacts produced if a step of integration-tests or sdr-integration-tests fails:
+
+- buildstockbatch_failure_details, buildstockbatch_sdr_failure_details: What BuildStock-Batch left behind, for debugging the failure: the ``buildstock_local`` log, ``buildstockbatch_crash_details.log``, the per-job simulation results that postprocessing reads (``simulation_output/results_parquet``), and any annual results parquet written before the failure. The per-building timeseries are not included.
 
 Test Suites and Files
 =====================
