@@ -1,81 +1,82 @@
 Timeseries ResStock Name,Timeseries BuildStockBatch Name,Timeseries Units,Notes
-Time,time,,Local clock.
-TimeDST,timedst,,Local clock daylight saving time.
-TimeUTC,timeutc,,Local clock coordinated universal time.
-Temperature: Attic - Unvented,temperature__attic_-_unvented__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Attic - Vented,temperature__attic_-_vented__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Basement - Unconditioned,temperature__basement_-_unconditioned__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Crawlspace - Unvented,temperature__crawlspace_-_unvented__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Crawlspace - Vented,temperature__crawlspace_-_vented__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Garage,temperature__garage__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Conditioned Space,temperature__conditioned_space__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Other Heated Space,temperature__other_heated_space__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Heating Setpoint,temperature__heating_setpoint__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Temperature: Cooling Setpoint,temperature__cooling_setpoint__f,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
-Humidity Ratio: Attic - Unvented,humidity_ratio__attic_-_unvented__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Attic - Vented,humidity_ratio__attic_-_vented__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Basement - Unconditioned,humidity_ratio__basement_-_unconditioned__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Crawlspace - Unvented,humidity_ratio__crawlspace_-_unvented__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Crawlspace - Vented,humidity_ratio__crawlspace_-_vented__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Garage,humidity_ratio__garage__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Humidity Ratio: Conditioned Space,humidity_ratio__conditioned_space__fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Attic - Unvented,relative_humidity__attic_-_unvented__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Attic - Vented,relative_humidity__attic_-_vented__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Basement - Unconditioned,relative_humidity__basement_-_unconditioned__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Crawlspace - Unvented,relative_humidity__crawlspace_-_unvented__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Crawlspace - Vented,relative_humidity__crawlspace_-_vented__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Garage,relative_humidity__garage__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Relative Humidity: Conditioned Space,relative_humidity__conditioned_space__%,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Attic - Unvented,dewpoint_temperature__attic_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Attic - Vented,dewpoint_temperature__attic_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Basement - Unconditioned,dewpoint_temperature__basement_-_unconditioned__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Crawlspace - Unvented,dewpoint_temperature__crawlspace_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Crawlspace - Vented,dewpoint_temperature__crawlspace_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Garage,dewpoint_temperature__garage__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Dewpoint Temperature: Conditioned Space,dewpoint_temperature__conditioned_space__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Attic - Unvented,radiant_temperature__attic_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Attic - Vented,radiant_temperature__attic_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Basement - Unconditioned,radiant_temperature__basement_-_unconditioned__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Crawlspace - Unvented,radiant_temperature__crawlspace_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Crawlspace - Vented,radiant_temperature__crawlspace_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Garage,radiant_temperature__garage__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Radiant Temperature: Conditioned Space,radiant_temperature__conditioned_space__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Attic - Unvented,operative_temperature__attic_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Attic - Vented,operative_temperature__attic_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Basement - Unconditioned,operative_temperature__basement_-_unconditioned__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Crawlspace - Unvented,operative_temperature__crawlspace_-_unvented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Crawlspace - Vented,operative_temperature__crawlspace_-_vented__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Garage,operative_temperature__garage__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Operative Temperature: Conditioned Space,operative_temperature__conditioned_space__f,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
-Airflow: Infiltration,airflow__infiltration__cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-Airflow: Mechanical Ventilation,airflow__mechanical_ventilation__cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-Airflow: Natural Ventilation,airflow__natural_ventilation__cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
-Weather: Drybulb Temperature,weather__drybulb_temperature__f,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Weather: Wetbulb Temperature,weather__wetbulb_temperature__f,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Weather: Relative Humidity,weather__relative_humidity__%,%,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Weather: Wind Speed,weather__wind_speed__mph,mph,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Weather: Diffuse Solar Radiation,weather__diffuse_solar_radiation__btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Weather: Direct Solar Radiation,weather__direct_solar_radiation__btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
-Zone People Occupant Count: Conditioned Space,zone_people_occupant_count__conditioned_space,,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
-Electricity:Facility,electricity_facility__j,J,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
-,schedules_ceiling_fan,frac,Ceiling fan energy use schedule.
-,schedules_clothes_dryer,frac,Clothes dryer energy use schedule.
-,schedules_clothes_washer,frac,Clothes washer energy use schedule.
-,schedules_cooking_range,frac,Cooking range & oven energy use schedule.
-,schedules_dishwasher,frac,Dishwasher energy use schedule.
-,schedules_hot_water_clothes_washer,frac,Clothes washer hot water use schedule.
-,schedules_hot_water_dishwasher,frac,Dishwasher hot water use schedule.
-,schedules_hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
-,schedules_lighting_garage,frac,Garage lighting energy use schedule.
-,schedules_lighting_interior,frac,Interior lighting energy use schedule.
-,schedules_no_space_cooling,,Unavailable period.
-,schedules_no_space_heating,,Unavailable period.
-,schedules_occupants,frac,Occupant heat gain schedule.
-,schedules_plug_loads_other,frac,Other plug load energy use schedule.
-,schedules_plug_loads_tv,frac,Television plug load energy use schedule.
-,schedules_power_outage,,Unavailable period.
-,schedules_vacancy,,Unavailable period.
-,schedules_electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
-,schedules_electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
-,schedules_peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.
-,schedules_pre_peak_period,frac,Load flexibility measure ouput that identifies when the system is in the period leading up to the peak demand period.
+Time,,,Local clock.
+TimeDST,,,Local clock daylight saving time.
+TimeUTC,,,Local clock coordinated universal time.
+,timestamp,,"End of the time interval, in Eastern Standard Time, with the year set to the simulation year."
+Temperature: Attic - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Attic - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Basement - Unconditioned,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Crawlspace - Unvented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Crawlspace - Vented,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Garage,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Conditioned Space,Temperature: Conditioned Space: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Other Heated Space,,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Heating Setpoint,Temperature: Heating Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Temperature: Cooling Setpoint,Temperature: Cooling Setpoint: F,F,"Zone temperatures (in deg-F) for each space (e.g., conditioned space, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints."
+Humidity Ratio: Attic - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Attic - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Basement - Unconditioned,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Crawlspace - Unvented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Crawlspace - Vented,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Garage,,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Humidity Ratio: Conditioned Space,Humidity Ratio: Conditioned Space: fraction,frac,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Attic - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Attic - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Basement - Unconditioned,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Crawlspace - Unvented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Crawlspace - Vented,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Garage,,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Relative Humidity: Conditioned Space,Relative Humidity: Conditioned Space: %,%,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Dewpoint Temperature: Conditioned Space,Dewpoint Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Radiant Temperature: Conditioned Space,Radiant Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Attic - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Attic - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Basement - Unconditioned,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Crawlspace - Unvented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Crawlspace - Vented,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Garage,,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Operative Temperature: Conditioned Space,Operative Temperature: Conditioned Space: F,F,"Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures)."
+Airflow: Infiltration,Airflow: Infiltration: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+Airflow: Mechanical Ventilation,Airflow: Mechanical Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+Airflow: Natural Ventilation,Airflow: Natural Ventilation: cfm,cfm,"Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans."
+Weather: Drybulb Temperature,Weather: Drybulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Weather: Wetbulb Temperature,Weather: Wetbulb Temperature: F,F,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Weather: Relative Humidity,Weather: Relative Humidity: %,%,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Weather: Wind Speed,Weather: Wind Speed: mph,mph,"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Weather: Diffuse Solar Radiation,Weather: Diffuse Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Weather: Direct Solar Radiation,Weather: Direct Solar Radiation: Btu/(hr*ft^2),Btu/(hr*ft^2),"Weather file data including outdoor temperatures, relative humidity, wind speed, and solar."
+Zone People Occupant Count: Conditioned Space,Zone People Occupant Count: Conditioned Space,,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
+Electricity:Facility,Electricity:Facility: J,J,"Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility')."
+,Schedules: ceiling_fan,frac,Ceiling fan energy use schedule.
+,Schedules: clothes_dryer,frac,Clothes dryer energy use schedule.
+,Schedules: clothes_washer,frac,Clothes washer energy use schedule.
+,Schedules: cooking_range,frac,Cooking range & oven energy use schedule.
+,Schedules: dishwasher,frac,Dishwasher energy use schedule.
+,Schedules: hot_water_clothes_washer,frac,Clothes washer hot water use schedule.
+,Schedules: hot_water_dishwasher,frac,Dishwasher hot water use schedule.
+,Schedules: hot_water_fixtures,frac,"Fixtures (sinks, showers, baths) hot water use schedule."
+,Schedules: lighting_garage,frac,Garage lighting energy use schedule.
+,Schedules: lighting_interior,frac,Interior lighting energy use schedule.
+,Schedules: No Space Cooling,,Unavailable period.
+,Schedules: No Space Heating,,Unavailable period.
+,Schedules: occupants,frac,Occupant heat gain schedule.
+,Schedules: plug_loads_other,frac,Other plug load energy use schedule.
+,Schedules: plug_loads_tv,frac,Television plug load energy use schedule.
+,Schedules: Power Outage,,Unavailable period.
+,Schedules: Vacancy,,Unavailable period.
+,Schedules: electric_vehicle_charging,frac,Availability schedule for electric vehicle charging.
+,Schedules: electric_vehicle_discharging,frac,Availability schedule for electric vehicle discharging.
+,Schedules: peak_period,frac,Load flexibility measure ouput that indicates when the system is in the peak demand period.
+,Schedules: pre_peak_period,frac,Load flexibility measure ouput that identifies when the system is in the period leading up to the peak demand period.

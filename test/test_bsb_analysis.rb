@@ -79,7 +79,9 @@ class TestBuildStockBatch < Minitest::Test
   end
 
   def test_national_inputs
-    expected_input_names = @expected_inputs['Input Name']
+    # The national project uses the stratified sampler, which has no baseline:n_buildings_represented,
+    # so buildstockbatch passes no sample_weight to BuildExistingModel; weights come from the allocation.
+    expected_input_names = @expected_inputs['Input Name'] - ['build_existing_model.sample_weight']
     expected_annual_names = @expected_outputs['Annual Name'].select { |n| !n.nil? }
 
     actual_outputs = CSV.read(File.join(@national_baseline, 'results_csvs', 'results_up00.csv'), headers: true)
@@ -254,12 +256,12 @@ class TestBuildStockBatch < Minitest::Test
   def test_timeseries_buildstockbatch_outputs
     ts_col = 'Timeseries BuildStockBatch Name'
 
-    @expected_outputs[ts_col] = _map_scenario_names(@expected_outputs[ts_col], 'emissions__<type>__<scenario_name>', 'emissions__co2e__lrmer_midcase_15')
+    @expected_outputs[ts_col] = _map_scenario_names(@expected_outputs[ts_col], 'Emissions: <type>: <scenario_name>', 'Emissions: CO2e: LRMER_MidCase_15')
     expected_timeseries_names = @expected_outputs[ts_col].select { |n| !n.nil? }
 
     actual_outputs = CSV.read(File.join('baseline', 'timeseries', 'buildstockbatch.csv'), headers: true)
-    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('emissions__co2e__lrmer_midcase_25__') }
-    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('emissions__co2e__fuel__') }
+    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('Emissions: CO2e: LRMER_MidCase_25:') }
+    actual_outputs.headers.map { |x| actual_outputs.delete(x) if x.start_with?('Emissions: CO2e: Fuel:') }
     actual_timeseries_names = actual_outputs.headers
 
     extra_timeseries_outputs = actual_timeseries_names - expected_timeseries_names
@@ -279,7 +281,7 @@ class TestBuildStockBatch < Minitest::Test
         puts "\t- #{missing_timeseries_output}"
       end
     end
-    # assert_equal(0, missing_timeseries_outputs.size) # Allow missing timeseries outputs for the national project (e.g., component_load__cooling__skylights_conduction__kbtu, fuel_use__wood_pellets__total__kbtu).
+    # assert_equal(0, missing_timeseries_outputs.size) # Allow missing timeseries outputs for the national project (e.g., Component Load: Cooling: Skylights Conduction: kBtu, Fuel Use: Wood Pellets: Total: kBtu).
 
     tol = 0.001
     sums_to_indexes = @expected_outputs['Sums To'].select { |n| !n.nil? }.uniq
@@ -292,11 +294,15 @@ class TestBuildStockBatch < Minitest::Test
         terms << annual_name if ix == sums_to_ix
       end
 
+      # buildstockbatch drops some timeseries columns by name (e.g., the scenario-level emissions Total and the
+      # emissions end uses); these have no BuildStockBatch Name, so there is no sum to check.
+      next if sums_to.nil? || terms.compact.empty?
+
       sums_to_val = actual_outputs.headers.include?(sums_to) ? actual_outputs[sums_to].map { |x| Float(x) }.sum : 0.0
       terms_vals = []
       terms.each do |term|
         if actual_outputs.headers.include?(term)
-          terms_vals << actual_outputs[term].map { |x| term != 'fuel_use__electricity__total__kwh' ? Float(x) : UnitConversions.convert(Float(x), 'kWh', 'kBtu') }.sum
+          terms_vals << actual_outputs[term].map { |x| term != 'Fuel Use: Electricity: Total: kWh' ? Float(x) : UnitConversions.convert(Float(x), 'kWh', 'kBtu') }.sum
         else
           terms_vals << 0.0
         end

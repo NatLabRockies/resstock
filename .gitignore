@@ -41,6 +41,7 @@ node_modules/
 .cache/
 # Data directories
 **/data/*
+!/resources/data/*/
 
 # Python virtual environments
 **/.venv/
