@@ -7,6 +7,24 @@ Development Changelog
     :released: pending
 
     .. change::
+        :tags: software, hvac, bugfix
+        :pullreq: 1578
+
+        **Date**: 2026-12-02
+
+        Title:
+        Backport OS-HPXML HVAC fan power and duct loss fixes
+
+        Description:
+        Backport three OpenStudio-HPXML bugfixes to the resources/hpxml-measures subtree.
+        Fix fan energy for variable-speed air conditioners and heat pumps; now uses continuous speed control (except when cycling on/off).
+        Fix fan energy, CFIS airflow, and duct losses when only heat pump backup heating is running (e.g., heat pump locked out due to temperature); workaround for EnergyPlus bug.
+
+        OpenStudio-HPXML: `pull request 2297 <https://github.com/NatLabRockies/OpenStudio-HPXML/pull/2297>`_, `pull request 2303 <https://github.com/NatLabRockies/OpenStudio-HPXML/pull/2303>`_, `pull request 2304 <https://github.com/NatLabRockies/OpenStudio-HPXML/pull/2304>`_
+
+        Assignees: Joe Robertson
+
+    .. change::
         :tags: workflow, emissions, feature
         :pullreq: 1574
 
