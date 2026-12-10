@@ -670,7 +670,8 @@ jobs:
 
           # The committed YAML uses the stratified sampler for production runs. CI runs the
           # minimal buildstock from sdr-options-analysis instead, with ACS 2021 5-year B25001
-          # (no territories) as the flat weight total, and turns on publish_annual_results.
+          # (no territories) as the flat weight total. publish_annual_results stays off: the next
+          # step publishes separately, as a production run does.
           python .github/scripts/use_precomputed_sample_in_yaml.py project_national/sdr_upgrades_amy2018.yml resources/sdr_minimal_buildstock.csv 139647020
 
           EXTRA_ARGS=""
@@ -692,6 +693,37 @@ jobs:
             grep -E "$SCHEMA_MISMATCH_PATTERN" buildstock_local.log
             exit 1
           fi
+
+      # Publish the annual results in a run of their own, as production does. --publishannualonly
+      # publishes regardless of postprocessing:publish_annual_results and starts no dask cluster,
+      # so the polars publication pipeline gets the runner's memory to itself. It reads the annual
+      # parquet the previous step wrote; locally, the same command retries a failed publication
+      # without rerunning the simulations.
+      - name: Publish annual results
+        shell: bash
+        run: |
+          set -o pipefail  # ensures the pipeline fails if buildstock_local fails, not just the tee command
+
+          # Log memory every 10 s: used, available, and swap, plus the three largest processes. Each
+          # sample goes to the step output, which streams live and so survives a runner that dies
+          # (exit code 143, "lost communication with the server"), and to memory_usage.log.
+          (
+            while true; do
+              echo "[memory] $(date -u +%H:%M:%S) $(free -m | awk '/^Mem:/ {printf "used=%sMB avail=%sMB", $3, $7} /^Swap:/ {printf " swap=%sMB", $3}') top: $(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s=%dMB ", $2, $1 / 1024}')" | tee -a memory_usage.log
+              sleep 10
+            done
+          ) &
+          MEMORY_LOGGER_PID=$!
+          trap 'kill $MEMORY_LOGGER_PID 2>/dev/null' EXIT
+
+          buildstock_local --publishannualonly project_national/sdr_upgrades_amy2018.yml 2>&1 | tee -a buildstock_local.log
+
+      # Report whether the kernel killed anything for lack of memory (only reachable when the runner
+      # itself survived; otherwise the [memory] lines in the Publish annual results output are the record)
+      - name: Check for out-of-memory kills
+        if: always()
+        run: |
+          sudo dmesg -T | grep -i -E 'out of memory|oom-kill|killed process' || echo "No out-of-memory kills in the kernel log."
 
       - name: Convert annual results parquet to CSV
         run: |
@@ -715,8 +747,9 @@ jobs:
           if-no-files-found: error
 
       # When any step above fails, keep what buildstockbatch left behind: its log, the crash
-      # details its error capture writes, the per-job simulation results postprocessing reads, and
-      # any annual results parquet it got to. The per-building timeseries are left out for size.
+      # details its error capture writes, the publication's memory log, the per-job simulation
+      # results postprocessing reads, and any annual results parquet it got to. The per-building
+      # timeseries are left out for size.
       - name: Upload buildstockbatch failure details
         if: failure()
         uses: actions/upload-artifact@v7
@@ -725,6 +758,7 @@ jobs:
           path: |
             buildstock_local.log
             buildstockbatch_crash_details.log
+            memory_usage.log
             project_national/sdr_upgrades_amy2018/simulation_output/results_parquet
             project_national/sdr_upgrades_amy2018/simulation_output/results_job*.json.gz
             project_national/sdr_upgrades_amy2018/parquet/baseline

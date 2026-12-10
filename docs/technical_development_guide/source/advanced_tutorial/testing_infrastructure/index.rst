@@ -242,6 +242,7 @@ sdr-integration-tests
 Full simulation test of SDR baseline and upgrades on the minimal buildstock from the SDR Options Analysis test:
 
 - Executes BuildStockBatch ``buildstock_local`` using ``project_national/sdr_upgrades_amy2018.yml``
+- Publishes the annual results in a separate ``buildstock_local --publishannualonly`` run, as a production run does, so the publication does not compete with the simulation run's dask cluster for memory
 - Validates successful simulations (no failures in the simulations)
 
 The job configures AWS credentials on every branch, because ``publish_annual_results`` reads the weight allocation's inputs (e.g., the ACS housing unit catalogue) from ``s3://resstock-core/truth_data``.
