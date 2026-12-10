@@ -60,13 +60,7 @@ module Airflow
 
     # Initialization
     cfis_data = initialize_cfis(model, vent_fans, airloop_map, hpxml_header.unavailable_periods)
-    fan_data = { rtf_var: {}, max_airflow_m3s: {}, rtf_sensor: {}, supply_fan: {} }
-    model.getAirLoopHVACs.each do |air_loop|
-      initialize_fan(model, air_loop, fan_data)
-    end
-    model.getZoneHVACFourPipeFanCoils.each do |fan_coil|
-      initialize_fan(model, fan_coil, fan_data)
-    end
+    fan_data = {} # Populated on demand by get_fan_properties()
 
     # Apply ducts
     duct_lk_imbals = []
@@ -364,7 +358,6 @@ module Airflow
     t_in_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorAirDBTemp }
     t_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirDBTemp }
     w_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirHR }
-    bp_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirBarPressure }
     vw_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteWindSpeed }
 
     if conditioned_zone.thermostatSetpointDualSetpoint.is_initialized
@@ -463,8 +456,6 @@ module Airflow
     vent_program.addLine("Set Tin = #{t_in_sensor.name}")
     vent_program.addLine("Set Tout = #{t_out_sensor.name}")
     vent_program.addLine("Set Wout = #{w_out_sensor.name}")
-    vent_program.addLine("Set Pbar = #{bp_out_sensor.name}")
-    vent_program.addLine('Set Phiout = (@RhFnTdbWPb Tout Wout Pbar)')
     vent_program.addLine("Set MaxHR = #{max_oa_hr}")
     if (not htg_sp_sensor.nil?) && (not clg_sp_sensor.nil?)
       # Home has HVAC system (though setpoints may be defaulted); use the average of heating/cooling setpoints to minimize incurring additional heating energy.
@@ -716,14 +707,17 @@ module Airflow
     return cfis_data
   end
 
-  # Updates the fan_data hash with various properties associated with the given AirLoopHVAC (or
-  # ZoneHVACFourPipeFanCoil) object.
+  # Returns various properties associated with the supply fan of the given AirLoopHVAC (or
+  # ZoneHVACFourPipeFanCoil) object. The properties (including EMS objects) are only created
+  # the first time they are requested for a given object.
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param object [OpenStudio::Model::AirLoopHVAC or OpenStudio::Model::ZoneHVACFourPipeFanCoil] HVAC object
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
-  # @return [nil]
-  def self.initialize_fan(model, object, fan_data)
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
+  # @return [Hash] Map of HVAC blower fan properties => values
+  def self.get_fan_properties(model, object, fan_data)
+    return fan_data[object] unless fan_data[object].nil?
+
     # Get the supply fan
     if object.is_a? OpenStudio::Model::ZoneHVACFourPipeFanCoil
       supply_fan = object.supplyAirFan
@@ -744,19 +738,19 @@ module Airflow
       fail 'Unexpected object type.'
     end
 
-    fan_data[:supply_fan][object] = supply_fan
+    fan_props = { supply_fan: supply_fan }
 
-    fan_data[:rtf_var][object] = Model.add_ems_global_var(
+    fan_props[:rtf_var] = Model.add_ems_global_var(
       model,
       var_name: "#{object.name} Fan RTF"
     )
 
     # Supply fan maximum airflow rate
     supply_fan = supply_fan.to_FanSystemModel.get
-    fan_data[:max_airflow_m3s][object] = supply_fan.designMaximumAirFlowRate.get
+    fan_props[:max_airflow_m3s] = supply_fan.designMaximumAirFlowRate.get
 
     if supply_fan.to_FanSystemModel.is_initialized
-      fan_data[:rtf_sensor][object] = []
+      fan_props[:rtf_sensor] = []
       # TODO: Switch to the single RTF output variable when https://github.com/NatLabRockies/EnergyPlus/issues/11577 is available
       num_speeds = supply_fan.numberofSpeeds
       for i in 1..num_speeds
@@ -765,9 +759,9 @@ module Airflow
         else
           var_name = "Fan Runtime Fraction Speed #{i}"
         end
-        fan_data[:rtf_sensor][object] << Model.add_ems_sensor(
+        fan_props[:rtf_sensor] << Model.add_ems_sensor(
           model,
-          name: "#{fan_data[:rtf_var][object].name} s",
+          name: "#{fan_props[:rtf_var].name} s",
           output_var_or_meter_name: var_name,
           key_name: supply_fan.name
         )
@@ -775,6 +769,9 @@ module Airflow
     else
       fail "Unexpected fan: #{supply_fan.name}"
     end
+
+    fan_data[object] = fan_props
+    return fan_props
   end
 
   # Issues warnings/errors if duct leakage to outside is detected to be suspiciously high. We check here
@@ -847,7 +844,7 @@ module Airflow
   # @param airloop_map [Hash] Map of HPXML System ID => OpenStudio AirLoopHVAC (or ZoneHVACFourPipeFanCoil or ZoneHVACBaseboardConvectiveWater) objects
   # @param vent_fans [Hash] Map of vent fan types => list of HPXML VentilationFans
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
   # @param duct_lk_imbals [Array] List of duct leakage imbalance information
   # @return [OpenStudio::Model::Construction] Adiabatic construction used by the duct model
   def self.apply_ducts(runner, model, spaces, hpxml_bldg, airloop_map, vent_fans, cfis_data, fan_data, duct_lk_imbals)
@@ -876,7 +873,7 @@ module Airflow
   # @param object [OpenStudio::Model::XXX] OpenStudio AirLoopHVAC (or ZoneHVACFourPipeFanCoil or ZoneHVACBaseboardConvectiveWater) object
   # @param vent_fans [Hash] Map of vent fan types => list of HPXML VentilationFans
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
   # @param duct_lk_imbals [Array] List of duct leakage imbalance information
   # @return [nil]
   def self.apply_ducts_for_distribution_system(model, spaces, hpxml_bldg, duct_infos, object, vent_fans, cfis_data, fan_data, duct_lk_imbals)
@@ -1052,7 +1049,7 @@ module Airflow
   # @param duct_location [OpenStudio::Model::ScheduleConstant or OpenStudio::Model::ThermalZone or nil] Location of the ducts
   # @param vent_fans [Hash] Map of vent fan types => list of HPXML VentilationFans
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
   # @param duct_lk_imbals [Array] List of duct leakage imbalance information
   # @param duct_sensors [Hash] Map of :sensor_type => (EMS global var, EMS sensor)
   # @param ra_duct_space [OpenStudio::Model::Space] Return air duct space used in the EMS calculations
@@ -1061,6 +1058,7 @@ module Airflow
     conditioned_space = spaces[HPXML::LocationConditionedSpace]
     conditioned_zone = conditioned_space.thermalZone.get
     unit_multiplier = hpxml_bldg.building_construction.number_of_units
+    fan_props = get_fan_properties(model, object, fan_data)
 
     object_name_idx = "#{object.name}_#{index}"
 
@@ -1314,7 +1312,7 @@ module Airflow
         elsif not duct_info[:leakage_cfm50].nil?
           cfm25_leakage = calc_infiltration_at_diff_pressure(duct_info[:leakage_cfm50], 50.0, 25.0)
         end
-        leakage_fracs[side] += UnitConversions.convert(cfm25_leakage, 'cfm', 'm^3/s') / (fan_data[:max_airflow_m3s][object] / unit_multiplier)
+        leakage_fracs[side] += UnitConversions.convert(cfm25_leakage, 'cfm', 'm^3/s') / (fan_props[:max_airflow_m3s] / unit_multiplier)
       end
       ua_values[side] += duct_info[:area] / duct_info[:effective_rvalue]
     end
@@ -1344,7 +1342,7 @@ module Airflow
     duct_subroutine.addLine("  Set AH_Wout = #{ah_wout_var.name}")
     duct_subroutine.addLine("  Set RA_T = #{ra_t_var.name}")
     duct_subroutine.addLine("  Set RA_W = #{ra_w_var.name}")
-    duct_subroutine.addLine("  Set Fan_RTF = #{fan_data[:rtf_var][object].name}")
+    duct_subroutine.addLine("  Set Fan_RTF = #{fan_props[:rtf_var].name}")
     duct_subroutine.addLine("  Set DZ_T = #{dz_t_var.name}")
     duct_subroutine.addLine("  Set DZ_W = #{dz_w_var.name}")
     duct_subroutine.addLine("  Set AH_VFR = #{ah_vfr_var.name} / #{unit_multiplier}")
@@ -1494,9 +1492,9 @@ module Airflow
       name: "#{object_name_idx} duct program"
     )
     duct_program.addLine("Set #{ah_mfr_var.name} = #{ah_mfr_sensor.name}")
-    duct_program.addLine("Set #{fan_data[:rtf_var][object].name} = 0")
-    fan_data[:rtf_sensor][object].each do |rtf_sensor|
-      duct_program.addLine("Set #{fan_data[:rtf_var][object].name} = #{fan_data[:rtf_var][object].name} + #{rtf_sensor.name}")
+    duct_program.addLine("Set #{fan_props[:rtf_var].name} = 0")
+    fan_props[:rtf_sensor].each do |rtf_sensor|
+      duct_program.addLine("Set #{fan_props[:rtf_var].name} = #{fan_props[:rtf_var].name} + #{rtf_sensor.name}")
     end
     duct_program.addLine("Set #{ah_vfr_var.name} = #{ah_vfr_sensor.name}")
     duct_program.addLine("Set #{ah_tout_var.name} = #{ah_tout_sensor.name}")
@@ -1509,13 +1507,13 @@ module Airflow
     # If a heat pump, work around an EnergyPlus bug where the fan RTF=1 even if
     # there's no supplemental coil or the supplemental coil is cycling. TODO: Remove
     # this when https://github.com/NatLabRockies/EnergyPlus/issues/11903 is fixed.
-    supply_fan = fan_data[:supply_fan][object]
+    supply_fan = fan_props[:supply_fan]
     if not supply_fan.nil?
       global_var_supp_only_cyc_rtf = model.getEnergyManagementSystemGlobalVariables.find { |var| var.name.get.include? Model.ems_friendly_name("#{supply_fan.name} supp only cycl rtf global") }
       if not global_var_supp_only_cyc_rtf.nil?
         # Need to adjust E+ fan RTF, flow rates, and supply temperature to account for supplemental coil fan cycling
         duct_program.addLine("If (#{global_var_supp_only_cyc_rtf.name} >= 0) && (#{global_var_supp_only_cyc_rtf.name} < 1)")
-        duct_program.addLine("  Set #{fan_data[:rtf_var][object].name} = #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("  Set #{fan_props[:rtf_var].name} = #{global_var_supp_only_cyc_rtf.name}")
         duct_program.addLine("  Set #{ah_mfr_var.name} = #{ah_mfr_var.name} * #{global_var_supp_only_cyc_rtf.name}")
         duct_program.addLine("  Set #{ah_vfr_var.name} = #{ah_vfr_var.name} * #{global_var_supp_only_cyc_rtf.name}")
         duct_program.addLine("  If #{global_var_supp_only_cyc_rtf.name} > 0")
@@ -1556,9 +1554,9 @@ module Airflow
         f_vent_only_mode_var = cfis_data[:f_vent_only_mode_var][cfis_id]
 
         duct_program.addLine("If #{f_vent_only_mode_var.name} > 0")
-        duct_program.addLine("  Set cfis_m3s = #{fan_data[:max_airflow_m3s][object]} * #{cfis_fan.cfis_vent_mode_airflow_fraction}")
-        duct_program.addLine("  Set #{fan_data[:rtf_var][object].name} = #{f_vent_only_mode_var.name}") # Need to use global vars to sync duct_program and infiltration program of different calling points
-        duct_program.addLine("  Set #{ah_vfr_var.name} = #{fan_data[:rtf_var][object].name}*cfis_m3s")
+        duct_program.addLine("  Set cfis_m3s = #{fan_props[:max_airflow_m3s]} * #{cfis_fan.cfis_vent_mode_airflow_fraction}")
+        duct_program.addLine("  Set #{fan_props[:rtf_var].name} = #{f_vent_only_mode_var.name}") # Need to use global vars to sync duct_program and infiltration program of different calling points
+        duct_program.addLine("  Set #{ah_vfr_var.name} = #{fan_props[:rtf_var].name}*cfis_m3s")
         duct_program.addLine("  Set rho_in = (@RhoAirFnPbTdbW #{bp_out_sensor.name} #{t_in_sensor.name} #{w_in_sensor.name})")
         duct_program.addLine("  Set #{ah_mfr_var.name} = #{ah_vfr_var.name} * rho_in")
         duct_program.addLine("  Set #{ah_tout_var.name} = #{ra_t_sensor.name}")
@@ -1927,7 +1925,7 @@ module Airflow
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
   # @param cfis_fan_actuator [OpenStudio::Model::EnergyManagementSystemActuator] EMS actuator to the CFIS's ElectricEquipment object
   # @param cfis_suppl_fan_actuator [OpenStudio::Model::EnergyManagementSystemActuator] EMS actuator to the CFIS supplemental fan's ElectricEquipment object
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
   # @return [nil]
   def self.apply_cfis(runner, model, infil_program, vent_mech_fans, cfis_data, cfis_fan_actuator, cfis_suppl_fan_actuator, fan_data)
     infil_program.addLine("Set #{cfis_fan_actuator.name} = 0.0")
@@ -1939,14 +1937,15 @@ module Airflow
     vent_mech_fans.each do |vent_mech|
       infil_program.addLine('Set fan_rtf_hvac = 0')
       object = cfis_data[:airloop][vent_mech.id]
-      fan_data[:rtf_sensor][object].each do |rtf_sensor|
+      fan_props = get_fan_properties(model, object, fan_data)
+      fan_props[:rtf_sensor].each do |rtf_sensor|
         infil_program.addLine("Set fan_rtf_hvac = fan_rtf_hvac + #{rtf_sensor.name}")
       end
 
       # If a heat pump, work around an EnergyPlus bug where the fan RTF=1 even if
       # there's no supplemental coil or the supplemental coil is cycling. TODO: Remove
       # this when https://github.com/NatLabRockies/EnergyPlus/issues/11903 is fixed.
-      supply_fan = fan_data[:supply_fan][object]
+      supply_fan = fan_props[:supply_fan]
       if not supply_fan.nil?
         global_var_supp_only_cyc_rtf = model.getEnergyManagementSystemGlobalVariables.find { |var| var.name.get.include? Model.ems_friendly_name("#{supply_fan.name} supp only cycl rtf global") }
         if not global_var_supp_only_cyc_rtf.nil?
@@ -2165,13 +2164,6 @@ module Airflow
   def self.initialize_mech_vent(model, spaces, infil_program)
     conditioned_space = spaces[HPXML::LocationConditionedSpace]
 
-    # Sensors
-    t_in_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorAirDBTemp }
-    t_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirDBTemp }
-    w_in_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorAirHR }
-    w_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirHR }
-    bp_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirBarPressure }
-
     # Actuators for mech vent fan
     sens_equip = Model.add_other_equipment(
       model,
@@ -2210,6 +2202,23 @@ module Airflow
     infil_program.addLine("Set #{fan_sens_load_actuator.name} = 0.0")
     infil_program.addLine("Set #{fan_lat_load_actuator.name} = 0.0")
 
+    return fan_sens_load_actuator, fan_lat_load_actuator
+  end
+
+  # Updates the infiltration EMS program to calculate the air properties needed for the mechanical
+  # ventilation load calculations.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param infil_program [OpenStudio::Model::EnergyManagementSystemProgram] EMS program for the infiltration calculations
+  # @return [nil]
+  def self.calculate_air_properties(model, infil_program)
+    # Sensors
+    t_in_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorAirDBTemp }
+    t_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirDBTemp }
+    w_in_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorAirHR }
+    w_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirHR }
+    bp_out_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteOutdoorAirBarPressure }
+
     # Air property at inlet nodes on both sides
     infil_program.addLine("Set OASupInPb = #{bp_out_sensor.name}") # oa barometric pressure
     infil_program.addLine("Set OASupInTemp = #{t_out_sensor.name}") # oa db temperature
@@ -2222,8 +2231,6 @@ module Airflow
     infil_program.addLine("Set ZoneW = #{w_in_sensor.name}") # zone air humidity ratio
     infil_program.addLine('Set ZoneCp = (@CpAirFnW ZoneW)')
     infil_program.addLine('Set ZoneAirEnth = (@HFnTdbW ZoneTemp ZoneW)')
-
-    return fan_sens_load_actuator, fan_lat_load_actuator
   end
 
   # Updates the infiltration EMS program to calculate the adjusted infiltration (total air exchange minus
@@ -2459,6 +2466,9 @@ module Airflow
 
     # Preconditioning
     # Assume introducing no sensible loads to zone if preconditioned
+    if (not vent_fans[:mech_preheat].empty?) || (not vent_fans[:mech_precool].empty?)
+      calculate_air_properties(model, infil_program)
+    end
     if not vent_fans[:mech_preheat].empty?
       htg_sp_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorIndoorHeatingSetpointTemp }
       infil_program.addLine("Set HtgStp = #{htg_sp_sensor.name}") # heating thermostat setpoint
@@ -2572,7 +2582,7 @@ module Airflow
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
   # @param duct_lk_imbals [Array] List of duct leakage imbalance information
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
-  # @param fan_data [Hash] Map of HVAC blower fan properties => values
+  # @param fan_data [Hash] Map of HVAC objects => fan properties
   # @return [nil]
   def self.apply_infiltration_ventilation_to_conditioned(runner, model, spaces, weather, hpxml_bldg, hpxml_header, vent_fans, infil_values,
                                                          schedules_file, duct_lk_imbals, cfis_data, fan_data)
@@ -2636,7 +2646,11 @@ module Airflow
     # Calculate effectiveness for all ERV/HRV and store results in a hash
     hrv_erv_effectiveness_map = calc_hrv_erv_effectiveness(vent_fans[:mech_erv_hrv])
 
+    # Skip the fan load calculations when there is no airflow (the loads would be zero)
+    infil_program.addLine('If Qload <> 0')
+    calculate_air_properties(model, infil_program)
     calculate_fan_loads(infil_program, vent_fans[:mech_erv_hrv], hrv_erv_effectiveness_map, fan_sens_load_actuator, fan_lat_load_actuator, 'Qload')
+    infil_program.addLine('EndIf')
     calculate_precond_loads(model, spaces, infil_program, vent_fans, hrv_erv_effectiveness_map, fan_sens_load_actuator, fan_lat_load_actuator)
 
     Model.add_ems_program_calling_manager(

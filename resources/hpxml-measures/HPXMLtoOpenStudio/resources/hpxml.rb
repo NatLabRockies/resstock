@@ -659,9 +659,7 @@ class HPXML < Object
 
     # Check for additional errors (those hard to check via Schematron)
     @errors += header.check_for_errors
-    @buildings.each do |_building|
-      @errors += buildings.check_for_errors()
-    end
+    @errors += buildings.check_for_errors()
     @errors.map! { |e| "#{hpxml_path}: #{e}" }
     return unless @errors.empty?
   end
@@ -9644,7 +9642,7 @@ class HPXML < Object
       return if vehicle.nil?
 
       @id = HPXML::get_id(vehicle)
-      @miles_per_year = XMLHelper.get_value(vehicle, 'MilesDrivenPeryear', :float)
+      @miles_per_year = XMLHelper.get_value(vehicle, 'MilesDrivenPerYear', :float)
       @hours_per_week = XMLHelper.get_value(vehicle, 'HoursDrivenPerWeek', :float)
       @fuel_economy_combined = XMLHelper.get_value(vehicle, 'FuelEconomyCombined/Value', :float)
       @fuel_economy_units = XMLHelper.get_value(vehicle, 'FuelEconomyCombined/Units', :string)
@@ -10211,7 +10209,7 @@ class HPXML < Object
       @usable_capacity_ah = XMLHelper.get_value(battery, "UsableCapacity[Units='#{UnitsAh}']/Value", :float)
       @rated_power_output = XMLHelper.get_value(battery, 'RatedPowerOutput', :float)
       @nominal_voltage = XMLHelper.get_value(battery, 'NominalVoltage', :float)
-      @round_trip_efficiency = XMLHelper.get_value(battery, 'RoundTripEFficiency', :float)
+      @round_trip_efficiency = XMLHelper.get_value(battery, 'RoundTripEfficiency', :float)
       @number_of_bedrooms_served = XMLHelper.get_value(battery, 'extension/NumberofBedroomsServed', :integer)
     end
   end
