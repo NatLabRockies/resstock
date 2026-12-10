@@ -49,11 +49,12 @@ def run_workflow(yml, in_threads, measures_only, debug_arg, overwrite, building_
       return false
     end
     # buildstockbatch's publish_annual_results allocates the ACS housing unit catalogue to a stratified sample;
-    # run_analysis.rb has no such step, so its results are per-building only
-    puts 'Warning: run_analysis.rb does not allocate weights for the residential_stratified sampler. Its results are unweighted ' \
-         'and not representative of the housing stock: each segment is sampled equally regardless of how many housing units it holds, ' \
-         'and utility bills and emissions are not looked up for an allocated state or region. Use them for debugging individual buildings, ' \
-         'not for stock totals or averages; for those, run the sample through buildstockbatch with postprocessing: publish_annual_results.'
+    # run_analysis.rb has no such step, so its results are per-building only. There are no results to warn
+    # about when only sampling. The technical development guide's "Using run_analysis.rb" section has the details.
+    if !samplingonly
+      puts 'Warning: run_analysis.rb does not allocate weights for the residential_stratified sampler, so its results are unweighted ' \
+           'and not representative of the housing stock. See "Using run_analysis.rb" in the technical development guide.'
+    end
   elsif n_buildings_represented.nil?
     puts "Error: 'baseline: n_buildings_represented' is required with the #{cfg['sampler']['type']} sampler."
     return false
