@@ -21,7 +21,7 @@ env:
   OPENSTUDIO_PLATFORM: Ubuntu-24.04-x86_64
   OPENSTUDIO_EXT: deb
   OPENSTUDIO_URL: https://github.com/NatLabRockies/OpenStudio/releases/download/v3.11.0
-  BUILDSTOCK_BATCH_BRANCH: pandas-3-1-reference-scenario-fix
+  BUILDSTOCK_BATCH_BRANCH: develop
   BUILDSTOCK_QUERY_BRANCH: main
 
 jobs:
