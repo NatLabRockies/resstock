@@ -99,7 +99,7 @@ def run_workflow(yml, in_threads, measures_only, debug_arg, overwrite, building_
   if !['precomputed'].include?(sampler['type'])
     buildstock_csv_path = File.join(results_dir, 'buildstock.csv')
     return false unless create_buildstock_csv(project_directory, sampler, buildstock_csv_path)
-    return if samplingonly
+    return true if samplingonly
 
     buildstock_csv = CSV.read(buildstock_csv_path, headers: true)
     datapoints = buildstock_csv['Building'].map { |x| Integer(x) }
