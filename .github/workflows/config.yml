@@ -317,11 +317,13 @@ jobs:
           bash install.sh dev
 
       - name: Run simulations
+        shell: bash
         run: |
-          buildstock_local project_national/national_baseline.yml
-          buildstock_local project_testing/testing_baseline.yml
+          set -o pipefail  # ensures the pipeline fails if buildstock_local fails, not just the tee command
+          buildstock_local project_national/national_baseline.yml 2>&1 | tee buildstock_local_national.log
+          buildstock_local project_testing/testing_baseline.yml 2>&1 | tee buildstock_local_testing.log
 
-      - name: Unzip results
+      - name: Convert annual results parquet to CSV
         run: |
           # buildstockbatch writes the annual results only as parquet now; write the results_csvs CSVs from it
           python .github/scripts/parquet_results_to_csv.py project_national/national_baseline project_testing/testing_baseline
@@ -349,8 +351,29 @@ jobs:
           path: |
             project_national/national_baseline/simulation_output
             project_testing/testing_baseline/simulation_output
-          retention-days: 1  # This is typically about 2.5 GB. Delete quickly to save space.
+          retention-days: 1  # This is typically about 1-2 GB. Delete quickly to save space.
           if-no-files-found: error
+
+      # When any step above fails, keep what buildstockbatch left behind: its logs, the crash
+      # details its error capture writes, the per-job simulation results postprocessing reads, and
+      # any annual results parquet it got to.
+      - name: Upload buildstockbatch failure details
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildstockbatch_failure_details
+          path: |
+            buildstock_local_*.log
+            buildstockbatch_crash_details.log
+            project_national/national_baseline/simulation_output/results_parquet
+            project_national/national_baseline/simulation_output/results_job*.json.gz
+            project_testing/testing_baseline/simulation_output/results_parquet
+            project_testing/testing_baseline/simulation_output/results_job*.json.gz
+            project_national/national_baseline/parquet/baseline
+            project_national/national_baseline/parquet/upgrades
+            project_testing/testing_baseline/parquet/baseline
+            project_testing/testing_baseline/parquet/upgrades
+          if-no-files-found: warn
 
       - name: Run tests
         run: |
@@ -600,7 +623,10 @@ jobs:
         with:
           python-version: '3.12'
 
+      # Only develop uploads to S3 and Athena; other branches remove the aws section (and
+      # raw_timeseries_s3) from the YAML below, so nothing else in this job uses the keys.
       - name: Configure AWS Credentials
+        if: github.ref == 'refs/heads/develop'
         uses: aws-actions/configure-aws-credentials@v6.1.1
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -610,6 +636,7 @@ jobs:
           role-session-name: MySession
 
       - name: Who am I?
+        if: github.ref == 'refs/heads/develop'
         run: aws sts get-caller-identity
 
       - name: Download and Install OpenStudio
@@ -667,7 +694,7 @@ jobs:
             exit 1
           fi
 
-      - name: Unzip results
+      - name: Convert annual results parquet to CSV
         run: |
           # buildstockbatch writes the annual results only as parquet now; write CSVs from the raw
           # results and from publish_annual_results' per-building published results
@@ -687,6 +714,23 @@ jobs:
           name: buildstockbatch_results_sdr_raw_csvs
           path: project_national/sdr_upgrades_amy2018/results_csvs
           if-no-files-found: error
+
+      # When any step above fails, keep what buildstockbatch left behind: its log, the crash
+      # details its error capture writes, the per-job simulation results postprocessing reads, and
+      # any annual results parquet it got to. The per-building timeseries are left out for size.
+      - name: Upload buildstockbatch failure details
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: buildstockbatch_sdr_failure_details
+          path: |
+            buildstock_local.log
+            buildstockbatch_crash_details.log
+            project_national/sdr_upgrades_amy2018/simulation_output/results_parquet
+            project_national/sdr_upgrades_amy2018/simulation_output/results_job*.json.gz
+            project_national/sdr_upgrades_amy2018/parquet/baseline
+            project_national/sdr_upgrades_amy2018/parquet/upgrades
+          if-no-files-found: warn
 
       - name: Check for failed simulations
         run: |
