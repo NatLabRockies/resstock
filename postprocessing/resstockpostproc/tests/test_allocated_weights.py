@@ -8,6 +8,8 @@ import pytest
 
 from resstockpostproc.allocated_weights import (
     GEA_REGION_COL,
+    STAGING_ASSIGNED_FILE,
+    batch_regions_by_rows,
     create_allocated_weights_plus_util_bills_for_upgrade,
     gea_region_emissions_columns,
     get_allocated_weights_plus_util_bills_for_upgrade,
@@ -445,6 +447,40 @@ def test_a_region_staged_as_several_files_keeps_every_catalogue_row(tmp_path, mo
     # One file per row, each under its own name
     region_files = list((tmp_path / "cached_catalogue_by_sampling_region" / "sampling_region=7").iterdir())
     assert len(region_files) == partitions["7"].height > 1
+
+
+def test_regions_are_batched_into_passes_under_the_row_limit():
+    region_rows = {"1": 4, "2": 3, "3": 5, "4": 1, "5": 12}
+
+    passes = batch_regions_by_rows(region_rows, max_rows=8)
+
+    # In id order, filling each pass until the next region would take it over the limit; a
+    # region over the limit on its own still gets a pass, as regions cannot be split
+    assert passes == [["1", "2"], ["3", "4"], ["5"]]
+    assert batch_regions_by_rows(region_rows, max_rows=100) == [["1", "2", "3", "4", "5"]]
+    assert batch_regions_by_rows({}, max_rows=8) == []
+
+
+def test_catalogue_staged_over_several_passes_matches_one_pass(tmp_path):
+    one_pass_path, several_passes_path = tmp_path / "one", tmp_path / "several"
+    staged = {}
+    for path, rows_per_pass in ((one_pass_path, 10_000), (several_passes_path, 1)):
+        path.mkdir()
+        write_catalogue_files(path)
+        output_dir = setup_fsspec_filesystem(str(path))
+        partition_dir = partition_catalogue_by_sampling_region(
+            output_dir, catalogue_file_version="test", sampling_region_version="test", rows_per_pass=rows_per_pass
+        )
+        staged[path] = {
+            region: df.sort("household_id") for region, df in iter_sampling_region_partitions(output_dir, partition_dir)
+        }
+        # The intermediate file with every region in it is gone once staging is done
+        assert not (path / "cached_catalogue_by_sampling_region" / STAGING_ASSIGNED_FILE).exists()
+
+    # A one-row limit gives every region a pass of its own, and the partitions come out the same
+    assert staged[one_pass_path].keys() == staged[several_passes_path].keys() == {"7", "12", "101"}
+    for region, df in staged[one_pass_path].items():
+        assert df.equals(staged[several_passes_path][region])
 
 
 def test_cell_keyed_sampling_regions_join_on_county_and_puma_and_skip_cec(tmp_path):

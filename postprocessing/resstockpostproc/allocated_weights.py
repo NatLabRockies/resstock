@@ -75,8 +75,9 @@ TRUTH_DATA_BUCKET = "resstock-core"
 # The catalogue is one row per US housing unit -- around 137 million of them, some 15 GB
 # once it and its derived columns are in memory, and several times that again while a join
 # is in flight. It is therefore never held whole: it is staged to one parquet partition per
-# sampling region in a single streaming pass, and the allocation then runs a region at a
-# time, so peak memory is set by the largest single region instead of by the whole country.
+# sampling region in a few streaming passes (see STAGING_ROWS_PER_PASS), and the allocation
+# then runs a region at a time, so peak memory is set by the largest single region instead of
+# by the whole country.
 #
 # Chunking this way is exact rather than an approximation. in.sampling_region_id is an
 # allocation key, and FALLBACK_LADDER only ever releases vintage and federal poverty level,
@@ -93,6 +94,19 @@ SAMPLING_REGION_PARTITION = "sampling_region"
 # from, so without this record a rerun with a different sampling_region_version would silently
 # reuse partitions keyed by the other version's ids.
 STAGING_RECORD = "_staging.json"
+
+# The catalogue with its sampling regions assigned, written once beside the partitions so the
+# partitioning passes read it instead of repeating the region joins, and deleted after staging.
+# It sits directly in the partition directory, where the */*.parquet globs that find partitions
+# never match it.
+STAGING_ASSIGNED_FILE = "_catalogue_with_sampling_regions.parquet"
+
+# Most catalogue rows one partitioning pass stages. pl.PartitionBy keeps a writer open for
+# every partition in the pass, and each writer holds its rows until it has a full row group,
+# which a region of a few hundred thousand rows may never reach. A single pass over all 200
+# or so regions therefore ends up holding most of the catalogue (well over the 16 GB of a CI
+# runner), where a pass limited to this many rows holds at most about this many.
+STAGING_ROWS_PER_PASS = 10_000_000
 
 
 def _polars_path(output_dir: FsspecOutputDir, *parts: str) -> str:
@@ -639,16 +653,50 @@ def staged_region_ids(output_dir: FsspecOutputDir, partition_dir: str) -> set[st
     }
 
 
+def batch_regions_by_rows(region_rows: dict[str, int], max_rows: int) -> list[list[str]]:
+    """Group sampling regions into passes holding at most max_rows catalogue rows each.
+
+    Regions are taken in id order and added to the current pass until the next one would take
+    it over max_rows. A region larger than max_rows on its own gets a pass to itself, since a
+    region cannot be split across passes.
+
+    Args:
+        region_rows: Catalogue rows in each sampling region
+        max_rows: Most rows a pass should hold
+
+    Returns:
+        The region ids of each pass, every region in exactly one pass
+    """
+
+    passes: list[list[str]] = []
+    current: list[str] = []
+    current_rows = 0
+    for region_id in sorted(region_rows):
+        rows = region_rows[region_id]
+        if current and current_rows + rows > max_rows:
+            passes.append(current)
+            current, current_rows = [], 0
+        current.append(region_id)
+        current_rows += rows
+    if current:
+        passes.append(current)
+
+    return passes
+
+
 def partition_catalogue_by_sampling_region(
     output_dir: FsspecOutputDir,
     catalogue_file_version: str = "v4",
     sampling_region_version: str = "v1",
     rewrite: bool = False,
+    rows_per_pass: int = STAGING_ROWS_PER_PASS,
 ) -> str:
     """Stage the catalogue as one parquet file per sampling region.
 
-    A single streaming pass, so the whole catalogue is never resident: only the morsels in
-    flight and one open writer per region are held. The result is the working set for the
+    The catalogue is never resident whole. It is first streamed once, with its sampling
+    regions assigned, to a single file; that file is then split by region in passes of at
+    most rows_per_pass rows, since a partitioned write holds every open region's rows until
+    they fill a row group (see STAGING_ROWS_PER_PASS). The result is the working set for the
     allocation, which then reads a region at a time.
 
     The pass is skipped when the partitions are already staged with the same catalogue and
@@ -662,6 +710,7 @@ def partition_catalogue_by_sampling_region(
         catalogue_file_version: Version of catalogue file to use
         sampling_region_version: Version of sampling regions file to use
         rewrite: Rebuild the partitions even when they are already present
+        rows_per_pass: Most catalogue rows staged in one partitioning pass
 
     Returns:
         The path of the partition directory
@@ -705,19 +754,43 @@ def partition_catalogue_by_sampling_region(
 
     logger.info(f"Staging the catalogue by sampling region to {partition_dir}")
     tstart = datetime.datetime.now()
+
+    # Assign the regions once, in a plain streaming write whose memory does not grow with the
+    # catalogue, so the partitioning passes below each read this file rather than redoing the joins
+    assigned_path = f"{partition_dir}/{STAGING_ASSIGNED_FILE}"
     assign_sampling_regions(catalogue_lf, sampling_regions_df, cec_2010_cz_lkup_df).sink_parquet(
-        pl.PartitionBy(
-            f"{partition_dir}/",
-            key="in.sampling_region_id",
-            include_key=True,
-            file_path_provider=lambda args: _region_partition_path(
-                args.partition_keys.row(0)[0], args.index_in_partition
-            ),
-        ),
+        assigned_path,
         compression="zstd",
         storage_options=output_dir["storage_options"],
         mkdir=True,
     )
+    assigned_lf = pl.scan_parquet(assigned_path, storage_options=output_dir["storage_options"])
+
+    # Split by region a few passes at a time, each pass's regions holding at most rows_per_pass rows
+    region_rows = dict(
+        assigned_lf.group_by("in.sampling_region_id").len().collect(engine="streaming").iter_rows()
+    )
+    passes = batch_regions_by_rows(region_rows, rows_per_pass)
+    for pass_num, pass_regions in enumerate(passes, start=1):
+        logger.info(
+            f"Staging pass {pass_num} of {len(passes)}: {len(pass_regions)} sampling regions, "
+            f"{sum(region_rows[r] for r in pass_regions):,} rows"
+        )
+        assigned_lf.filter(pl.col("in.sampling_region_id").is_in(pass_regions)).sink_parquet(
+            pl.PartitionBy(
+                f"{partition_dir}/",
+                key="in.sampling_region_id",
+                include_key=True,
+                file_path_provider=lambda args: _region_partition_path(
+                    args.partition_keys.row(0)[0], args.index_in_partition
+                ),
+            ),
+            compression="zstd",
+            storage_options=output_dir["storage_options"],
+            mkdir=True,
+        )
+    output_dir["fs"].rm(assigned_path)
+
     check_partitioned_row_count(
         output_dir,
         f"{partition_dir}/*/*.parquet",
