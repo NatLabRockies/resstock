@@ -12,7 +12,6 @@ None
 "Latent Degradation Model w/ Blower-Off Delay, 90 sec"			90			
 "Heat Pump Backup Staging, 5 kW"				17060.71		
 "Heat Pump Backup Staging, 10 kW"				34121.42		
-Experimental Ground-to-Air Heat Pump Model					experimental	
 HVAC Allow Increased Fixed Capacities						TRUE
 						
 # Temperature Capacitance Multiplier: Multiplier on air heat capacitance. Affects the transient calculation of indoor air temperatures. Values greater than 1.0 have the effect of smoothing or damping the rate of change in the indoor air temperature from timestep to timestep.						

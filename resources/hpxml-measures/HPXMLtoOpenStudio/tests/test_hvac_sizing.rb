@@ -35,9 +35,7 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
                            HPXML::HVACTypeHeatPumpRoom]
 
     sizing_results = {}
-    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path),
-                  'skip_validation' => true }
-    skip_in_xml_validation = false # Only validate in.xml once for speed
+    args_hash = { 'hpxml_path' => File.absolute_path(@tmp_hpxml_path) }
     Dir["#{@sample_files_path}/base-hvac*.xml"].each do |hvac_hpxml|
       next if hvac_hpxml.include? 'autosize'
       next if hvac_hpxml.include? 'detailed-performance' # Autosizing not allowed
@@ -51,7 +49,7 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
         _remove_hardsized_capacities(hpxml_bldg)
 
         hp_backup_sizing_methodologies = [nil]
-        if hpxml_bldg.heat_pumps.size > 0
+        if hpxml_bldg.heat_pumps.any? { |hp| hp.heat_pump_type != HPXML::HVACTypeHeatPumpGroundToAir }
           hp_sizing_methodologies = [HPXML::HeatPumpSizingACCA,
                                      HPXML::HeatPumpSizingHERS,
                                      HPXML::HeatPumpSizingMaxLoad]
@@ -80,8 +78,7 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
           hpxml_bldg.header.heat_pump_backup_sizing_methodology = hp_backup_sizing_methodology
 
           XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
-          _autosized_model, _autosized_hpxml, autosized_bldg = _test_measure(args_hash, skip_in_xml_validation: skip_in_xml_validation)
-          skip_in_xml_validation = true
+          _autosized_model, _autosized_hpxml, autosized_bldg = _test_measure(args_hash)
 
           # Get values
           capacities = Outputs.get_total_hvac_capacities(autosized_bldg)
@@ -1051,6 +1048,27 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     assert_equal(hpxml_bldg2.heat_pumps[0].heating_capacity, hpxml_bldg3.heat_pumps[0].heating_capacity)
   end
 
+  def test_heat_pump_supplemental_backup_sizing
+    # Test that the supplemental heating capacity is reduced when we switch
+    # from ACCA to HERS sizing methodology (which increases the HP capacity)
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+
+    hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
+    _remove_hardsized_capacities(hpxml_bldg)
+    hpxml_bldg.header.heat_pump_sizing_methodology = HPXML::HeatPumpSizingACCA
+    hpxml_bldg.header.heat_pump_backup_sizing_methodology = HPXML::HeatPumpBackupSizingSupplemental
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _model, _hpxml, hpxml_bldg_acca = _test_measure(args_hash)
+
+    hpxml_bldg.header.heat_pump_sizing_methodology = HPXML::HeatPumpSizingHERS
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _model, _hpxml, hpxml_bldg_hers = _test_measure(args_hash)
+
+    assert_operator(hpxml_bldg_hers.heat_pumps[0].heating_capacity, :>, hpxml_bldg_acca.heat_pumps[0].heating_capacity)
+    assert_operator(hpxml_bldg_hers.heat_pumps[0].backup_heating_capacity, :<, hpxml_bldg_acca.heat_pumps[0].backup_heating_capacity)
+  end
+
   def test_allow_increased_fixed_capacities
     for allow_increased_fixed_capacities in [true, false]
       # Test hard-sized capacities are increased (or not) for various equipment types
@@ -1784,19 +1802,15 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     hpxml_bldg.heating_systems[0].heating_capacity = nil
     hpxml_bldg.cooling_systems[0].cooling_capacity = nil
 
-    # ClayTile, Concrete, Cool
+    # ClayTile, Concrete
     hpxml_bldg.roofs[0].roof_type = HPXML::RoofTypeClayTile
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _model_mult, _base_hpxml, test_hpxml_bldg_1 = _test_measure(args_hash)
-    hpxml_bldg.roofs[0].roof_type = HPXML::RoofTypeCool
-    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
-    _model_mult, _base_hpxml, test_hpxml_bldg_2 = _test_measure(args_hash)
     hpxml_bldg.roofs[0].roof_type = HPXML::RoofTypeConcrete
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
-    _model_mult, _base_hpxml, test_hpxml_bldg_3 = _test_measure(args_hash)
+    _model_mult, _base_hpxml, test_hpxml_bldg_2 = _test_measure(args_hash)
     # Added roof type in the same category is sized the same as existing roof type in the same category
     assert_equal(test_hpxml_bldg_1.cooling_systems[0].cooling_capacity, test_hpxml_bldg_2.cooling_systems[0].cooling_capacity)
-    assert_equal(test_hpxml_bldg_1.cooling_systems[0].cooling_capacity, test_hpxml_bldg_3.cooling_systems[0].cooling_capacity)
 
     # Metal, PlasticRubber, EPS
     hpxml_bldg.roofs[0].roof_type = HPXML::RoofTypeMetal
@@ -1877,6 +1891,8 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     ghp_filenames = ['base-hvac-ground-to-air-heat-pump-1-speed.xml',
                      'base-hvac-ground-to-air-heat-pump-1-speed-experimental.xml']
     ghp_filenames.each do |ghp_filename|
+      next if ghp_filename.include?('experimental') # Experimental GHP model temporarily disabled
+
       # Base case
       hpxml, _hpxml_bldg = _create_hpxml(ghp_filename)
       XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -2000,7 +2016,7 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     _test_measure(args_hash, expect_num_warnings: 0)
   end
 
-  def _test_measure(args_hash, expect_num_warnings: nil, skip_in_xml_validation: false)
+  def _test_measure(args_hash, expect_num_warnings: nil)
     # create an instance of the measure
     measure = HPXMLToOpenStudio.new
 
@@ -2036,16 +2052,7 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     end
 
     hpxml_defaults_path = File.join(File.dirname(__FILE__), 'in.xml')
-    if (args_hash['hpxml_path'] == @tmp_hpxml_path) && (not skip_in_xml_validation)
-      # Since there is a penalty to performing schema/schematron validation, we only do it for custom models
-      # Sample files already have their in.xml's checked in the workflow tests
-      schema_validator = @schema_validator
-      schematron_validator = @schematron_validator
-    else
-      schema_validator = nil
-      schematron_validator = nil
-    end
-    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: schema_validator, schematron_validator: schematron_validator)
+    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: @schema_validator, schematron_validator: @schematron_validator)
     if not hpxml.errors.empty?
       puts 'ERRORS:'
       hpxml.errors.each do |error|

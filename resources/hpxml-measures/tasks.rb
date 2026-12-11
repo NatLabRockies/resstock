@@ -41,6 +41,9 @@ def create_hpxmls
     # Uncomment following line to debug single file
     # next unless hpxml_filename.include? 'base-atticroof-conditioned.xml'
 
+    # Experimental GHP model temporarily disabled
+    next if hpxml_filename.include?('experimental') && (hpxml_filename.include?('ghp') || hpxml_filename.include?('ground-to-air-heat-pump'))
+
     puts "[#{hpxml_i + 1}/#{json_inputs.size}] Generating #{hpxml_filename}..."
     hpxml_path = File.join(workflow_dir, hpxml_filename)
     abs_hpxml_files << File.absolute_path(hpxml_path)
@@ -72,19 +75,19 @@ def create_hpxmls
     model = OpenStudio::Model::Model.new
     runner = OpenStudio::Measure::OSRunner.new(OpenStudio::WorkflowJSON.new)
 
-    num_apply_measures = 1
-    if hpxml_path.include?('whole-building-common-spaces')
-      num_apply_measures = 8
-    elsif hpxml_path.include?('whole-building')
-      num_apply_measures = 6
-    elsif hpxml_path.include?('multiple-buildings')
-      num_apply_measures = 2
+    num_dwelling_units = 1
+    if hpxml_path.include? 'mf-whole-building-common-spaces'
+      num_dwelling_units = 8
+    elsif hpxml_path.include? 'mf-whole-building'
+      num_dwelling_units = 6
+    elsif hpxml_path.include? 'multiple-buildings'
+      num_dwelling_units = 2
     end
 
-    for i in 1..num_apply_measures
+    for i in 1..num_dwelling_units
       build_residential_hpxml = measures['BuildResidentialHPXML'][0]
-      if hpxml_path.include?('whole-building-common-spaces')
-        suffix = "_#{i}" if i > 1
+      suffix = "_#{i}" if i > 1
+      if hpxml_path.include? 'mf-whole-building-common-spaces'
         build_residential_hpxml['schedules_paths'] = (i >= 7 ? nil : "../../HPXMLtoOpenStudio/resources/schedule_files/#{stochastic_sched_basename}-mf-unit#{suffix}.csv")
         build_residential_hpxml['geometry_foundation_type'] = (i <= 2 ? 'Basement, Unconditioned' : 'Above Apartment')
         build_residential_hpxml['geometry_attic_type'] = (i >= 7 ? 'Attic, Vented, Gable' : 'Below Apartment')
@@ -93,8 +96,7 @@ def create_hpxmls
         # Partially conditioned basement + one unconditioned hallway each floor + unconditioned attic
         build_residential_hpxml['hvac_heating_system'] = ([1, 4, 6].include?(i) ? 'Electric Resistance' : 'None')
         build_residential_hpxml['hvac_cooling_system'] = ([1, 4, 6].include?(i) ? 'Room AC, CEER 8.4' : 'None')
-      elsif hpxml_path.include?('whole-building')
-        suffix = "_#{i}" if i > 1
+      elsif hpxml_path.include? 'mf-whole-building'
         build_residential_hpxml['schedules_paths'] = "../../HPXMLtoOpenStudio/resources/schedule_files/#{stochastic_sched_basename}-mf-unit#{suffix}.csv"
         build_residential_hpxml['geometry_foundation_type'] = (i <= 2 ? 'Basement, Unconditioned' : 'Above Apartment')
         build_residential_hpxml['geometry_attic_type'] = (i >= 5 ? 'Attic, Vented, Gable' : 'Below Apartment')
@@ -103,8 +105,7 @@ def create_hpxmls
           build_residential_hpxml['hvac_heating_system'] = ([1, 3, 5].include?(i) ? 'Electric Resistance' : 'None')
           build_residential_hpxml['hvac_cooling_system'] = ([1, 3, 5].include?(i) ? 'Room AC, CEER 8.4' : 'None')
         end
-      elsif hpxml_path.include?('multiple-buildings')
-        suffix = "_#{i}" if i > 1
+      elsif hpxml_path.include? 'multiple-buildings'
         if i > 1
           build_residential_hpxml['enclosure_window'] = 'Triple, Low-E, Insulated, Gas, High Gain'
         end
@@ -156,16 +157,7 @@ def create_hpxmls
     hpxml = HPXML.new(hpxml_path: hpxml_path)
     hpxml.header.software_program_used = nil
     hpxml.header.software_program_version = nil
-    if hpxml_path.include?('ASHRAE_Standard_140') || hpxml_path.include?('HERS_HVAC') || hpxml_path.include?('HERS_DSE')
-      apply_hpxml_modification_ashrae_140(hpxml)
-      if hpxml_path.include?('HERS_HVAC') || hpxml_path.include?('HERS_DSE')
-        apply_hpxml_modification_hers_hvac_dse(hpxml_path, hpxml)
-      end
-    elsif hpxml_path.include?('HERS_Hot_Water')
-      apply_hpxml_modification_hers_hot_water(hpxml)
-    else
-      apply_hpxml_modification_sample_files(hpxml_path, hpxml)
-    end
+    apply_hpxml_modification_sample_files(hpxml_path, hpxml)
     check_hpxml(hpxml_path, hpxml)
     hpxml_doc = hpxml.to_doc()
 
@@ -193,180 +185,6 @@ def create_hpxmls
       end
     end
   end
-end
-
-def apply_hpxml_modification_ashrae_140(hpxml)
-  # Set detailed HPXML values for ASHRAE 140 test files
-  hpxml_bldg = hpxml.buildings[0]
-
-  # ------------ #
-  # HPXML Header #
-  # ------------ #
-
-  hpxml.header.xml_generated_by = 'tasks.rb'
-  hpxml.header.created_date_and_time = Time.new(2000, 1, 1, 0, 0, 0, '-07:00').strftime('%Y-%m-%dT%H:%M:%S%:z') # Hard-code to prevent diffs
-  hpxml.header.apply_ashrae140_assumptions = true
-
-  # --------------------- #
-  # HPXML BuildingSummary #
-  # --------------------- #
-
-  hpxml_bldg.site.azimuth_of_front_of_home = nil
-
-  # --------------- #
-  # HPXML Enclosure #
-  # --------------- #
-
-  hpxml_bldg.attics[0].vented_attic_ach = 2.4
-  (hpxml_bldg.walls + hpxml_bldg.rim_joists).each do |wall|
-    if wall.is_a?(HPXML::Wall)
-      if wall.attic_wall_type == HPXML::AtticWallTypeGable
-        wall.insulation_assembly_r_value = 2.15
-      else
-        wall.interior_finish_type = HPXML::InteriorFinishGypsumBoard
-        wall.interior_finish_thickness = 0.5
-      end
-    end
-  end
-  hpxml_bldg.floors.each do |floor|
-    next unless floor.is_ceiling
-
-    floor.interior_finish_type = HPXML::InteriorFinishGypsumBoard
-    floor.interior_finish_thickness = 0.5
-  end
-  hpxml_bldg.foundation_walls.each do |fwall|
-    fwall.thickness = 6.0
-    if fwall.insulation_interior_r_value == 0
-      fwall.interior_finish_type = HPXML::InteriorFinishNotPresent
-    else
-      fwall.interior_finish_type = HPXML::InteriorFinishGypsumBoard
-      fwall.interior_finish_thickness = 0.5
-    end
-  end
-  if hpxml_bldg.doors.size == 1
-    hpxml_bldg.doors[0].area /= 2.0
-    hpxml_bldg.doors << hpxml_bldg.doors[0].dup
-    hpxml_bldg.doors[1].azimuth = 0
-    hpxml_bldg.doors[1].id = 'Door2'
-  end
-  hpxml_bldg.windows.each do |window|
-    next if window.overhangs_depth.nil?
-
-    window.overhangs_distance_to_bottom_of_window = 6.0
-  end
-  hpxml_bldg.slabs.each do |slab|
-    if slab.perimeter_insulation_r_value == 5
-      slab.perimeter_insulation_r_value = 5.4
-      slab.perimeter_insulation_depth = 2.5
-    end
-  end
-
-  # ---------- #
-  # HPXML HVAC #
-  # ---------- #
-
-  if hpxml_bldg.hvac_controls.empty?
-    hpxml_bldg.hvac_controls.add(id: "HVACControl#{hpxml_bldg.hvac_controls.size + 1}",
-                                 heating_setpoint_temp: 68.0,
-                                 cooling_setpoint_temp: 78.0)
-  end
-
-  # --------------- #
-  # HPXML MiscLoads #
-  # --------------- #
-
-  return unless hpxml_bldg.plug_loads[0].kwh_per_year > 0
-
-  hpxml_bldg.plug_loads[0].weekday_fractions = '0.0203, 0.0203, 0.0203, 0.0203, 0.0203, 0.0339, 0.0426, 0.0852, 0.0497, 0.0304, 0.0304, 0.0406, 0.0304, 0.0254, 0.0264, 0.0264, 0.0386, 0.0416, 0.0447, 0.0700, 0.0700, 0.0731, 0.0731, 0.0660'
-  hpxml_bldg.plug_loads[0].weekend_fractions = '0.0203, 0.0203, 0.0203, 0.0203, 0.0203, 0.0339, 0.0426, 0.0852, 0.0497, 0.0304, 0.0304, 0.0406, 0.0304, 0.0254, 0.0264, 0.0264, 0.0386, 0.0416, 0.0447, 0.0700, 0.0700, 0.0731, 0.0731, 0.0660'
-  hpxml_bldg.plug_loads[0].monthly_multipliers = '1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0'
-end
-
-def apply_hpxml_modification_hers_hvac_dse(hpxml_path, hpxml)
-  # Set detailed HPXML values for HERS HVAC/DSE test files
-  hpxml.header.eri_calculation_versions = ['2022CE']
-  hpxml_bldg = hpxml.buildings[0]
-
-  hpxml_bldg.hvac_systems.each do |hvac_system|
-    hvac_system.fan_watts_per_cfm = 0.5
-  end
-
-  if hpxml_path.include? 'HERS_HVAC'
-    hpxml_bldg.hvac_distributions.clear
-    hpxml_bldg.hvac_distributions.add(id: 'HVACDistribution1',
-                                      distribution_system_type: HPXML::HVACDistributionTypeDSE,
-                                      annual_heating_dse: 1.0,
-                                      annual_cooling_dse: 1.0)
-    if ['HVAC1a.xml', 'HVAC1b.xml', 'HVAC2a.xml', 'HVAC2b.xml', 'HVAC2e.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 56100
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 38300
-    elsif ['HVAC2c.xml', 'HVAC2d.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heat_pumps[0].heating_capacity = 56100
-      hpxml_bldg.heat_pumps[0].cooling_capacity = 56100
-    end
-  end
-
-  if hpxml_path.include? 'HERS_DSE'
-    if ['HVAC3a.xml', 'HVAC3e.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 46600
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 38400
-    elsif ['HVAC3b.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 56000
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 38400
-    elsif ['HVAC3c.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 49000
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 38400
-    elsif ['HVAC3d.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 61000
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 38400
-    elsif ['HVAC3f.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 46600
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 49900
-    elsif ['HVAC3g.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 46600
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 42200
-    elsif ['HVAC3h.xml'].include? File.basename(hpxml_path)
-      hpxml_bldg.heating_systems[0].heating_capacity = 46600
-      hpxml_bldg.cooling_systems[0].cooling_capacity = 55000
-    end
-
-    # Assign duct surface area
-    hpxml_bldg.hvac_distributions[0].conditioned_floor_area_served = nil
-    hpxml_bldg.hvac_distributions[0].ducts[0].duct_fraction_area = nil
-    hpxml_bldg.hvac_distributions[0].ducts[1].duct_fraction_area = nil
-    hpxml_bldg.hvac_distributions[0].ducts[0].duct_surface_area = 308.0
-    hpxml_bldg.hvac_distributions[0].ducts[1].duct_surface_area = 77.0
-
-    # Temporarily use effective R-values instead of nominal R-values to match the test specs.
-    hpxml_bldg.hvac_distributions[0].ducts.each do |duct|
-      next if duct.duct_insulation_r_value.nil?
-
-      if duct.duct_insulation_r_value == 0
-        duct.duct_insulation_r_value = nil
-        duct.duct_effective_r_value = 1.5
-      elsif duct.duct_insulation_r_value == 6
-        duct.duct_insulation_r_value = nil
-        duct.duct_effective_r_value = 7
-      else
-        fail 'Unexpected error.'
-      end
-    end
-  end
-end
-
-def apply_hpxml_modification_hers_hot_water(hpxml)
-  # Set detailed HPXML values for HERS Hot Water test files
-  hpxml.header.eri_calculation_versions = ['2022CE']
-  hpxml_bldg = hpxml.buildings[0]
-
-  hpxml.header.xml_generated_by = 'tasks.rb'
-  hpxml.header.created_date_and_time = Time.new(2000, 1, 1, 0, 0, 0, '-07:00').strftime('%Y-%m-%dT%H:%M:%S%:z') # Hard-code to prevent diffs
-
-  hpxml_bldg.hvac_distributions.clear
-  hpxml_bldg.hvac_distributions.add(id: 'HVACDistribution1',
-                                    distribution_system_type: HPXML::HVACDistributionTypeDSE,
-                                    annual_heating_dse: 1.0,
-                                    annual_cooling_dse: 1.0)
 end
 
 def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
@@ -1530,7 +1348,7 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
       siding_types = [[HPXML::SidingTypeAluminum, HPXML::ColorReflective],
                       [HPXML::SidingTypeAsbestos, HPXML::ColorLight],
                       [HPXML::SidingTypeBrick, HPXML::ColorMediumDark],
-                      [HPXML::SidingTypeCompositeShingle, HPXML::ColorReflective],
+                      [HPXML::SidingTypeCompositeShingle, HPXML::ColorWhite],
                       [HPXML::SidingTypeFiberCement, HPXML::ColorMedium],
                       [HPXML::SidingTypeMasonite, HPXML::ColorDark],
                       [HPXML::SidingTypeStucco, HPXML::ColorLight],
@@ -1616,8 +1434,7 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
                     [HPXML::RoofTypeShingles, HPXML::ColorMediumDark],
                     [HPXML::RoofTypePlasticRubber, HPXML::ColorMediumLight],
                     [HPXML::RoofTypeEPS, HPXML::ColorMedium],
-                    [HPXML::RoofTypeConcrete, HPXML::ColorLight],
-                    [HPXML::RoofTypeCool, HPXML::ColorReflective]]
+                    [HPXML::RoofTypeConcrete, HPXML::ColorWhite]]
       int_finish_types = [[HPXML::InteriorFinishGypsumBoard, 0.5],
                           [HPXML::InteriorFinishPlaster, 0.5],
                           [HPXML::InteriorFinishWood, 0.5]]
@@ -1799,7 +1616,7 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
       hpxml_bldg.heat_pumps[0].number_of_units_served = 6
       hpxml_bldg.heat_pumps[0].pump_watts_per_ton = 0.0
     end
-    if !hpxml_file.include? 'eae'
+    if !hpxml_file.include?('eae') && !hpxml_file.include?('mf-whole-building')
       if hpxml_file.include? 'shared-boiler'
         hpxml_bldg.heating_systems[0].shared_loop_watts = 600
       end
@@ -1946,7 +1763,7 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
                                      heating_system_type: HPXML::HVACTypeFurnace,
                                      heating_system_fuel: HPXML::FuelTypeElectricity,
                                      heating_capacity: 6400,
-                                     heating_efficiency_afue: 1,
+                                     heating_efficiency_percent: 1,
                                      fraction_heat_load_served: 0.1)
       hpxml_bldg.heating_systems.add(id: "HeatingSystem#{hpxml_bldg.heating_systems.size + 1}",
                                      distribution_system_idref: hpxml_bldg.hvac_distributions[1].id,
@@ -1960,7 +1777,7 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
                                      heating_system_type: HPXML::HVACTypeBoiler,
                                      heating_system_fuel: HPXML::FuelTypeElectricity,
                                      heating_capacity: 6400,
-                                     heating_efficiency_afue: 1,
+                                     heating_efficiency_percent: 1,
                                      fraction_heat_load_served: 0.1)
       hpxml_bldg.heating_systems.add(id: "HeatingSystem#{hpxml_bldg.heating_systems.size + 1}",
                                      distribution_system_idref: hpxml_bldg.hvac_distributions[3].id,
@@ -2055,6 +1872,9 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
                                 compressor_type: HPXML::HVACCompressorTypeVariableSpeed,
                                 primary_cooling_system: true,
                                 primary_heating_system: true)
+    elsif ['base-hvac-air-to-air-heat-pump-2-speed-fan-motor-type.xml',
+           'base-hvac-air-to-air-heat-pump-var-speed-fan-motor-type.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].fan_motor_type = HPXML::HVACFanMotorTypePSC
     elsif ['base-hvac-air-to-air-heat-pump-var-speed-research-features-two-systems.xml'].include? hpxml_file
       hpxml_bldg.heat_pumps << hpxml_bldg.heat_pumps[0].dup
       hpxml_bldg.heat_pumps[-1].id += "#{hpxml_bldg.hvac_distributions.size}"
@@ -2351,6 +2171,15 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
       hpxml_bldg.geothermal_loops[-1].id = 'GeothermalLoop2'
       hpxml_bldg.heat_pumps[-1].geothermal_loop_idref = hpxml_bldg.geothermal_loops[-1].id
     end
+    if ['base-hvac-ground-to-air-heat-pump-cooling-only.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].heating_efficiency_cop = nil
+    elsif ['base-hvac-ground-to-air-heat-pump-heating-only.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].cooling_efficiency_eer = nil
+    elsif ['base-hvac-furnace-gas-plus-air-to-air-heat-pump-cooling.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].heating_efficiency_hspf2 = nil
+    elsif ['base-hvac-central-ac-plus-air-to-air-heat-pump-heating.xml'].include? hpxml_file
+      hpxml_bldg.heat_pumps[0].cooling_efficiency_seer2 = nil
+    end
 
     # ------------------ #
     # HPXML WaterHeating #
@@ -2404,11 +2233,19 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
     elsif ['base-dhw-tank-gas-fhr.xml'].include? hpxml_file
       hpxml_bldg.water_heating_systems[0].first_hour_rating = 56.0
       hpxml_bldg.water_heating_systems[0].usage_bin = nil
+    elsif ['base-dhw-tank-heat-pump-120v.xml'].include? hpxml_file
+      hpxml_bldg.water_heating_systems[0].hpwh_voltage = HPXML::HPWHVoltage120
+    elsif ['base-dhw-tank-heat-pump-120v-backup-capacity.xml'].include? hpxml_file
+      hpxml_bldg.water_heating_systems[0].hpwh_voltage = HPXML::HPWHVoltage120
+      hpxml_bldg.water_heating_systems[0].backup_heating_capacity = 3071.0
+    elsif ['base-dhw-tank-heat-pump-120v-dedicated-circuit.xml'].include? hpxml_file
+      hpxml_bldg.water_heating_systems[0].hpwh_voltage = HPXML::HPWHVoltage120Dedicated
+    elsif ['base-dhw-setpoint-temperature-mixing-valve.xml'].include? hpxml_file
+      hpxml_bldg.water_heating_systems[0].has_mixing_valve = true
+      hpxml_bldg.water_heating_systems[0].mixing_valve_setpoint = 120
     elsif ['base-dhw-tank-heat-pump-confined-space.xml'].include? hpxml_file
       hpxml_bldg.water_heating_systems[0].hpwh_confined_space_without_mitigation = true
       hpxml_bldg.water_heating_systems[0].hpwh_containment_volume = 453
-    elsif ['base-dhw-tankless-electric-outside.xml'].include? hpxml_file
-      hpxml_bldg.water_heating_systems[0].performance_adjustment = 0.92
     elsif ['base-dhw-multiple.xml'].include? hpxml_file
       hpxml_bldg.water_heating_systems[0].fraction_dhw_load_served = 0.2
       hpxml_bldg.water_heating_systems.add(id: "WaterHeatingSystem#{hpxml_bldg.water_heating_systems.size + 1}",
@@ -2432,14 +2269,12 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
       hpxml_bldg.water_heating_systems.add(id: "WaterHeatingSystem#{hpxml_bldg.water_heating_systems.size + 1}",
                                            fuel_type: HPXML::FuelTypeElectricity,
                                            water_heater_type: HPXML::WaterHeaterTypeTankless,
-                                           location: HPXML::LocationConditionedSpace,
                                            fraction_dhw_load_served: 0.2,
                                            energy_factor: 0.99,
                                            temperature: 125.0)
       hpxml_bldg.water_heating_systems.add(id: "WaterHeatingSystem#{hpxml_bldg.water_heating_systems.size + 1}",
                                            fuel_type: HPXML::FuelTypeNaturalGas,
                                            water_heater_type: HPXML::WaterHeaterTypeTankless,
-                                           location: HPXML::LocationConditionedSpace,
                                            fraction_dhw_load_served: 0.1,
                                            energy_factor: 0.82,
                                            temperature: 125.0)
@@ -2783,6 +2618,20 @@ def apply_hpxml_modification_sample_files(hpxml_path, hpxml)
     if ['base-misc-defaults.xml'].include? hpxml_file
       hpxml_bldg.pv_systems[0].year_modules_manufactured = 2015
       hpxml_bldg.hvac_distributions[0].conditioned_floor_area_served = 2700.0
+    elsif ['base-pv-collector-area.xml'].include? hpxml_file
+      hpxml_bldg.pv_systems[0].max_power_output = nil
+      hpxml_bldg.pv_systems[0].collector_area = 200
+      hpxml_bldg.pv_systems[0].year_installed = 2026
+      hpxml_bldg.pv_systems[0].system_losses_fraction = 0.15
+      hpxml_bldg.pv_systems[1].max_power_output = nil
+      hpxml_bldg.pv_systems[1].collector_area = 80
+      hpxml_bldg.pv_systems[1].year_installed = 2026
+      hpxml_bldg.pv_systems[1].system_losses_fraction = 0.17
+    elsif ['base-pv-number-of-panels.xml'].include? hpxml_file
+      hpxml_bldg.pv_systems[0].max_power_output = nil
+      hpxml_bldg.pv_systems[0].number_of_panels = 10
+      hpxml_bldg.pv_systems[1].max_power_output = nil
+      hpxml_bldg.pv_systems[1].number_of_panels = 4
     elsif ['base-pv-inverters.xml'].include? hpxml_file
       hpxml_bldg.inverters.add(id: "Inverter#{hpxml_bldg.inverters.size + 1}",
                                inverter_efficiency: 0.96)
@@ -3495,8 +3344,7 @@ def check_hpxml(hpxml_path, hpxml)
       next unless [HPXML::LocationBasementConditioned,
                    HPXML::LocationBasementUnconditioned,
                    HPXML::LocationCrawlspaceUnvented,
-                   HPXML::LocationCrawlspaceVented,
-                   HPXML::LocationCrawlspaceConditioned].include? wall.interior_adjacent_to
+                   HPXML::LocationCrawlspaceVented].include? wall.interior_adjacent_to
 
       found_wall = false
       hpxml_bldg.foundations.each do |fnd|
@@ -3585,42 +3433,23 @@ def download_g_functions
 end
 
 def download_simple_utility_rates
-  require 'net/http'
-  require 'uri'
+  require_relative 'HPXMLtoOpenStudio/resources/util'
+  require 'tempfile'
   require 'json'
   require 'csv'
-  require 'openssl'
 
-  # Load .env file if it exists
-  env_path = File.join(File.dirname(__FILE__), '.env')
-  if File.exist?(env_path)
-    File.foreach(env_path) do |line|
-      line.strip!
-      next if line.empty? || line.start_with?('#')
+  seds_path = File.join(File.dirname(__FILE__), 'SEDS.txt')
 
-      key, value = line.split('=', 2)
-      ENV[key.strip] = value.strip if key && value
+  if !File.exist? seds_path
+    tmpfile = Tempfile.new('rates')
+    UrlResolver.fetch('https://www.eia.gov/opendata/bulk/SEDS.zip', tmpfile)
+    zf = OpenStudio::UnzipFile.new(tmpfile.path.to_s)
+    zf.extractAllFiles('.')
+
+    if !File.exist? seds_path
+      fail "#{File.basename(seds_path)} not successfully retrieved."
     end
   end
-
-  # EIA API v2 SEDS endpoint. Register for a free key at:
-  # https://www.eia.gov/opendata/register.php
-  api_key = ENV['EIA_API_KEY']
-  if api_key.nil? || api_key.empty?
-    puts 'ERROR: EIA_API_KEY is not set.'
-    puts 'Options:'
-    puts '  1. Create a .env file in the project root with: EIA_API_KEY=<your_key_here>'
-    puts '  2. Set the environment variable: export EIA_API_KEY=<your_key_here>'
-    puts 'Register for a free key at https://www.eia.gov/opendata/register.php'
-    exit!
-  end
-
-  simple_rates_dir = File.join(File.dirname(__FILE__), 'ReportUtilityBills', 'resources', 'simple_rates')
-  FileUtils.mkdir_p(simple_rates_dir) unless File.exist?(simple_rates_dir)
-  filepath = File.join(simple_rates_dir, 'eia_fuel_rates_by_state.csv')
-
-  base_url = 'https://api.eia.gov/v2/seds/data/'
-  page_length = 5000
 
   # Residential fuel price series (MSN codes)
   msn_codes = {
@@ -3633,76 +3462,26 @@ def download_simple_utility_rates
 
   latest_rates = Hash.new { |h, k| h[k] = {} }
 
-  msn_codes.each do |msn, fuel|
-    puts "  Fetching SEDS series: #{msn} (#{fuel})..."
+  File.readlines(seds_path).each do |seds_line|
+    json = JSON.parse(seds_line)
+    msn_codes.each do |msn, fuel|
+      next if json['series_id'].nil?
+      next unless json['series_id'].start_with? "SEDS.#{msn}"
 
-    offset = 0
-    loop do
-      query_parts = [
-        "api_key=#{URI.encode_www_form_component(api_key)}",
-        'frequency=annual',
-        'data[0]=value',
-        "facets[seriesId][0]=#{URI.encode_www_form_component(msn)}",
-        'sort[0][column]=period',
-        'sort[0][direction]=asc',
-        "offset=#{offset}",
-        "length=#{page_length}"
-      ]
-      url = "#{base_url}?#{query_parts.join('&')}"
+      state = json['geography'].gsub('USA-', '').gsub('USA', 'US')
+      json['data'].each do |data|
+        next if data[1].to_f <= 0
 
-      parsed = nil
-      begin
-        uri = URI(url)
-        http = Net::HTTP.new(uri.host, uri.port)
-        http.use_ssl = true
-        http.verify_mode = OpenSSL::SSL::VERIFY_NONE
-
-        request = Net::HTTP::Get.new(uri)
-        request['Accept'] = 'application/json'
-
-        response = http.request(request)
-
-        if response.is_a?(Net::HTTPSuccess)
-          parsed = JSON.parse(response.body)
-        else
-          puts "API Error: #{response.code}"
-        end
-      rescue JSON::ParserError => e
-        puts "JSON Parsing Error: #{e.message}"
-      rescue StandardError => e
-        puts "Network Error: #{e.message}"
+        latest_rates[state][fuel] = [data[0], Float(data[1])]
+        break # Found a non-zero value
       end
-
-      if parsed.nil? || parsed['response'].nil? || parsed['response']['data'].nil?
-        puts "Error: Unexpected API response for #{msn}: #{parsed.inspect}"
-        exit!
-      end
-
-      data  = parsed['response']['data']
-      total = parsed['response']['total'].to_i
-
-      data.each do |row|
-        state  = row['stateId']
-        period = row['period'].to_i
-        value  = row['value']
-
-        next if value.nil? || value.to_f == 0.0
-
-        existing = latest_rates[state][fuel]
-
-        next unless existing.nil? || period > existing[:period]
-
-        latest_rates[state][fuel] = {
-          period: period,
-          value: value.to_f
-        }
-      end
-
-      offset += data.size
-      break if offset >= total || data.empty?
     end
   end
 
+  FileUtils.rm(seds_path)
+
+  simple_rates_dir = File.join(File.dirname(__FILE__), 'ReportUtilityBills', 'resources', 'simple_rates')
+  filepath = File.join(simple_rates_dir, 'eia_fuel_rates_by_state.csv')
   puts "Writing to #{filepath}..."
 
   CSV.open(filepath, 'w') do |csv|
@@ -3714,10 +3493,10 @@ def download_simple_utility_rates
         next if entry.nil?
 
         csv << [
-          entry[:period],
+          entry[0],
           state,
           fuel,
-          entry[:value].round(4)
+          entry[1].round(4)
         ]
       end
     end
@@ -3763,15 +3542,21 @@ if ARGV[0].to_sym == :update_measures
               "\"require 'stringio' \"",
               "\"RuboCop::RakeTask.new(:rubocop) do |t| t.options = ['--autocorrect-all', '--format', 'simple'] end\"",
               '"Rake.application[:rubocop].invoke"']
-  command = "#{OpenStudio.getOpenStudioCLI} -e #{commands.join(' -e ')}"
+  command = "\"#{OpenStudio.getOpenStudioCLI}\" -e #{commands.join(' -e ')}"
   puts 'Applying rubocop auto-correct to measures...'
   system(command)
+
+  # Update autogenerated Schematron (fewer patterns => faster validation) from the source Schematron
+  puts 'Updating autogenerated Schematron...'
+  require 'oga'
+  schematron_dir = File.join(File.dirname(__FILE__), 'HPXMLtoOpenStudio', 'resources', 'hpxml_schematron')
+  XMLValidator.update_merged_schematron_if_needed(File.join(schematron_dir, 'EPvalidator.sch'), File.join(schematron_dir, 'EPvalidator_autogenerated.sch'))
 
   # Update measures XMLs
   puts 'Updating measure.xmls...'
   Dir['**/measure.xml'].each do |measure_xml|
     measure_dir = File.dirname(measure_xml)
-    command = "#{OpenStudio.getOpenStudioCLI} measure -u '#{measure_dir}'"
+    command = "\"#{OpenStudio.getOpenStudioCLI}\" measure -u '#{measure_dir}'"
     system(command, [:out, :err] => File::NULL)
   end
 
@@ -3791,9 +3576,9 @@ if ARGV[0].to_sym == :update_hpxmls
     XMLHelper.write_file(hpxml.to_doc, hpxml_path)
   end
 
-  # Reformat ACCA_Examples HPXMLs
-  puts 'Reformatting ACCA_Examples HPXMLs...'
-  Dir['workflow/tests/ACCA_Examples/*.xml'].each do |hpxml_path|
+  # Reformat test HPXMLs
+  puts 'Reformatting test HPXMLs...'
+  Dir['workflow/tests/**/*.xml'].each do |hpxml_path|
     hpxml = HPXML.new(hpxml_path: hpxml_path)
     XMLHelper.write_file(hpxml.to_doc, hpxml_path)
   end
@@ -3816,7 +3601,7 @@ if [:unit_tests, :workflow_tests1, :workflow_tests2].include? ARGV[0].to_sym
   # Ensure we run all tests even if there are failures
   failed_tests = []
   tests_rbs.each do |test_rb|
-    success = system("#{OpenStudio.getOpenStudioCLI} #{test_rb}")
+    success = system("\"#{OpenStudio.getOpenStudioCLI}\" #{test_rb}")
     failed_tests << test_rb unless success
   end
 
@@ -3828,6 +3613,7 @@ if [:unit_tests, :workflow_tests1, :workflow_tests2].include? ARGV[0].to_sym
     failed_tests.each do |failed_test|
       puts "- #{failed_test}"
     end
+    $stdout.flush
     exit! 1
   end
 
@@ -3846,6 +3632,8 @@ if ARGV[0].to_sym == :create_release_zip
   if ENV['CI']
     # CI doesn't have git, so default to everything
     git_files = Dir['**/*.*']
+    git_files -= Dir['workflow/tests/run*/**/*.*']
+    git_files -= Dir['workflow/tests/test_results/*.*']
   else
     # Only include files under git version control
     command = 'git ls-files'
@@ -3875,31 +3663,7 @@ if ARGV[0].to_sym == :create_release_zip
            'workflow/sample_files/*.xml',
            'workflow/tests/*.rb',
            'workflow/tests/**/*.xml',
-           'workflow/tests/**/*.csv',
-           'documentation/index.html',
-           'documentation/_static/**/*.*']
-
-  if not ENV['CI']
-    # Generate documentation
-    puts 'Generating documentation...'
-    command = 'sphinx-build -b singlehtml docs/source documentation'
-    begin
-      `#{command}`
-      if not File.exist? File.join(File.dirname(__FILE__), 'documentation', 'index.html')
-        puts 'Documentation was not successfully generated. Aborting...'
-        exit!
-      end
-    rescue
-      puts "Command failed: '#{command}'. Perhaps sphinx needs to be installed?"
-      exit!
-    end
-
-    # Remove large fonts dir to keep package smaller
-    fonts_dir = File.join(File.dirname(__FILE__), 'documentation', '_static', 'css', 'fonts')
-    if Dir.exist? fonts_dir
-      FileUtils.rm_r(fonts_dir)
-    end
-  end
+           'workflow/tests/**/*.csv']
 
   # Create zip files
   require 'zip'
@@ -3909,24 +3673,15 @@ if ARGV[0].to_sym == :create_release_zip
   Zip::File.open(zip_path, create: true) do |zipfile|
     files.each do |f|
       Dir[f].each do |file|
-        if file.start_with? 'documentation'
-          # always include
-        else
-          if not git_files.include? file
-            next
-          end
+        if not git_files.include? file
+          next
         end
+
         zipfile.add(File.join('OpenStudio-HPXML', file), file)
       end
     end
   end
   puts "Wrote file at #{zip_path}."
-
-  # Cleanup
-  if not ENV['CI']
-    FileUtils.rm_r(File.join(File.dirname(__FILE__), 'documentation'))
-  end
-
   puts 'Done.'
 end
 

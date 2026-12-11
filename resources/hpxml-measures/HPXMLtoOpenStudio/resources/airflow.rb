@@ -60,7 +60,7 @@ module Airflow
 
     # Initialization
     cfis_data = initialize_cfis(model, vent_fans, airloop_map, hpxml_header.unavailable_periods)
-    fan_data = { rtf_var: {}, max_airflow_m3s: {}, rtf_sensor: {} }
+    fan_data = { rtf_var: {}, max_airflow_m3s: {}, rtf_sensor: {}, supply_fan: {} }
     model.getAirLoopHVACs.each do |air_loop|
       initialize_fan(model, air_loop, fan_data)
     end
@@ -81,7 +81,7 @@ module Airflow
     apply_natural_ventilation_and_whole_house_fan(runner, model, spaces, hpxml_bldg, hpxml_header, vent_fans, infil_values)
 
     # Infiltration/ventilation
-    apply_infiltration_to_garage(model, spaces, hpxml_bldg, infil_values, duct_lk_imbals)
+    apply_infiltration_to_garage(model, spaces, weather, duct_lk_imbals)
     apply_infiltration_to_unconditioned_basement(model, spaces, duct_lk_imbals)
     apply_infiltration_to_vented_crawlspace(model, spaces, weather, hpxml_bldg, duct_lk_imbals)
     apply_infiltration_to_unvented_crawlspace(model, spaces, duct_lk_imbals)
@@ -744,6 +744,8 @@ module Airflow
       fail 'Unexpected object type.'
     end
 
+    fan_data[:supply_fan][object] = supply_fan
+
     fan_data[:rtf_var][object] = Model.add_ems_global_var(
       model,
       var_name: "#{object.name} Fan RTF"
@@ -755,7 +757,8 @@ module Airflow
 
     if supply_fan.to_FanSystemModel.is_initialized
       fan_data[:rtf_sensor][object] = []
-      num_speeds = supply_fan.to_FanSystemModel.get.numberofSpeeds
+      # TODO: Switch to the single RTF output variable when https://github.com/NatLabRockies/EnergyPlus/issues/11577 is available
+      num_speeds = supply_fan.numberofSpeeds
       for i in 1..num_speeds
         if num_speeds == 1
           var_name = 'Fan Runtime Fraction'
@@ -1502,6 +1505,30 @@ module Airflow
     duct_program.addLine("Set #{ra_w_var.name} = #{ra_w_sensor.name}")
     duct_program.addLine("Set #{dz_t_var.name} = #{dz_t_sensor.name}")
     duct_program.addLine("Set #{dz_w_var.name} = #{dz_w}")
+
+    # If a heat pump, work around an EnergyPlus bug where the fan RTF=1 even if
+    # there's no supplemental coil or the supplemental coil is cycling. TODO: Remove
+    # this when https://github.com/NatLabRockies/EnergyPlus/issues/11903 is fixed.
+    supply_fan = fan_data[:supply_fan][object]
+    if not supply_fan.nil?
+      global_var_supp_only_cyc_rtf = model.getEnergyManagementSystemGlobalVariables.find { |var| var.name.get.include? Model.ems_friendly_name("#{supply_fan.name} supp only cycl rtf global") }
+      if not global_var_supp_only_cyc_rtf.nil?
+        # Need to adjust E+ fan RTF, flow rates, and supply temperature to account for supplemental coil fan cycling
+        duct_program.addLine("If (#{global_var_supp_only_cyc_rtf.name} >= 0) && (#{global_var_supp_only_cyc_rtf.name} < 1)")
+        duct_program.addLine("  Set #{fan_data[:rtf_var][object].name} = #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("  Set #{ah_mfr_var.name} = #{ah_mfr_var.name} * #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("  Set #{ah_vfr_var.name} = #{ah_vfr_var.name} * #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("  If #{global_var_supp_only_cyc_rtf.name} > 0")
+        duct_program.addLine("    Set AH_ref_h = @HFnTdbW #{ra_t_var.name} #{ra_w_var.name}")
+        duct_program.addLine("    Set AH_out_h = @HFnTdbW #{ah_tout_var.name} #{ah_wout_var.name}")
+        duct_program.addLine("    Set AH_on_h = AH_ref_h + (AH_out_h - AH_ref_h) / #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("    Set #{ah_wout_var.name} = #{ra_w_var.name} + (#{ah_wout_var.name} - #{ra_w_var.name}) / #{global_var_supp_only_cyc_rtf.name}")
+        duct_program.addLine("    Set #{ah_tout_var.name} = @TdbFnHW AH_on_h #{ah_wout_var.name}")
+        duct_program.addLine('  EndIf')
+        duct_program.addLine('EndIf')
+      end
+    end
+
     duct_program.addLine("Run #{duct_subroutine.name}")
     duct_program.addLine("Set #{duct_actuators['supply_sens_lk_to_cond'].name} = #{duct_vars['supply_sens_lk_to_cond'].name}")
     duct_program.addLine("Set #{duct_actuators['supply_lat_lk_to_cond'].name} = #{duct_vars['supply_lat_lk_to_cond'].name}")
@@ -1587,24 +1614,23 @@ module Airflow
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
-  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
-  # @param infil_values [Hash] Map with various infiltration key-value pairs (SLA, infiltration volume & height, etc.)
+  # @param weather [WeatherFile] Weather object containing EPW information
   # @param duct_lk_imbals [Array] List of duct leakage imbalance information
   # @return [nil]
-  def self.apply_infiltration_to_garage(model, spaces, hpxml_bldg, infil_values, duct_lk_imbals)
+  def self.apply_infiltration_to_garage(model, spaces, weather, duct_lk_imbals)
     return if spaces[HPXML::LocationGarage].nil?
 
-    ach50 = infil_values[:ach50] * infil_values[:a_ext]
-
     space = spaces[HPXML::LocationGarage]
-    area = UnitConversions.convert(space.floorArea, 'm^2', 'ft^2')
-    volume = UnitConversions.convert(space.volume, 'm^3', 'ft^3')
-    hor_lk_frac = 0.4 # DOE-2 Default
-    neutral_level = 0.5 # DOE-2 Default
-    sla = get_infiltration_SLA_from_ACH50(ach50, volume / area)
-    ela = sla * area
-    c_w_SG, c_s_SG = calc_wind_stack_coeffs(hpxml_bldg, hor_lk_frac, neutral_level, HPXML::LocationGarage)
-    apply_infiltration_to_unconditioned_space(model, space, nil, ela, c_w_SG, c_s_SG, duct_lk_imbals)
+    height = 8.0
+
+    # Assumed to be same ventilation rate as a vented crawlspace when you consider
+    # leakage around garage doors, doors being opened, etc.
+    # FUTURE: Connect to HPXML's Garage/VentilationRate input when available;
+    # see https://github.com/hpxmlwg/hpxml/pull/483
+    sla = (1.0 / 150.0).round(6)
+
+    ach = get_infiltration_ACH_from_SLA(sla, height, ReferenceHeight, weather)
+    apply_infiltration_to_unconditioned_space(model, space, ach, nil, nil, nil, duct_lk_imbals)
   end
 
   # Adds infiltration to the OpenStudio unconditioned basement space.
@@ -1827,13 +1853,11 @@ module Airflow
 
           # Calculate the apparent sensible effectiveness
           vent_mech_apparent_sens_eff = (t_sup_out - t_sup_in) / (t_exh_in - t_sup_in)
-
         else
-          # The following is derived from (taken from CSA 439, Clause 9.2.1, Eq. 7):
+          # The following is derived from CSA 439, Clause 9.2.1, Eq. 7:
           t_sup_out = t_sup_in + (vent_mech.sensible_recovery_efficiency_adjusted * (t_exh_in - t_sup_in))
 
           vent_mech_apparent_sens_eff = vent_mech.sensible_recovery_efficiency_adjusted
-
         end
 
         # Calculate the supply temperature before the fan
@@ -1864,11 +1888,11 @@ module Airflow
 
           if not vent_mech.total_recovery_efficiency.nil?
             # The following is derived from CSA 439, Clause 9.3.3.2, Eq. 13:
-            #    E_THR = (m_sup,fan * Cp * (h_sup,out - h_sup,in) - P_sup,fan) / (m_exh,fan * Cp * (h_exh,in - h_sup,in) + P_exh,fan)
-            h_sup_out = h_sup_in - (vent_mech.total_recovery_efficiency * (m_fan * (h_sup_in - h_exh_in) + p_fan) + p_fan) / m_fan
+            #    E_THR = (m_sup,fan * (h_sup,out - h_sup,in) - P_sup,fan) / (m_exh,fan * (h_exh,in - h_sup,in) + P_exh,fan)
+            h_sup_out = h_sup_in + (vent_mech.total_recovery_efficiency * (m_fan * (h_exh_in - h_sup_in) + p_fan) + p_fan) / m_fan
           else
-            # The following is derived from (taken from CSA 439, Clause 9.2.1, Eq. 7):
-            h_sup_out = h_sup_in - (vent_mech.total_recovery_efficiency_adjusted * (h_sup_in - h_exh_in))
+            # The following is derived from CSA 439, Clause 9.2.1, Eq. 7:
+            h_sup_out = h_sup_in + (vent_mech.total_recovery_efficiency_adjusted * (h_exh_in - h_sup_in))
           end
 
           w_sup_out = Psychrometrics.w_fT_h_SI(t_sup_out, h_sup_out)
@@ -1897,6 +1921,7 @@ module Airflow
   # Updates the EMS program to add CFIS airflow and fan energy calculations.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param infil_program [OpenStudio::Model::EnergyManagementSystemProgram] EMS program for the infiltration calculations
   # @param vent_mech_fans [Array<HPXML::VentilationFan>] List of HPXML Mechanical VentilationFans
   # @param cfis_data [Hash] Map with various CFIS-relative OpenStudio model objects
@@ -1904,7 +1929,7 @@ module Airflow
   # @param cfis_suppl_fan_actuator [OpenStudio::Model::EnergyManagementSystemActuator] EMS actuator to the CFIS supplemental fan's ElectricEquipment object
   # @param fan_data [Hash] Map of HVAC blower fan properties => values
   # @return [nil]
-  def self.apply_cfis(runner, infil_program, vent_mech_fans, cfis_data, cfis_fan_actuator, cfis_suppl_fan_actuator, fan_data)
+  def self.apply_cfis(runner, model, infil_program, vent_mech_fans, cfis_data, cfis_fan_actuator, cfis_suppl_fan_actuator, fan_data)
     infil_program.addLine("Set #{cfis_fan_actuator.name} = 0.0")
     infil_program.addLine("Set #{cfis_suppl_fan_actuator.name} = 0.0") unless cfis_suppl_fan_actuator.nil?
     infil_program.addLine('Set QWHV_cfis_sup = 0.0') # CFIS supply outdoor airflow rate
@@ -1916,6 +1941,20 @@ module Airflow
       object = cfis_data[:airloop][vent_mech.id]
       fan_data[:rtf_sensor][object].each do |rtf_sensor|
         infil_program.addLine("Set fan_rtf_hvac = fan_rtf_hvac + #{rtf_sensor.name}")
+      end
+
+      # If a heat pump, work around an EnergyPlus bug where the fan RTF=1 even if
+      # there's no supplemental coil or the supplemental coil is cycling. TODO: Remove
+      # this when https://github.com/NatLabRockies/EnergyPlus/issues/11903 is fixed.
+      supply_fan = fan_data[:supply_fan][object]
+      if not supply_fan.nil?
+        global_var_supp_only_cyc_rtf = model.getEnergyManagementSystemGlobalVariables.find { |var| var.name.get.include? Model.ems_friendly_name("#{supply_fan.name} supp only cycl rtf global") }
+        if not global_var_supp_only_cyc_rtf.nil?
+          # Need to adjust E+ fan RTF to account for supplemental coil fan cycling
+          infil_program.addLine("If (#{global_var_supp_only_cyc_rtf.name} >= 0) && (#{global_var_supp_only_cyc_rtf.name} < 1)")
+          infil_program.addLine("  Set fan_rtf_hvac = #{global_var_supp_only_cyc_rtf.name}")
+          infil_program.addLine('EndIf')
+        end
       end
 
       sum_oa_cfm_var = cfis_data[:sum_oa_cfm_var][vent_mech.id]
@@ -2578,7 +2617,7 @@ module Airflow
     fan_sens_load_actuator, fan_lat_load_actuator = initialize_mech_vent(model, spaces, infil_program)
 
     # Apply CFIS
-    apply_cfis(runner, infil_program, vent_fans[:mech_cfis], cfis_data, cfis_fan_actuator, cfis_suppl_fan_actuator, fan_data)
+    apply_cfis(runner, model, infil_program, vent_fans[:mech_cfis], cfis_data, cfis_fan_actuator, cfis_suppl_fan_actuator, fan_data)
 
     # Calculate adjusted infiltration (infiltration adjusted by mechanical ventilation)
     apply_infiltration_adjustment_to_conditioned(runner, model, spaces, hpxml_bldg, hpxml_header, infil_program, vent_fans, duct_lk_imbals, schedules_file)
@@ -2873,7 +2912,7 @@ module Airflow
   # @param is_balanced [Double] Whether the mechanical ventilation fan is balanced (supply airflow equal to exhaust airflow)
   # @param frac_imbal [Double] The fraction of total mechanical ventilation airflow that is imbalanced
   # @param a_ext [Double] Ratio of exterior envelope area to total envelope area for SFA/MF units
-  # @param unit_type [String] Type of dwelling unit (HXPML::ResidentialTypeXXX)
+  # @param unit_type [String] Type of dwelling unit (HPXML::ResidentialTypeXXX)
   # @param eri_version [String] Version of the ANSI/RESNET/ICC 301 Standard to use for equations/assumptions
   # @param hours_in_operation [Double] Hours/day that the fan is operating
   # @return [Double] Mechanical ventilation fan airflow rate (cfm)

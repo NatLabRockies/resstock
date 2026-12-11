@@ -322,11 +322,7 @@ module Geometry
         # create attic zone
         attic_zone = OpenStudio::Model::ThermalZone.new(model)
         attic_space.setThermalZone(attic_zone)
-        if attic_type == HPXML::AtticTypeVented
-          attic_space_name = HPXML::LocationAtticVented
-        elsif attic_type == HPXML::AtticTypeUnvented
-          attic_space_name = HPXML::LocationAtticUnvented
-        end
+        attic_space_name = HPXML::get_location_from_attic_type(attic_type)
         attic_zone.setName(attic_space_name)
       when HPXML::AtticTypeConditioned
         attic_space.setThermalZone(conditioned_zone)
@@ -344,12 +340,15 @@ module Geometry
     end
 
     # Foundation
+    if foundation_type.start_with? HPXML::FoundationTypeBellyAndWing
+      foundation_type = HPXML::FoundationTypeBellyAndWing
+    end
     if [HPXML::FoundationTypeCrawlspaceVented,
         HPXML::FoundationTypeCrawlspaceUnvented,
-        HPXML::FoundationTypeCrawlspaceConditioned,
         HPXML::FoundationTypeBasementUnconditioned,
         HPXML::FoundationTypeBasementConditioned,
-        HPXML::FoundationTypeAmbient].include?(foundation_type) || foundation_type.start_with?(HPXML::FoundationTypeBellyAndWing)
+        HPXML::FoundationTypeAmbient,
+        HPXML::FoundationTypeBellyAndWing].include?(foundation_type)
 
       z = -foundation_height
 
@@ -367,24 +366,7 @@ module Geometry
       foundation_space = OpenStudio::Model::Space::fromFloorPrint(foundation_polygon, foundation_height, model)
       foundation_space = foundation_space.get
       assign_indexes(model, footprint_polygon: foundation_polygon, space: foundation_space)
-      case foundation_type
-      when HPXML::FoundationTypeCrawlspaceVented
-        foundation_space_name = HPXML::LocationCrawlspaceVented
-      when HPXML::FoundationTypeCrawlspaceUnvented
-        foundation_space_name = HPXML::LocationCrawlspaceUnvented
-      when HPXML::FoundationTypeCrawlspaceConditioned
-        foundation_space_name = HPXML::LocationCrawlspaceConditioned
-      when HPXML::FoundationTypeBasementUnconditioned
-        foundation_space_name = HPXML::LocationBasementUnconditioned
-      when HPXML::FoundationTypeBasementConditioned
-        foundation_space_name = HPXML::LocationBasementConditioned
-      when HPXML::FoundationTypeAmbient
-        foundation_space_name = HPXML::LocationOutside
-      else
-        if foundation_type.start_with? HPXML::FoundationTypeBellyAndWing
-          foundation_space_name = HPXML::LocationManufacturedHomeUnderBelly
-        end
-      end
+      foundation_space_name = HPXML::get_location_from_foundation_type(foundation_type)
       foundation_zone.setName(foundation_space_name)
       foundation_space.setName(foundation_space_name)
       foundation_space_type = OpenStudio::Model::SpaceType.new(model)
@@ -804,21 +786,7 @@ module Geometry
 
       # create foundation zone
       foundation_zone = OpenStudio::Model::ThermalZone.new(model)
-
-      case foundation_type
-      when HPXML::FoundationTypeCrawlspaceVented
-        foundation_space_name = HPXML::LocationCrawlspaceVented
-      when HPXML::FoundationTypeCrawlspaceUnvented
-        foundation_space_name = HPXML::LocationCrawlspaceUnvented
-      when HPXML::FoundationTypeCrawlspaceConditioned
-        foundation_space_name = HPXML::LocationCrawlspaceConditioned
-      when HPXML::FoundationTypeBasementUnconditioned
-        foundation_space_name = HPXML::LocationBasementUnconditioned
-      when HPXML::FoundationTypeBasementConditioned
-        foundation_space_name = HPXML::LocationBasementConditioned
-      when HPXML::FoundationTypeAmbient
-        foundation_space_name = HPXML::LocationOutside
-      end
+      foundation_space_name = HPXML::get_location_from_foundation_type(foundation_type)
       foundation_zone.setName(foundation_space_name)
       foundation_space.setName(foundation_space_name)
       foundation_space_type = OpenStudio::Model::SpaceType.new(model)
@@ -886,11 +854,7 @@ module Geometry
         # create attic zone
         attic_zone = OpenStudio::Model::ThermalZone.new(model)
         attic_space.setThermalZone(attic_zone)
-        if attic_type == HPXML::AtticTypeVented
-          attic_space_name = HPXML::LocationAtticVented
-        elsif attic_type == HPXML::AtticTypeUnvented
-          attic_space_name = HPXML::LocationAtticUnvented
-        end
+        attic_space_name = HPXML::get_location_from_attic_type(attic_type)
         attic_zone.setName(attic_space_name)
       end
       attic_space.setName(attic_space_name)
@@ -1098,21 +1062,7 @@ module Geometry
 
       # create foundation zone
       foundation_zone = OpenStudio::Model::ThermalZone.new(model)
-
-      case foundation_type
-      when HPXML::FoundationTypeCrawlspaceVented
-        foundation_space_name = HPXML::LocationCrawlspaceVented
-      when HPXML::FoundationTypeCrawlspaceUnvented
-        foundation_space_name = HPXML::LocationCrawlspaceUnvented
-      when HPXML::FoundationTypeCrawlspaceConditioned
-        foundation_space_name = HPXML::LocationCrawlspaceConditioned
-      when HPXML::FoundationTypeBasementUnconditioned
-        foundation_space_name = HPXML::LocationBasementUnconditioned
-      when HPXML::FoundationTypeBasementConditioned
-        foundation_space_name = HPXML::LocationBasementConditioned
-      when HPXML::FoundationTypeAmbient
-        foundation_space_name = HPXML::LocationOutside
-      end
+      foundation_space_name = HPXML::get_location_from_foundation_type(foundation_type)
       foundation_zone.setName(foundation_space_name)
       foundation_space.setName(foundation_space_name)
       foundation_space_type = OpenStudio::Model::SpaceType.new(model)
@@ -1178,11 +1128,7 @@ module Geometry
         # create attic zone
         attic_zone = OpenStudio::Model::ThermalZone.new(model)
         attic_space.setThermalZone(attic_zone)
-        if attic_type == HPXML::AtticTypeVented
-          attic_space_name = HPXML::LocationAtticVented
-        elsif attic_type == HPXML::AtticTypeUnvented
-          attic_space_name = HPXML::LocationAtticUnvented
-        end
+        attic_space_name = HPXML::get_location_from_attic_type(attic_type)
         attic_zone.setName(attic_space_name)
       end
       attic_space.setName(attic_space_name)
@@ -2166,13 +2112,21 @@ module Geometry
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @return [Integer] the incremented Index value
   def self.indexer(model)
-    indexes = [0]
-    (model.getSpaces + model.getSurfaces + model.getSubSurfaces).each do |s|
-      next if !s.additionalProperties.getFeatureAsInteger('Index').is_initialized
+    # Index values are only ever assigned by this method, so after scanning the model once
+    # we can just increment a per-model counter rather than rescanning every object each time.
+    @index_counters ||= {}
+    model_key = model.getBuilding.handle.to_s
+    if @index_counters[model_key].nil?
+      indexes = [0]
+      (model.getSpaces + model.getSurfaces + model.getSubSurfaces).each do |s|
+        next if !s.additionalProperties.getFeatureAsInteger('Index').is_initialized
 
-      indexes << s.additionalProperties.getFeatureAsInteger('Index').get
+        indexes << s.additionalProperties.getFeatureAsInteger('Index').get
+      end
+      @index_counters[model_key] = indexes.max
     end
-    return indexes.max + 1
+    @index_counters[model_key] += 1
+    return @index_counters[model_key]
   end
 
   # Determine whether two OpenStudio surface objects share the same set of vertices.
@@ -2336,6 +2290,9 @@ module Geometry
       win_top = window_height + window_gap_y
     end
 
+    # Reference point for window placement; the same for every window on this wall
+    wall_origin = get_wall_window_origin(surface, facade)
+
     # Groups of two windows
     win_num = 0
     for i in (1..num_window_groups)
@@ -2347,17 +2304,34 @@ module Geometry
       if not ((i == num_window_groups) && (num_windows % 2 == 1))
         # Two windows in group
         win_num += 1
-        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx - window_width / 2.0 - window_gap_x / 2.0, win_center_y: group_cy, win_num: win_num, facade: facade)
+        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx - window_width / 2.0 - window_gap_x / 2.0, win_center_y: group_cy, win_num: win_num, facade: facade, wall_origin: wall_origin)
         win_num += 1
-        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx + window_width / 2.0 + window_gap_x / 2.0, win_center_y: group_cy, win_num: win_num, facade: facade)
+        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx + window_width / 2.0 + window_gap_x / 2.0, win_center_y: group_cy, win_num: win_num, facade: facade, wall_origin: wall_origin)
       else
         # One window in group
         win_num += 1
-        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx, win_center_y: group_cy, win_num: win_num, facade: facade)
+        add_window_to_wall(model, surface: surface, win_width: window_width, win_height: window_height, win_center_x: group_cx, win_center_y: group_cy, win_num: win_num, facade: facade, wall_origin: wall_origin)
       end
     end
 
     return true
+  end
+
+  # Returns the reference point (the wall's left edge x/y and bottom z) from which windows are positioned.
+  #
+  # @param surface [OpenStudio::Model::Surface] the wall of interest
+  # @param facade [String] front, back, left, or right
+  # @return [Array<Double>] x (ft), y (ft), and z (ft) of the reference point
+  def self.get_wall_window_origin(surface, facade)
+    if (facade == Constants::FacadeBack) || (facade == Constants::FacadeLeft)
+      leftx = get_surface_x_values(surfaceArray: [surface]).max
+      lefty = get_surface_y_values(surfaceArray: [surface]).max
+    else
+      leftx = get_surface_x_values(surfaceArray: [surface]).min
+      lefty = get_surface_y_values(surfaceArray: [surface]).min
+    end
+    bottomz = get_surface_z_values(surfaceArray: [surface]).min
+    return leftx, lefty, bottomz
   end
 
   # Adds a single window to the given wall with the specified location/size.
@@ -2370,9 +2344,10 @@ module Geometry
   # @param win_center_y [Double] y-position of the window's center (ft)
   # @param win_num [Integer] The window number for the current surface
   # @param facade [String] front, back, left, or right
+  # @param wall_origin [Array<Double>] x (ft), y (ft), and z (ft) reference point for the wall (see get_wall_window_origin)
   # @return [nil]
   def self.add_window_to_wall(model, surface:, win_width:, win_height:, win_center_x:, win_center_y:,
-                              win_num:, facade:)
+                              win_num:, facade:, wall_origin:)
     # Create window vertices in relative coordinates, ft
     upperleft = [win_center_x - win_width / 2.0, win_center_y + win_height / 2.0]
     upperright = [win_center_x + win_width / 2.0, win_center_y + win_height / 2.0]
@@ -2395,14 +2370,7 @@ module Geometry
       multx = 0
       multy = 1
     end
-    if (facade == Constants::FacadeBack) || (facade == Constants::FacadeLeft)
-      leftx = get_surface_x_values(surfaceArray: [surface]).max
-      lefty = get_surface_y_values(surfaceArray: [surface]).max
-    else
-      leftx = get_surface_x_values(surfaceArray: [surface]).min
-      lefty = get_surface_y_values(surfaceArray: [surface]).min
-    end
-    bottomz = get_surface_z_values(surfaceArray: [surface]).min
+    leftx, lefty, bottomz = wall_origin
     [upperleft, lowerleft, lowerright, upperright].each do |coord|
       newx = UnitConversions.convert(leftx + multx * coord[0], 'ft', 'm')
       newy = UnitConversions.convert(lefty + multy * coord[0], 'ft', 'm')

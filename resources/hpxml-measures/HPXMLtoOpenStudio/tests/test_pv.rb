@@ -36,31 +36,33 @@ class HPXMLtoOpenStudioPVTest < Minitest::Test
 
   def test_pv
     ['base-pv.xml',
-     'base-pv-inverters.xml'].each do |hpxml_name|
+     'base-pv-inverters.xml',
+     'base-pv-collector-area.xml',
+     'base-pv-number-of-panels.xml'].each do |hpxml_name|
       args_hash = {}
       args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, hpxml_name))
       model, _hpxml, hpxml_bldg = _test_measure(args_hash)
 
-      hpxml_bldg.pv_systems.each_with_index do |pv_system, i|
+      hpxml_bldg.pv_systems.each do |pv_system|
         generator, inverter = get_generator_inverter(model, pv_system.id)
 
         # Check PV
         assert_equal(pv_system.array_tilt, generator.tiltAngle)
         assert_equal(pv_system.array_azimuth, generator.azimuthAngle)
         assert_equal(pv_system.max_power_output, generator.dcSystemCapacity)
-        assert_equal(0.14, generator.systemLosses)
-        if i == 0
-          assert_equal('standard', generator.moduleType.downcase)
-        else
-          assert_equal('premium', generator.moduleType.downcase)
-        end
+        assert_equal(pv_system.system_losses_fraction, generator.systemLosses)
+        assert_equal(pv_system.module_type, generator.moduleType.downcase)
         assert_equal('FixedRoofMounted', generator.arrayType)
 
         # Check inverter
-        if hpxml_name == 'base-pv.xml'
-          assert_equal(0.96, inverter.inverterEfficiency)
+        if hpxml_bldg.inverters.size > 1
+          # weighted-average efficiency
+          sum_eff_x_power = hpxml_bldg.pv_systems.map { |pv| pv.inverter.inverter_efficiency * pv.max_power_output }.sum
+          sum_power = hpxml_bldg.pv_systems.map { |pv| pv.max_power_output }.sum
+          weighted_eff = sum_eff_x_power / sum_power
+          assert_in_delta(weighted_eff, inverter.inverterEfficiency, 0.001)
         else
-          assert_in_delta(0.955, inverter.inverterEfficiency, 0.001) # weighted-average efficiency
+          assert_equal(hpxml_bldg.inverters[0].inverter_efficiency, inverter.inverterEfficiency)
         end
       end
     end
@@ -120,16 +122,7 @@ class HPXMLtoOpenStudioPVTest < Minitest::Test
     assert_equal('Success', result.value.valueName)
 
     hpxml_defaults_path = File.join(File.dirname(__FILE__), 'in.xml')
-    if args_hash['hpxml_path'] == @tmp_hpxml_path
-      # Since there is a penalty to performing schema/schematron validation, we only do it for custom models
-      # Sample files already have their in.xml's checked in the workflow tests
-      schema_validator = @schema_validator
-      schematron_validator = @schematron_validator
-    else
-      schema_validator = nil
-      schematron_validator = nil
-    end
-    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: schema_validator, schematron_validator: schematron_validator)
+    hpxml = HPXML.new(hpxml_path: hpxml_defaults_path, schema_validator: @schema_validator, schematron_validator: @schematron_validator)
     if not hpxml.errors.empty?
       puts 'ERRORS:'
       hpxml.errors.each do |error|
