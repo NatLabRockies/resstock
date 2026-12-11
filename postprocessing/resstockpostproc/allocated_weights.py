@@ -1052,17 +1052,20 @@ def log_fallback_stages(allocated_df: pl.DataFrame) -> None:
 
 
 def report_allocation_misses(
-    misses: pl.DataFrame,
+    misses: pl.DataFrame | pl.LazyFrame,
     allocated_rows: int,
     by_stage: dict[str, int],
     output_dir: FsspecOutputDir | None = None,
     null_building_threshold: float = DEFAULT_NULL_BUILDING_THRESHOLD,
-) -> pl.DataFrame:
+) -> pl.DataFrame | pl.LazyFrame:
     """Report the catalogue rows the fallback ladder left without a building.
 
     Takes the misses and the counts rather than the whole allocation, so that a run allocating
-    one sampling region at a time can hand over the misses it accumulated without ever holding
-    the full allocation. check_allocation_misses is the whole-frame form of this.
+    one sampling region at a time never has to hold the full allocation.
+    check_allocation_misses is the whole-frame form of this. The misses may be a LazyFrame, as
+    create_allocated_weights passes them: a sample of few buildings leaves most of the
+    catalogue unmatched, too many rows to hold, so they are counted and written in streaming
+    passes instead.
 
     The threshold is applied to the residue left after the ladder, not to the rows that missed
     on the full keys, so it measures the stock that genuinely has nothing to stand in for it.
@@ -1070,7 +1073,7 @@ def report_allocation_misses(
     inspect even when the run is rejected, each carrying the fallback_stage it reached.
 
     Args:
-        misses: The unallocated rows, carrying a fallback_stage column
+        misses: The unallocated rows, carrying a fallback_stage column, in or out of memory
         allocated_rows: Total rows allocated, the denominator for the miss fraction
         by_stage: Row count per fallback stage across the whole allocation
         output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem, or
@@ -1078,16 +1081,19 @@ def report_allocation_misses(
         null_building_threshold: Fraction of unallocated rows tolerated before raising
 
     Returns:
-        The unallocated rows
+        The unallocated rows, as passed in
 
     Raises:
         ValueError: If the unallocated fraction exceeds null_building_threshold
     """
 
-    miss_fraction = misses.height / allocated_rows if allocated_rows else 0.0
-    by_status = dict(misses.group_by("in.vacancy_status").len().iter_rows())
+    by_status = dict(
+        misses.lazy().group_by("in.vacancy_status").len().collect(engine="streaming").iter_rows()
+    )
+    miss_rows = sum(by_status.values())
+    miss_fraction = miss_rows / allocated_rows if allocated_rows else 0.0
     logger.info(
-        f"{misses.height} of {allocated_rows} rows ({miss_fraction:.4%}) found no "
+        f"{miss_rows} of {allocated_rows} rows ({miss_fraction:.4%}) found no "
         f"matching building after the fallback ladder. By vacancy status: {by_status}. "
         f"Rows by stage: {by_stage}"
     )
@@ -1096,9 +1102,12 @@ def report_allocation_misses(
         write_parquet_file(output_dir, misses, "allocation_miss_report.parquet")
 
     if miss_fraction > null_building_threshold:
-        missing_regions = misses.select("in.sampling_region_id").unique()
+        missing_regions = (
+            misses.lazy().select("in.sampling_region_id").unique().sort("in.sampling_region_id")
+            .collect(engine="streaming")
+        )
         raise ValueError(
-            f"\n{misses.height} rows ({miss_fraction:.4%}) found no matching building even "
+            f"\n{miss_rows} rows ({miss_fraction:.4%}) found no matching building even "
             f"after releasing vintage and federal poverty level, above the "
             f"{null_building_threshold:.4%} threshold.\n"
             f"By vacancy status: {by_status}.\n"
@@ -1363,10 +1372,9 @@ def create_allocated_weights(
         bs_df, staged_region_ids(output_dir, partition_dir), sampling_region_version
     )
 
-    # Allocate one sampling region at a time, keeping only the misses and the counts
+    # Allocate one sampling region at a time, keeping only the counts
     logger.info(f"Allocating buildings to geographical units by sampling region (seed={seed})")
     tstart = datetime.datetime.now()
-    miss_frames = []
     allocated_rows = 0
     by_stage = dict.fromkeys(FALLBACK_STAGES, 0)
     for region_id, region_partition in iter_sampling_region_partitions(output_dir, partition_dir):
@@ -1381,11 +1389,11 @@ def create_allocated_weights(
         )
         del geo_df, bs_region_df
 
-        # Accumulate what the miss report needs, which is far smaller than the allocation
+        # Accumulate the counts the miss report needs. The misses themselves are not kept: they
+        # are written out with the rest of the region below, and read back from there.
         allocated_rows += allocated_df.height
         for stage, count in stage_counts(allocated_df).items():
             by_stage[stage] += count
-        miss_frames.append(allocated_df.filter(pl.col("bldg_id").is_null()))
 
         # Add weight column (each row represents one housing unit) and write this region out
         allocated_df = allocated_df.with_columns(pl.lit(1).alias("weight"))
@@ -1405,9 +1413,12 @@ def create_allocated_weights(
         share = count / allocated_rows if allocated_rows else 0.0
         logger.info(f"Fallback stage {stage}: {count} rows ({share:.4%})")
 
-    # Surface catalogue rows that matched no building. Raises if too many did.
+    # Surface catalogue rows that matched no building. Raises if too many did. The misses are
+    # streamed back out of the allocated weights cache rather than collected region by region:
+    # a sample of few buildings, such as CI's, leaves nearly the whole catalogue unmatched.
+    misses = get_cached_allocated_weights(output_dir).filter(pl.col("bldg_id").is_null()).drop("weight")
     report_allocation_misses(
-        pl.concat(miss_frames, how="vertical"),
+        misses,
         allocated_rows,
         reached,
         output_dir,

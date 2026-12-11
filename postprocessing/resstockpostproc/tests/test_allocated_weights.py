@@ -21,6 +21,7 @@ from resstockpostproc.allocated_weights import (
     check_allocation_misses,
     check_partitioned_row_count,
     coerce_vacant_join_keys,
+    create_allocated_weights,
     get_cached_allocated_weights,
     iter_sampling_region_partitions,
     load_sampling_regions,
@@ -481,6 +482,50 @@ def test_catalogue_staged_over_several_passes_matches_one_pass(tmp_path):
     assert staged[one_pass_path].keys() == staged[several_passes_path].keys() == {"7", "12", "101"}
     for region, df in staged[one_pass_path].items():
         assert df.equals(staged[several_passes_path][region])
+
+
+def write_region_7_simulation_outputs(output_path) -> str:
+    """Write simulation outputs whose two buildings both sit in sampling region 7."""
+
+    path = output_path / "simulation_outputs.parquet"
+    pl.DataFrame(
+        {
+            "bldg_id": [1, 2],
+            "in.sampling_region_id": "7",
+            "in.tenure": "Owner",
+            "in.vacancy_status": "Occupied",
+            "in.geometry_building_type_recs": "Single-Family Detached",
+            "in.vintage": "1980s",
+            "in.heating_fuel": "Natural Gas",
+            "in.federal_poverty_level": "400%+",
+        }
+    ).write_parquet(path)
+
+    return str(path)
+
+
+def test_the_miss_report_is_read_back_from_the_allocated_weights(tmp_path):
+    write_catalogue_files(tmp_path)
+    sim_outs = write_region_7_simulation_outputs(tmp_path)
+    kwargs = {"catalogue_file_version": "test", "sampling_region_version": "test"}
+
+    # Regions 12 and 101 have no buildings, so their 6 of the 12 catalogue rows go unmatched
+    create_allocated_weights(sim_outs, str(tmp_path), null_building_threshold=0.6, **kwargs)
+
+    allocated = get_cached_allocated_weights(setup_fsspec_filesystem(str(tmp_path))).collect()
+    report = pl.read_parquet(tmp_path / "allocation_miss_report.parquet")
+    assert report.height == 6
+    assert report["bldg_id"].null_count() == 6
+    assert set(report["in.sampling_region_id"].unique().to_list()) == {"12", "101"}
+    assert report["fallback_stage"].unique().to_list() == ["unmatched"]
+    # The report has the allocation's columns, less the weight the cache adds
+    assert report.columns == [col for col in allocated.columns if col != "weight"]
+
+    # Above the threshold the run is rejected, with the report still written to explain why
+    (tmp_path / "allocation_miss_report.parquet").unlink()
+    with pytest.raises(ValueError, match=r"Affected sampling regions: \['101', '12'\]"):
+        create_allocated_weights(sim_outs, str(tmp_path), null_building_threshold=0.4, **kwargs)
+    assert pl.read_parquet(tmp_path / "allocation_miss_report.parquet").height == 6
 
 
 def test_cell_keyed_sampling_regions_join_on_county_and_puma_and_skip_cec(tmp_path):
