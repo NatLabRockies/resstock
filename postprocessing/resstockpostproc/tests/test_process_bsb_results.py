@@ -1,6 +1,7 @@
 """Tests for the export_metadata_and_annual_results entry point contract (Phase A)."""
 
 import json
+import logging
 import re
 
 import polars as pl
@@ -9,6 +10,7 @@ import pytest
 from resstockpostproc.allocated_weights import allocate_buildings_to_geography
 from resstockpostproc.process_bsb_results import (
     RESULTS_FILE_GLOB,
+    ensure_progress_logging,
     export_metadata_and_annual_results,
     parse_upgrade_id,
 )
@@ -268,3 +270,41 @@ def test_get_upgrade_rename_dict_explicit_path_missing_raises(tmp_path):
 def test_get_upgrade_rename_dict_default_missing_returns_empty(tmp_path):
     raw_results_dir = setup_fsspec_filesystem(str(tmp_path))
     assert get_upgrade_rename_dict(raw_results_dir) == {}
+
+
+@pytest.fixture
+def clean_logging():
+    """Restore the resstockpostproc and root loggers after a test that configures them."""
+
+    pkg_logger, root = logging.getLogger("resstockpostproc"), logging.getLogger()
+    saved = (list(pkg_logger.handlers), pkg_logger.level, root.level)
+    pkg_logger.handlers.clear()
+    pkg_logger.setLevel(logging.NOTSET)
+    yield pkg_logger, root
+    pkg_logger.handlers[:] = saved[0]
+    pkg_logger.setLevel(saved[1])
+    root.setLevel(saved[2])
+
+
+def test_progress_messages_are_shown_when_logging_is_left_unconfigured(clean_logging, capsys):
+    pkg_logger, root = clean_logging
+    # As under buildstockbatch: nothing configures resstockpostproc, and the root drops INFO
+    root.setLevel(logging.WARNING)
+
+    ensure_progress_logging()
+    ensure_progress_logging()  # a second publication in the same process adds no second handler
+
+    assert len(pkg_logger.handlers) == 1
+    logging.getLogger("resstockpostproc.allocated_weights").info("Staging pass 1 of 14")
+    out = capsys.readouterr().out
+    assert out.startswith("INFO:")
+    assert out.rstrip().endswith(":resstockpostproc.allocated_weights:Staging pass 1 of 14")
+
+
+def test_a_caller_that_already_shows_info_keeps_its_own_logging(clean_logging):
+    pkg_logger, root = clean_logging
+    root.setLevel(logging.INFO)
+
+    ensure_progress_logging()
+
+    assert pkg_logger.handlers == []

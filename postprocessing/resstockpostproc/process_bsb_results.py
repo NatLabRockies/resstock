@@ -13,6 +13,7 @@ searched, so other parquet files under the directory (timeseries partitions in p
 """
 
 import re
+import sys
 import logging
 import polars as pl
 from pathlib import Path
@@ -55,6 +56,32 @@ RESULTS_SEARCH_DIRS = ("baseline", "upgrades", "upgrades/upgrade=*", "")
 # file -- "group0.parquet" contains the substring "up0", and "group00.parquet" contains
 # "up00". Also accepts the results_upgradeXX.parquet spelling.
 RESULTS_FILE_RE = re.compile(r"^results_up(?:grade)?(\d+)\.parquet$", re.IGNORECASE)
+
+
+# Format of the progress messages ensure_progress_logging() shows, the same as buildstockbatch's own
+PROGRESS_LOG_FORMAT = "%(levelname)s:%(asctime)s:%(name)s:%(message)s"
+
+
+def ensure_progress_logging() -> None:
+    """Show resstockpostproc's INFO messages when nothing has configured logging to show them.
+
+    The publication reports its progress (staging passes, sampling regions allocated, states
+    exported, and how long each step took) through loggers under resstockpostproc at INFO.
+    buildstockbatch configures logging for its own loggers only, so when it calls
+    export_metadata_and_annual_results those messages fall through to the root logger, which
+    drops anything below WARNING, and a run of hours logs nothing after the simulation outputs
+    are processed. This gives the resstockpostproc logger a handler of its own in that case
+    only: a caller that already shows INFO for resstockpostproc, or that has given it a
+    handler, keeps its own configuration.
+    """
+
+    pkg_logger = logging.getLogger("resstockpostproc")
+    if pkg_logger.handlers or pkg_logger.getEffectiveLevel() <= logging.INFO:
+        return
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter(PROGRESS_LOG_FORMAT, datefmt="%Y-%m-%d %H:%M:%S"))
+    pkg_logger.addHandler(handler)
+    pkg_logger.setLevel(logging.INFO)
 
 
 def parse_upgrade_id(file_path: str) -> int | None:
@@ -113,6 +140,8 @@ def export_metadata_and_annual_results(raw_results_dir: str,
             the sample was drawn with, or the sampler segments on one set of region ids
             while the allocator joins on another and almost every row misses.
     """
+    ensure_progress_logging()
+
     if sampler_type not in SUPPORTED_SAMPLER_TYPES:
         raise ValueError(f"Unsupported sampler_type {sampler_type!r}; expected one of {SUPPORTED_SAMPLER_TYPES}")
     if baseline_file is None and upgrade_files is not None:
