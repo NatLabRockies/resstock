@@ -68,6 +68,8 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
     # the join onto the simulation outputs would silently drop them anyway (one row per state
     # once aggregated). Dropping them here keeps the export's row-count check meaningful.
     # create_allocated_weights() reports how many there are and writes allocation_miss_report.parquet.
+    # create_allocated_weights_plus_util_bills_for_upgrade() already leaves them out of its cache;
+    # this keeps any other allocated weights passed in to the same rule.
     alloc_wts = alloc_wts.filter(pl.col("bldg_id").is_not_null())
 
     # Get names of geography columns to group by

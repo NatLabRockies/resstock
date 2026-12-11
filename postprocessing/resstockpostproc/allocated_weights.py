@@ -1756,7 +1756,7 @@ def check_allocated_pairs_are_covered(
 
     Checked on the distinct building/key pairs, a narrow pass, before the wide write starts.
     Catalogue rows the fallback ladder could not fill carry no bldg_id (see UNMATCHED_STAGE)
-    and so have no building to take values from; they pass through with nulls.
+    and so have no building to take values from; they are not checked.
 
     Args:
         alloc_wts: The allocated weights, carrying bldg_id and key_col
@@ -1976,6 +1976,11 @@ def create_allocated_weights_plus_util_bills_for_upgrade(
     nor its largest regions can be joined in a single pass. Every join is a left join of a
     housing unit's own row, so where the slices fall does not change the result.
 
+    Allocated rows with no building (catalogue rows the fallback ladder could not fill) are left
+    out of the cache: they have no bills, emissions or simulation outputs, and the export would
+    drop them anyway. A slice, or a whole sampling region, with no building in it writes no files,
+    so slice numbers in the file names can skip.
+
     A run without per-state bill columns (no "Sampling Region" bill scenario) is cached without
     bills, with a warning, so the rest of the export can still run.
 
@@ -2008,8 +2013,30 @@ def create_allocated_weights_plus_util_bills_for_upgrade(
     # around 18 GB in memory. Only narrow passes are made over the whole of it, for the checks;
     # the joins are done one sampling region at a time below. The upgrade id is not added as a
     # column, it is read back off the upgrade= directory.
-    alloc_wts = get_cached_allocated_weights(output_dir)
+    #
+    # Catalogue rows the fallback ladder could not fill (see UNMATCHED_STAGE) carry no bldg_id,
+    # so there are no bills, emissions or simulation outputs to give them, and the export drops
+    # them before publishing anything (aggregate_allocated_weights_to_geography). They are left
+    # out of this cache, and out of the checks below, rather than joined and written for every
+    # upgrade only to be dropped: a sample of few buildings, such as CI's, leaves nearly the
+    # whole catalogue unmatched. allocation_miss_report.parquet still lists them.
+    all_alloc_wts = get_cached_allocated_weights(output_dir)
+    alloc_wts = all_alloc_wts.filter(pl.col("bldg_id").is_not_null())
     alloc_schema = alloc_wts.collect_schema()
+    row_counts = all_alloc_wts.select(
+        pl.len().alias("all"), pl.col("bldg_id").is_not_null().sum().alias("matched")
+    ).collect(engine="streaming").row(0, named=True)
+    matched_rows = row_counts["matched"]
+    if matched_rows == 0:
+        raise ValueError(
+            f"None of the {row_counts['all']:,} allocated rows has a building, so there is nothing to publish "
+            f"for upgrade {upgrade_id}; see allocation_miss_report.parquet"
+        )
+    if matched_rows < row_counts["all"]:
+        logger.info(
+            f"Leaving {row_counts['all'] - matched_rows:,} of {row_counts['all']:,} allocated rows with no "
+            "building out of the allocated weights plus bills"
+        )
 
     # Unpivot the per-state bill columns to one row per building and state. Small enough to
     # collect: one row per building per state in its sampling region.
@@ -2089,7 +2116,10 @@ def create_allocated_weights_plus_util_bills_for_upgrade(
         )
         region_rows = region_scan.select(pl.len()).collect().item()
         for slice_num, offset in enumerate(range(0, region_rows, rows_per_slice)):
-            slice_wts = region_scan.slice(offset, rows_per_slice)
+            # Sliced before the rows with no building are filtered out, so the slice is pushed
+            # into the parquet scan and reads only its own row groups; filtered first, every
+            # slice would read the region from its start. A slice left empty writes no files.
+            slice_wts = region_scan.slice(offset, rows_per_slice).filter(pl.col("bldg_id").is_not_null())
             if bills is not None:
                 # The allocated state's bills onto each housing unit
                 slice_wts = slice_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
@@ -2111,11 +2141,12 @@ def create_allocated_weights_plus_util_bills_for_upgrade(
             )
         if i % 20 == 0 or i == len(files_by_region):
             logger.info(f"Cached allocated weights plus bills for {i} of {len(files_by_region)} sampling regions")
-    # Every join above is a left join on a unique key, so the cache holds one row per allocated row
+    # Every join above is a left join on a unique key, so the cache holds one row per allocated
+    # row that has a building
     check_partitioned_row_count(
         output_dir,
         f"{alloc_wts_bills_dir}/*/*.parquet",
-        alloc_wts.select(pl.len()).collect().item(),
+        matched_rows,
         f"allocated weights plus bills for upgrade {upgrade_id}",
     )
     logger.info(

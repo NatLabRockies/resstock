@@ -862,29 +862,82 @@ def test_a_run_without_state_bills_is_cached_without_them(tmp_path, caplog):
     assert set(plus_bills.columns) == set(make_state_allocation().columns) | {"state", "upgrade"}
 
 
-def test_unmatched_housing_units_pass_through_with_null_bills(tmp_path):
-    output_dir = setup_fsspec_filesystem(str(tmp_path))
-    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
-    # A catalogue row the fallback ladder could not fill has no building, so nothing to bill
-    unmatched = pl.DataFrame(
+def make_unmatched_rows(states: list[str], region_id: str = "9") -> pl.DataFrame:
+    """Catalogue rows the fallback ladder could not fill: no building, so nothing to bill."""
+    return pl.DataFrame(
         {
-            "bldg_id": [None],
-            "weight": [1],
-            "in.state": ["AK"],
-            "in.nhgis_tract_gisjoin": ["G0200130000200"],
-            "in.sampling_region_id": ["9"],
+            "bldg_id": [None] * len(states),
+            "weight": [1] * len(states),
+            "in.state": states,
+            "in.nhgis_tract_gisjoin": [f"G0200130000{200 + i}" for i in range(len(states))],
+            "in.sampling_region_id": [region_id] * len(states),
             "in.tenure": "Owner",
         }
     ).cast({"bldg_id": pl.Int64})
-    write_allocated_weights(output_dir, pl.concat([make_state_allocation(), unmatched]))
 
-    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+
+def test_unmatched_housing_units_are_left_out_of_the_bills_cache(tmp_path, caplog):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, pl.concat([make_state_allocation(), make_unmatched_rows(["AK"])]))
+
+    with caplog.at_level("INFO"):
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
     plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect()
 
-    assert plus_bills.height == 5
-    assert plus_bills.filter(pl.col(_bill_col(None, "total")).is_null()).select(["bldg_id", "in.state"]).rows() == [
-        (None, "AK")
+    assert "Leaving 1 of 5 allocated rows with no building" in caplog.text
+    assert plus_bills.height == 4
+    assert plus_bills["bldg_id"].null_count() == 0
+    assert plus_bills[_bill_col(None, "total")].null_count() == 0
+
+
+def test_a_region_with_no_matched_housing_units_writes_no_files(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    # Region 8 is wholly unmatched, and in a state no building was billed under
+    write_allocated_weights(
+        output_dir, pl.concat([make_state_allocation(), make_unmatched_rows(["OR", "OR"], region_id="8")])
+    )
+
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+
+    assert get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect().height == 4
+    state_dirs = sorted(p.name for p in (tmp_path / "cached_allocated_weights_plus_bills/upgrade=1").iterdir())
+    assert state_dirs == ["state=AK", "state=WA"]
+    assert not any("region8" in p.name for p in tmp_path.rglob("*plus_bills*.parquet"))
+
+
+def test_a_slice_with_no_matched_housing_units_writes_no_files(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    # Region 9's unmatched rows sit between its matched ones, so with one row per slice, slices
+    # 1 and 2 hold no building, and the slices either side of them do
+    allocation = make_state_allocation()
+    write_allocated_weights(
+        output_dir, pl.concat([allocation.head(1), make_unmatched_rows(["WA", "WA"]), allocation.tail(3)])
+    )
+
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1, rows_per_slice=1)
+    plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect()
+
+    assert sorted(plus_bills["in.nhgis_tract_gisjoin"].to_list()) == sorted(allocation["in.nhgis_tract_gisjoin"].to_list())
+    files = sorted(p.name for p in tmp_path.rglob("*plus_bills*.parquet"))
+    assert files == [
+        "cached_allocated_weights_plus_bills_upgrade1_AK_region9.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice3.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice4.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice5.parquet",
     ]
+
+
+def test_an_allocation_with_no_matched_housing_units_raises(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, make_unmatched_rows(["AK", "WA"]))
+
+    with pytest.raises(ValueError, match="None of the 2 allocated rows has a building"):
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+    assert not (tmp_path / "cached_allocated_weights_plus_bills").exists()
 
 
 def _emissions_col(region: str | None, fuel: str = "electricity", reduction: bool = False) -> str:
