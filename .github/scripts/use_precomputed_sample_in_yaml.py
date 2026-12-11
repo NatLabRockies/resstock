@@ -18,6 +18,13 @@ production run, CI publishes in a separate buildstock_local --publishannualonly 
 that flag and starts no dask cluster, so the publication does not compete with the cluster for
 memory. buildstockbatch publishes a precomputed sample as stratified, allocating its buildings to
 the housing unit catalogue, so the flat weight above is not the published one.
+
+It also sets postprocessing:publication:null_building_threshold to 1. The committed threshold
+rejects a publication in which more than a small fraction of the catalogue finds no building,
+which suits a production sample. The minimal buildstock has only a few dozen buildings, so most
+of the catalogue finds none, and CI would always be rejected. With the threshold at 1 the
+publication still writes allocation_miss_report.parquet and logs the miss fraction, but goes on
+to publish.
 """
 
 import sys
@@ -32,9 +39,13 @@ with open(file_path, "r") as f:
 old_type = data["sampler"]["type"]
 data["sampler"] = {"type": "precomputed", "args": {"sample_file": sample_file}}
 data.setdefault("baseline", {})["n_buildings_represented"] = n_buildings_represented
+publication = data.setdefault("postprocessing", {}).setdefault("publication", {})
+old_threshold = publication.get("null_building_threshold")
+publication["null_building_threshold"] = 1
 print(
     f"Replaced the {old_type} sampler in {file_path} with precomputed {sample_file} and "
-    f"n_buildings_represented {n_buildings_represented}"
+    f"n_buildings_represented {n_buildings_represented}, and null_building_threshold "
+    f"{old_threshold} with 1"
 )
 
 with open(file_path, "w") as f:

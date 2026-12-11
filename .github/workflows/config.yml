@@ -671,7 +671,8 @@ jobs:
           # The committed YAML uses the stratified sampler for production runs. CI runs the
           # minimal buildstock from sdr-options-analysis instead, with ACS 2021 5-year B25001
           # (no territories) as the flat weight total. publish_annual_results stays off: the next
-          # step publishes separately, as a production run does.
+          # step publishes separately, as a production run does. null_building_threshold goes to 1,
+          # since a few dozen buildings leave most of the catalogue with no building to allocate.
           python .github/scripts/use_precomputed_sample_in_yaml.py project_national/sdr_upgrades_amy2018.yml resources/sdr_minimal_buildstock.csv 139647020
 
           EXTRA_ARGS=""
