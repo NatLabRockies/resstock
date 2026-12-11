@@ -745,6 +745,32 @@ def test_allocated_weights_plus_bills_carry_the_allocated_states_bills(tmp_path)
     ]
 
 
+def test_a_region_joined_in_slices_matches_one_joined_whole(tmp_path):
+    cached = {}
+    for rows_per_slice in (1_000, 1):
+        path = tmp_path / f"slice{rows_per_slice}"
+        path.mkdir()
+        output_dir = setup_fsspec_filesystem(str(path))
+        write_cached_sim_outs(path, make_state_bills_sim_outs())
+        write_allocated_weights(output_dir, make_state_allocation())
+
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1, rows_per_slice=rows_per_slice)
+        cached[rows_per_slice] = (
+            get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+            .collect()
+            .sort("in.nhgis_tract_gisjoin")
+        )
+
+    # One row per slice: the first slice keeps the unsliced name, the rest are numbered
+    wa_dir = tmp_path / "slice1/cached_allocated_weights_plus_bills/upgrade=1/state=WA"
+    wa_files = sorted(p.name for p in wa_dir.iterdir())
+    assert wa_files == [
+        f"cached_allocated_weights_plus_bills_upgrade1_WA_region9{suffix}.parquet"
+        for suffix in ("_slice1", "_slice2", "_slice3")
+    ]
+    assert cached[1].equals(cached[1_000].select(cached[1].columns))
+
+
 def split_every_partition_row_by_row(monkeypatch) -> None:
     """Make pl.PartitionBy start a new file for every row, as it does for a partition over 4 GiB."""
 

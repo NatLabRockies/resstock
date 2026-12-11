@@ -1469,6 +1469,12 @@ STATE_BILL_COL_PATTERN = re.compile(r"^out\.utility_bills\.([a-z]{2})_(.+\.\.usd
 # partitioned by upgrade and then by state
 ALLOCATED_WEIGHTS_PLUS_BILLS_DIR = "cached_allocated_weights_plus_bills"
 
+# Most housing units joined to their bills, emissions and income at once. The join holds about
+# as much memory as it outputs, so in a synthetic test with 18 bill and 130 emissions columns,
+# the largest v7 sampling region (5.9M housing units) peaked near 11 GB joined whole and near
+# 5.5 GB joined this many rows at a time, which bounds it whatever the size of the region.
+BILLS_JOIN_ROWS_PER_SLICE = 1_000_000
+
 
 def state_utility_bill_columns(columns: Sequence[str]) -> dict[str, dict[str, str]]:
     """Group the per-state utility bill columns of the simulation outputs by state.
@@ -1933,7 +1939,9 @@ def load_represented_income_truth_files(output_dir: FsspecOutputDir) -> tuple[pl
     return check_household_income(tables[0]), check_county_income_limits(tables[1])
 
 
-def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id) -> None:
+def create_allocated_weights_plus_util_bills_for_upgrade(
+    output_dir, upgrade_id, rows_per_slice: int = BILLS_JOIN_ROWS_PER_SLICE
+) -> None:
     """Cache the allocated weights joined with the utility bills of each housing unit's allocated state.
 
     Each building is simulated in only one location, so its energy consumption is the same
@@ -1961,10 +1969,12 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     The result is cached under cached_allocated_weights_plus_bills/upgrade=<id>/state=<ST>/ and
     read back with get_allocated_weights_plus_util_bills_for_upgrade(), which recovers upgrade
     and state from the directory names so the export can read one state at a time. Each state
-    directory holds a file per sampling region, as the cache is written one sampling region at a
-    time: polars' streaming join holds about as much memory as it outputs (around 1 GB per
-    million rows with the emissions joined on), so the whole allocation, at one row per housing
-    unit, cannot be joined in a single pass.
+    directory holds a file per sampling region, and one more for each further slice of a
+    region over rows_per_slice housing units, as the cache is written a slice of one sampling
+    region at a time: polars' streaming join holds about as much memory as it outputs (see
+    BILLS_JOIN_ROWS_PER_SLICE), so neither the whole allocation, at one row per housing unit,
+    nor its largest regions can be joined in a single pass. Every join is a left join of a
+    housing unit's own row, so where the slices fall does not change the result.
 
     A run without per-state bill columns (no "Sampling Region" bill scenario) is cached without
     bills, with a warning, so the rest of the export can still run.
@@ -1980,6 +1990,7 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     Args:
         output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem
         upgrade_id: The upgrade whose simulation outputs supply the bills and emissions
+        rows_per_slice: Most housing units joined at once
 
     Raises:
         ValueError: If a housing unit was allocated to a state its building was not billed under,
@@ -2052,12 +2063,13 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     # The upgrade and state columns are recovered from the directory names on read.
     logger.info(f"Caching allocated weights plus bills for upgrade {upgrade_id} to: {alloc_wts_bills_dir}")
 
-    def state_file_path(region_id: str, args) -> str:
+    def state_file_path(region_id: str, slice_num: int, args) -> str:
         state_abbv = args.partition_keys.row(0)[0]
+        slice_suffix = "" if slice_num == 0 else f"_slice{slice_num}"
         return (
             f"state={state_abbv}/"
             f"cached_allocated_weights_plus_bills_upgrade{upgrade_id}_{state_abbv}_region{region_id}"
-            f"{_file_index_suffix(args.index_in_partition)}.parquet"
+            f"{slice_suffix}{_file_index_suffix(args.index_in_partition)}.parquet"
         )
 
     # A state can be written as several files, so files left by an earlier write would be read
@@ -2067,32 +2079,36 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
         output_dir["fs"].rm(alloc_wts_bills_dir, recursive=True)
         output_dir["fs"].invalidate_cache()
 
-    # One sampling region at a time, so only that region's rows are joined and held at once.
-    # A region can span states, so each is still partitioned by state.
+    # One sampling region at a time, and a large region in slices of rows_per_slice housing
+    # units, so only that many rows are joined and held at once. A region can span states, so
+    # each slice is still partitioned by state.
     files_by_region = _allocated_weights_files_by_region(output_dir)
     for i, (region_id, region_files) in enumerate(sorted(files_by_region.items()), start=1):
-        region_wts = pl.scan_parquet(
+        region_scan = pl.scan_parquet(
             region_files, hive_partitioning=False, storage_options=output_dir["storage_options"]
         )
-        if bills is not None:
-            # The allocated state's bills onto each housing unit
-            region_wts = region_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
-        if emissions is not None:
-            region_wts = join_gea_region_emissions(region_wts, emissions)
-        if household_income is not None:
-            region_wts = add_represented_income(region_wts, household_income, county_income_limits)
+        region_rows = region_scan.select(pl.len()).collect().item()
+        for slice_num, offset in enumerate(range(0, region_rows, rows_per_slice)):
+            slice_wts = region_scan.slice(offset, rows_per_slice)
+            if bills is not None:
+                # The allocated state's bills onto each housing unit
+                slice_wts = slice_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
+            if emissions is not None:
+                slice_wts = join_gea_region_emissions(slice_wts, emissions)
+            if household_income is not None:
+                slice_wts = add_represented_income(slice_wts, household_income, county_income_limits)
 
-        region_wts.sink_parquet(
-            pl.PartitionBy(
-                f"{alloc_wts_bills_dir}/",
-                key="in.state",
-                include_key=True,
-                file_path_provider=partial(state_file_path, region_id),
-            ),
-            compression="zstd",
-            storage_options=output_dir["storage_options"],
-            mkdir=True,
-        )
+            slice_wts.sink_parquet(
+                pl.PartitionBy(
+                    f"{alloc_wts_bills_dir}/",
+                    key="in.state",
+                    include_key=True,
+                    file_path_provider=partial(state_file_path, region_id, slice_num),
+                ),
+                compression="zstd",
+                storage_options=output_dir["storage_options"],
+                mkdir=True,
+            )
         if i % 20 == 0 or i == len(files_by_region):
             logger.info(f"Cached allocated weights plus bills for {i} of {len(files_by_region)} sampling regions")
     # Every join above is a left join on a unique key, so the cache holds one row per allocated row
