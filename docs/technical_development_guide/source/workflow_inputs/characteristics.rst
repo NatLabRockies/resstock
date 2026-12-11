@@ -30537,6 +30537,28 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 1.0
      - 
      - 
+   * - ``hvac_heat_pump_temperatures_compressor_lockout``
+     - -10
+     - -10
+     - -10
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - 
+     - -15
+     - -15
+     - 
+     - 
+     - 
    * - ``hvac_heat_pump_backup_type``
      - integrated
      - integrated
@@ -30672,6 +30694,9 @@ Properties
    * - ``hvac_heat_pump_cooling_load_served_fraction``
      - 
      - Fraction of load served by the HVAC system.
+   * - ``hvac_heat_pump_temperatures_compressor_lockout``
+     - F
+     - The temperature below which the heat pump compressor is disabled. Applies to all heat pump types other than Geothermal HPs.
    * - ``hvac_heat_pump_backup_type``
      - 
      - The backup type. Use 'integrated' to represent e.g. built-in electric strip heat or dual-fuel integrated furnace. Use 'separate' to represent e.g. electric baseboard or boiler (based on Heating System 2).
