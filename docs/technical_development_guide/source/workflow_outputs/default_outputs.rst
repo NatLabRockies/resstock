@@ -36,6 +36,13 @@ Electric Panel Outputs
 Electric panel breaker space counts are available as listed below.
 End use categories (e.g., Heating, Cooling, Hot Water) report occupied spaces for dedicated circuits except for Other which reports otherwise uncategorized or shared circuits.
 
+For multifamily and manufactured homes, baseline panel capacity and available breaker spaces are sampled from dwelling-type-specific probability tables.
+Manufactured-home capacity bins use representative ratings of 50 A for ``<100``, 100 A for ``100``, 125 A for ``101-199``, and 200 A for ``200+``.
+Multifamily capacity bins use 40 A for ``<60``, 60 A for ``60``, 70 A for ``70-90``, 100 A for ``100``, 125 A for ``110-125``, and 200 A for ``150+``.
+These provisional values are unweighted survey medians, not engineering panel-sizing recommendations, and do not depend on heating fuel, floor area, or vintage.
+Single-family detached and attached capacity conversions remain unchanged.
+The breaker-space tables combine 31 or more spaces into one bin, which is represented as 31 spaces.
+
 Electric panel loads, as well as calculated total loads and capacities for each calculation type, are available as listed below.
 In the table below, "<type>" refers to the calculation type (e.g., 2023 NEC 220.83).
 Calculation types "2023 Existing Dwelling Load-Based" and "2023 Existing Dwelling Meter-Based" are shown as "2023_existing_dwelling_load_based" and "2023_existing_dwelling_meter_based", respectively.

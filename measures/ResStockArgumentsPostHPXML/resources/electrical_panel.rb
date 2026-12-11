@@ -7,6 +7,7 @@ class ElectricalPanelSampler
   def initialize(runner, hpxml_bldg, args)
     @runner = runner
     @prng = Random.new(Integer(args[:building_id])) # initialize a random number generator
+    @hpxml_bldg = hpxml_bldg
 
     @unit_type = hpxml_bldg.building_construction.residential_facility_type
     @num_units = hpxml_bldg.building_construction.number_of_units_in_building
@@ -50,16 +51,31 @@ class ElectricalPanelSampler
 
   def sample_rated_capacity_bin(rated_capacity_map)
     if @unit_type == HPXML::ResidentialTypeApartment
-      geometry_unit_cfa_bin_simp = simplify_geometry_unit_cfa_bin()
-      vintage_simp = simplify_vintage()
-
-      heating_fuel_simp = simplify_fuel(@heating_fuel)
-
       lookup_array = [
-        geometry_unit_cfa_bin_simp,
-        vintage_simp,
-        heating_fuel_simp,
+        @cfa_bin,
+        @vintage,
+        get_new_model_major_elec_load_count().to_s,
       ]
+      header_size = 6
+    elsif @unit_type == HPXML::ResidentialTypeManufactured
+      water_heater = @hpxml_bldg.water_heating_systems[0]
+      if water_heater.nil? || water_heater.fuel_type.nil?
+        raise ArgumentError, 'ElectricalPanelSampler requires the water heater fuel.'
+      end
+      dryer = @hpxml_bldg.clothes_dryers[0]
+      cooking_range = @hpxml_bldg.cooking_ranges[0]
+      if (!dryer.nil? && dryer.fuel_type.nil?) || (!cooking_range.nil? && cooking_range.fuel_type.nil?)
+        raise ArgumentError, 'ElectricalPanelSampler requires the fuel for present cooking ranges and clothes dryers.'
+      end
+      lookup_array = [
+        @cfa_bin,
+        @vintage,
+        simplify_fuel(new_model_heating_fuel()),
+        simplify_fuel(water_heater.fuel_type),
+        convert_fuel_and_presence(!cooking_range.nil?, cooking_range&.fuel_type),
+        convert_fuel_and_presence(!dryer.nil?, dryer&.fuel_type),
+      ]
+      header_size = 4
     elsif @heating_fuel == HPXML::FuelTypeElectricity
       cooling_type = convert_cooling_type(@cooling_type, @hp_type)
       clothes_dryer_fuel = simplify_fuel(@dryer_fuel)
@@ -75,38 +91,43 @@ class ElectricalPanelSampler
         @vintage,
         water_heater_fuel,
       ]
+      header_size = 7
     else
       lookup_array = [
         @unit_type,
         @cfa_bin,
         @vintage,
       ]
+      header_size = 7
     end
-    capacity_bins = get_row_headers(rated_capacity_map, lookup_array, header_size: 7)
-    row_probability = get_row_probability(rated_capacity_map, lookup_array, header_size: 7)
+    capacity_bins = get_row_headers(rated_capacity_map, lookup_array, header_size: header_size)
+    row_probability = get_row_probability(rated_capacity_map, lookup_array, header_size: header_size)
     index = weighted_random(row_probability)
     return capacity_bins[index]
   end
 
   def sample_breaker_space_headroom(breaker_space_headroom_prob_map, cap_bin)
-    # emulate Geometry Building Type RECS
-    geometry_building_type_recs = convert_building_type(@unit_type, @num_units)
-    # calculate number of major electric load
-    major_elec_load_count = get_major_elec_load_count()
-
-    lookup_array = [
-      geometry_building_type_recs,
-      @cfa_bin,
-      major_elec_load_count.to_s,
-      cap_bin.to_s,
-    ]
+    if [HPXML::ResidentialTypeApartment, HPXML::ResidentialTypeManufactured].include?(@unit_type)
+      lookup_array = [@cfa_bin, @vintage, get_new_model_major_elec_load_count().to_s, cap_bin.to_s]
+    else
+      geometry_building_type_recs = convert_building_type(@unit_type, @num_units)
+      lookup_array = [geometry_building_type_recs, @cfa_bin, get_major_elec_load_count().to_s, cap_bin.to_s]
+    end
     breaker_space_headroom = get_row_headers(breaker_space_headroom_prob_map, lookup_array, header_size: 32)
     row_probability = get_row_probability(breaker_space_headroom_prob_map, lookup_array, header_size: 32)
     index = weighted_random(row_probability)
+    # The new tables aggregate all values of 31 or more into the 31 bin.
     return Integer(breaker_space_headroom[index])
   end
 
   def convert_capacity_bin_to_value(capacity_bin)
+    # Provisional survey medians by dwelling type, not engineering sizing recommendations.
+    if @unit_type == HPXML::ResidentialTypeApartment
+      return { '<60' => 40, '60' => 60, '70-90' => 70, '100' => 100, '110-125' => 125, '150+' => 200 }.fetch(capacity_bin)
+    elsif @unit_type == HPXML::ResidentialTypeManufactured
+      return { '<100' => 50, '100' => 100, '101-199' => 125, '200+' => 200 }.fetch(capacity_bin)
+    end
+
     if capacity_bin == '<100'
       if @heating_fuel == HPXML::FuelTypeElectricity
         return 90
@@ -128,6 +149,44 @@ class ElectricalPanelSampler
     else
       return Float(capacity_bin)
     end
+  end
+
+  def new_model_heating_fuel()
+    heating_system = @hpxml_bldg.heating_systems.find { |system| system.primary_system }
+    heat_pump = @hpxml_bldg.heat_pumps.find { |system| system.primary_heating_system }
+    fuel = heat_pump.nil? ? heating_system&.heating_system_fuel : heat_pump.heat_pump_fuel
+    if (!heating_system.nil? || !heat_pump.nil?) && fuel.nil?
+      raise ArgumentError, 'ElectricalPanelSampler requires the primary heating fuel.'
+    end
+    return fuel
+  end
+
+  def new_model_electric_fuel?(fuel, component)
+    raise ArgumentError, "ElectricalPanelSampler requires the fuel for #{component}." if fuel.nil?
+
+    return fuel == HPXML::FuelTypeElectricity
+  end
+
+  def get_new_model_major_elec_load_count()
+    exclude_shared = @unit_type == HPXML::ResidentialTypeApartment
+    heating = @hpxml_bldg.heating_systems.any? do |system|
+      (!exclude_shared || !system.is_shared_system) && system.fraction_heat_load_served.to_f > 0 && new_model_electric_fuel?(system.heating_system_fuel, 'heating')
+    end
+    heating ||= @hpxml_bldg.heat_pumps.any? do |system|
+      (!exclude_shared || !system.is_shared_system) && system.fraction_heat_load_served.to_f > 0 && new_model_electric_fuel?(system.heat_pump_fuel, 'heat pump')
+    end
+    cooling = @hpxml_bldg.cooling_systems.any? do |system|
+      (!exclude_shared || !system.is_shared_system) && system.fraction_cool_load_served.to_f > 0 && new_model_electric_fuel?(system.cooling_system_fuel, 'cooling')
+    end
+    cooling ||= @hpxml_bldg.heat_pumps.any? do |system|
+      (!exclude_shared || !system.is_shared_system) && system.fraction_cool_load_served.to_f > 0 && new_model_electric_fuel?(system.heat_pump_fuel, 'heat pump')
+    end
+    water_heating = @hpxml_bldg.water_heating_systems.any? do |system|
+      (!exclude_shared || !system.is_shared_system) && new_model_electric_fuel?(system.fuel_type, 'water heating')
+    end
+    cooking = @hpxml_bldg.cooking_ranges.any? { |system| new_model_electric_fuel?(system.fuel_type, 'cooking') }
+    drying = @hpxml_bldg.clothes_dryers.any? { |system| new_model_electric_fuel?(system.fuel_type, 'clothes drying') }
+    return [heating, cooling, water_heating, cooking, drying].count(true)
   end
 
   def get_major_elec_load_count()
@@ -152,34 +211,6 @@ class ElectricalPanelSampler
     # The calculation of load_count is based on the available information of training data, not the real load count in the model.
     load_count = load_vars.sum
     return load_count
-  end
-
-  def simplify_geometry_unit_cfa_bin()
-    if ['0-499', '500-749', '750-999'].include?(@cfa_bin)
-      return '0-999'
-    elsif ['1000-1499', '1500-1999'].include?(@cfa_bin)
-      return '1000-1999'
-    elsif ['2000-2499', '2500-2999', '3000-3999', '4000+'].include?(@cfa_bin)
-      return '2000+'
-    else
-      @runner.registerError("ElectricalPanelSampler cannot simplify cfa_bin: '#{@cfa_bin}'.")
-    end
-  end
-
-  def simplify_vintage()
-    if @vintage == '<1940'
-      return @vintage
-    elsif ['1940s', '1950s', '1960s'].include?(@vintage)
-      return '1940-69'
-    elsif @vintage == '1970s'
-      return '1970-79'
-    elsif @vintage == '1980s'
-      return '1980-89'
-    elsif ['1990s', '2000s', '2010s'].include?(@vintage)
-      return '1990+'
-    else
-      @runner.registerError("ElectricalPanelSampler cannot simplify vintage: '#{@vintage}'.")
-    end
   end
 
   def convert_building_type(geometry_facility_type, geometry_building_num_units)
@@ -275,6 +306,8 @@ class ElectricalPanelSampler
   def read_rated_capacity_probs()
     if @unit_type == HPXML::ResidentialTypeApartment
       filename = 'electrical_panel_rated_capacity__multi_family.csv'
+    elsif @unit_type == HPXML::ResidentialTypeManufactured
+      filename = 'electrical_panel_rated_capacity__mobile_home.csv'
     elsif @heating_fuel == HPXML::FuelTypeElectricity
       filename = 'electrical_panel_rated_capacity__single_family_electric_heating.csv'
     else
@@ -286,7 +319,13 @@ class ElectricalPanelSampler
   end
 
   def read_breaker_space_headroom_probs()
-    filename = 'electrical_panel_breaker_space.csv'
+    if @unit_type == HPXML::ResidentialTypeApartment
+      filename = 'electrical_panel_breaker_space__multi_family.csv'
+    elsif @unit_type == HPXML::ResidentialTypeManufactured
+      filename = 'electrical_panel_breaker_space__manufactured home.csv'
+    else
+      filename = 'electrical_panel_breaker_space.csv'
+    end
     file = File.absolute_path(File.join(File.dirname(__FILE__), 'electrical_panel', filename))
     prob_table = CSV.read(file)
     return prob_table
@@ -294,7 +333,7 @@ class ElectricalPanelSampler
 
   def get_row_headers(prob_table, lookup_array, header_size:)
     len = lookup_array.length()
-    row_headers = prob_table[0][len..len + header_size - 1]
+    row_headers = prob_table[0][len..len + header_size - 1].map { |header| header.sub(/^Option=/, '') }
     return row_headers
   end
 
@@ -309,6 +348,7 @@ class ElectricalPanelSampler
 
     if row_probability.length() != header_size
       @runner.registerError("ElectricalPanelSampler cannot find row_probability for keys: #{lookup_array}")
+      raise ArgumentError, "ElectricalPanelSampler cannot find row_probability for keys: #{lookup_array}"
     end
     return row_probability
   end
