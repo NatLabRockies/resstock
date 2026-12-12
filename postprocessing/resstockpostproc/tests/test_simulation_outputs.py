@@ -1,8 +1,10 @@
 """Tests for the published column dtypes produced by simulation_outputs."""
 
 import polars as pl
+import pytest
 
-from resstockpostproc.simulation_outputs import adjust_col_dtypes
+from resstockpostproc import simulation_outputs
+from resstockpostproc.simulation_outputs import adjust_col_dtypes, downselect_and_order_pub_cols
 
 # The seven in.* columns that reach the publication as integers: six
 # makeIntegerArgument arguments on the BuildExistingModel measure, plus
@@ -78,3 +80,45 @@ def test_column_order_is_preserved():
     before = _sample_df().collect_schema().names()
     after = adjust_col_dtypes(_sample_df()).collect_schema().names()
     assert before == after
+
+
+@pytest.fixture
+def fresh_col_mismatch_reports(monkeypatch):
+    monkeypatch.setattr(simulation_outputs, "_reported_col_mismatches", set())
+
+
+def _col_maps(*names: str) -> list[dict]:
+    return [{"published_name": name, "publish_in_full": "yes"} for name in names]
+
+
+def test_each_column_mismatch_is_warned_about_once(caplog, fresh_col_mismatch_reports):
+    col_maps = _col_maps("bldg_id", "in.county_name", "in.state")
+    lf = pl.LazyFrame({"bldg_id": [1], "in.state": ["CO"], "in.extra": [0]})
+
+    with caplog.at_level("DEBUG"):
+        for _ in range(3):
+            out = downselect_and_order_pub_cols(lf, col_maps)
+
+    assert out.collect_schema().names() == ["bldg_id", "in.state"]
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings == [
+        "1 extra columns in output data not defined in publication column definition (reported once): in.extra",
+        "1 missing columns in output data that are defined in publication column definition (reported once): "
+        "in.county_name",
+    ]
+    assert not [r for r in caplog.records if r.levelname == "INFO"]
+
+
+def test_a_different_column_mismatch_is_warned_about_too(caplog, fresh_col_mismatch_reports):
+    col_maps = _col_maps("bldg_id", "in.county_name", "in.state")
+
+    downselect_and_order_pub_cols(pl.LazyFrame({"bldg_id": [1], "in.state": ["CO"]}), col_maps)
+    downselect_and_order_pub_cols(pl.LazyFrame({"bldg_id": [1]}), col_maps)
+
+    missing = [r.getMessage() for r in caplog.records if "missing columns" in r.getMessage()]
+    assert missing == [
+        "1 missing columns in output data that are defined in publication column definition (reported once): "
+        "in.county_name",
+        "2 missing columns in output data that are defined in publication column definition (reported once): "
+        "in.county_name, in.state",
+    ]
