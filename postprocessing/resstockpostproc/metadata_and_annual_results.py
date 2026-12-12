@@ -68,6 +68,8 @@ def aggregate_allocated_weights_to_geography(alloc_wts,
     # the join onto the simulation outputs would silently drop them anyway (one row per state
     # once aggregated). Dropping them here keeps the export's row-count check meaningful.
     # create_allocated_weights() reports how many there are and writes allocation_miss_report.parquet.
+    # create_allocated_weights_plus_util_bills_for_upgrade() already leaves them out of its cache;
+    # this keeps any other allocated weights passed in to the same rule.
     alloc_wts = alloc_wts.filter(pl.col("bldg_id").is_not_null())
 
     # Get names of geography columns to group by
@@ -641,7 +643,7 @@ def add_electric_utility_column(input_lf: pl.LazyFrame, geography_to_join_on) ->
 
 def add_weighted_cols(df: pl.LazyFrame, log: bool = True) -> pl.LazyFrame:
     if log:
-        logger.info("Adding weighted columns")
+        logger.debug("Adding weighted columns")
     all_cols = df.collect_schema().names()
     # The all-fuel emissions totals are calc. columns (see fix_all_fuels_emissions) but are weighted too
     wtd_cols = [col for col in all_cols if ("out." in col or col.startswith(CALC_EMISSIONS_COL_PREFIXES)) and (
