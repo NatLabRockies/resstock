@@ -695,7 +695,7 @@ references:
 ### Standard Data Release - Residential -- ###
 upgrades:
   ### -- HVAC: Furnaces -- ###
-  - upgrade_name: Natural Gas Furnace 95% AFUE for All Dwellings with Ducts
+  - upgrade_name: Natural Gas Furnace 95% AFUE
     package_apply_logic: *remove_heating_shared_other_wood
     options:
         ### -- Natural Gas Furnace AFUE 95% applies to all dwellings with ducts
@@ -886,7 +886,7 @@ upgrades:
   ### -- HVAC: Air Source Heat Pumps -- ###
 
 
-  - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025, Limited
+  - upgrade_name: Typical Cold Climate Ducted Air Source Heat Pump Circa 2025, Duct Limited
     package_apply_logic: *fossil_fuel_or_electricity
     options:
       - option: HVAC Heating Efficiency|ASHP, SEER2 18, 8.5 HSPF2, Typical Cold Climate, Sizing is Duct Limited
@@ -975,7 +975,7 @@ upgrades:
 
   #     - *remove_secondary_ducted_heating
 
-  - upgrade_name: Dual Fuel Heat Pump System
+  - upgrade_name: Dual Fuel Heat Pump
     package_apply_logic: *fossil_fuel_or_electricity
     options:
       - option: HVAC Heating Efficiency|Dual-Fuel ASHP, SEER2 15, 7.6 HSPF2, Integrated Backup, 95.0% AFUE NG, 35F switchover
@@ -999,7 +999,7 @@ upgrades:
       - *remove_secondary_ducted_heating
 
   ### -- HVAC: Geothermal Heat Pumps -- ###
-  - upgrade_name: Single-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes
+  - upgrade_name: Single-Stage Geothermal Heat Pump (3.8 COP, 18.6 EER)
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       - option: HVAC Heating Efficiency|GSHP, EER 18.6, COP 3.8
@@ -1009,7 +1009,7 @@ upgrades:
       - *partial_conditioning_100_percent_ducts_only
       - *remove_secondary_ducted_heating
 
-  - upgrade_name: Dual-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes
+  - upgrade_name: Two-Stage Geothermal Heat Pump (4.0 COP, 20.5 EER)
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       - *dual_speed_ducted_ghp
@@ -1017,7 +1017,7 @@ upgrades:
       - *partial_conditioning_100_percent_ducts_only
       - *remove_secondary_ducted_heating
 
-  - upgrade_name: Variable-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes
+  - upgrade_name: Variable-Speed Geothermal Heat Pump (4.4 COP, 30.9 EER)
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       - option: HVAC Heating Efficiency|GSHP, EER 30.9, COP 4.4
@@ -1043,7 +1043,7 @@ upgrades:
       - *high_eff_ng_tankless_wh
 
   ### -- Envelope and Ducts -- ###
-  - upgrade_name: Air Sealing
+  - upgrade_name: Advanced Air Sealing
     options:
       - *infiltration_all_cz_sf_mf_mb
 
@@ -1058,12 +1058,12 @@ upgrades:
       - *duct_seal_only_r8
       - *duct_seal_and_insulate
 
-  - upgrade_name: Drill and Fill Wall Insulation with Air Sealing
+  - upgrade_name: Advanced Air Sealing with Drill-and-Fill Wall Insulation
     options:
       - *drill_and_fill_wall_insulation
       - *infiltration_all_cz_sf_mf_mb
 
-  - upgrade_name: Air Sealing, Attic Floor Insulation, and Duct sealing
+  - upgrade_name: Advanced Air Sealing, Attic Floor Insulation, and Duct Sealing and Insulation
     options:
       - *infiltration_all_cz_sf_mf_mb
       - *attic_insulation_cz1_sf
@@ -1072,7 +1072,7 @@ upgrades:
       - *duct_seal_only_r8
       - *duct_seal_and_insulate
 
-  - upgrade_name: Air Sealing, Attic Floor Insulation, Duct sealing, and Drill-and-Fill Wall Insulation
+  - upgrade_name: Advanced Air Sealing, Drill-and-Fill Wall Insulation, Attic Floor Insulation, and Duct Sealing and Insulation
     options:
       - *infiltration_all_cz_sf_mf_mb
       - *attic_insulation_cz1_sf
@@ -1092,7 +1092,7 @@ upgrades:
       - *infiltration_13pct_reduction_windows
 
   ### -- Packages -- ###
-  - upgrade_name: Dual-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes, Air Sealing, Attic Floor Insulation, and Duct Sealing
+  - upgrade_name: Two-Stage Geothermal Heat Pump (4.0 COP, 20.5 EER) With Envelope Improvements and Advanced Air Sealing
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       ### -- Dual-Speed Ducted GHP -- ###
@@ -1180,11 +1180,11 @@ upgrades:
       - option: Demand Flexibility HVAC|Pre-peak Load Shifting, 2F Offset, 1hr Pre-peak Duration
       - *demand_flexibility_30_minute_random_shift
 
-  - upgrade_name: General Air Sealing
+  - upgrade_name: Light Air Sealing
     options:
       - *air_sealing_infiltration_reduction
 
-  - upgrade_name: General Air Sealing, Attic Floor Insulation, and Duct Sealing
+  - upgrade_name: Light Air Sealing, Attic Floor Insulation, and Duct Sealing and Insulation
     options:
       ### --Envelope Package -- ###
       - *air_sealing_infiltration_reduction
@@ -1194,7 +1194,7 @@ upgrades:
       - *duct_seal_only_r8
       - *duct_seal_and_insulate
 
-  - upgrade_name: Dual-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes, General Air Sealing, Attic Floor Insulation, and Duct Sealing
+  - upgrade_name: Two-Stage Geothermal Heat Pump (4.0 COP, 20.5 EER) With Light Envelope Improvements
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       - *dual_speed_ducted_ghp
@@ -1209,7 +1209,7 @@ upgrades:
       - *duct_seal_only_r8
       - *duct_seal_and_insulate
 
-  - upgrade_name: Variable-Speed Geothermal Heat Pump with Thermally Enhanced Grout and Pipes, General Air Sealing, Attic Floor Insulation, and Duct Sealing
+  - upgrade_name: Variable-Speed Geothermal Heat Pump (4.4 COP, 30.9 EER) with Light Envelope Improvements
     package_apply_logic: *remove_nonducted_high_rise_shared_low_ground_conductivity
     options:
       - option: HVAC Heating Efficiency|GSHP, EER 30.9, COP 4.4
