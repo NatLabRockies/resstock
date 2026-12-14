@@ -1,8 +1,9 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import polars as pl
 import pathlib
 import logging
+import threading
 import s3fs
 import json
 import re
@@ -670,28 +671,44 @@ def downselect_fuel_emissions_cols(df: pl.LazyFrame):
     return df
 
 
+# The (kind, columns) mismatches downselect_and_order_pub_cols has already warned about. The
+# export calls it once per slice of every geography of every upgrade, from several threads, and
+# each export level gives the same mismatch every time, so each is warned about once per process.
+_reported_col_mismatches: set[tuple[str, frozenset[str]]] = set()
+_reported_col_mismatches_lock = threading.Lock()
+
+
+def _warn_col_mismatch_once(kind: str, cols: Iterable[str], description: str) -> None:
+    key = (kind, frozenset(cols))
+    with _reported_col_mismatches_lock:
+        if key in _reported_col_mismatches:
+            return
+        _reported_col_mismatches.add(key)
+    logger.warning(f"{len(key[1])} {description} (reported once): {', '.join(sorted(key[1]))}")
+
+
 def downselect_and_order_pub_cols(lf: pl.LazyFrame, col_maps: Sequence[dict], log: bool = True):
     """
     Args:
         log: Whether to log the reordering and the extra/missing columns. Callers that
             call this repeatedly on identically-shaped frames (e.g. once per slice of a
             geography) pass False after the first call to avoid repeating the messages.
+            Each distinct set of extra or missing columns is warned about only once per
+            process, however often it recurs.
     """
     if log:
-        logger.info("Reordering columns and checking for missing/extra columns")
+        logger.debug("Reordering columns and checking for missing/extra columns")
     # verify that all the columns in lf are one published_name in col_maps
     all_df_cols = set(lf.collect_schema().names())
     all_defined_cols = [col_map["published_name"] for col_map in col_maps if "yes" in col_map["publish_in_full"]]
     extra_cols = all_df_cols - set(all_defined_cols)
     if log and extra_cols:
-        logger.warning("Extra columns in output data not defined in publication column definition:")
-        for c in sorted(extra_cols):
-            logger.warning(f"Extra column: {c}")
+        _warn_col_mismatch_once("extra", extra_cols, "extra columns in output data not defined in publication column definition")
     missing_cols = [col for col in set(all_defined_cols) - all_df_cols if not col.startswith("upgrade.")]
     if log and missing_cols:
-        logger.warning("Missing columns in output data that are defined in publication column definition:")
-        for c in sorted(missing_cols):
-            logger.warning(f"Missing column: {c}")
+        _warn_col_mismatch_once(
+            "missing", missing_cols, "missing columns in output data that are defined in publication column definition"
+        )
     available_cols = [col for col in all_defined_cols if col in all_df_cols]
     return lf.select(available_cols)
 

@@ -8,6 +8,8 @@ import pytest
 
 from resstockpostproc.allocated_weights import (
     GEA_REGION_COL,
+    STAGING_ASSIGNED_FILE,
+    batch_regions_by_rows,
     create_allocated_weights_plus_util_bills_for_upgrade,
     gea_region_emissions_columns,
     get_allocated_weights_plus_util_bills_for_upgrade,
@@ -19,6 +21,7 @@ from resstockpostproc.allocated_weights import (
     check_allocation_misses,
     check_partitioned_row_count,
     coerce_vacant_join_keys,
+    create_allocated_weights,
     get_cached_allocated_weights,
     iter_sampling_region_partitions,
     load_sampling_regions,
@@ -447,6 +450,84 @@ def test_a_region_staged_as_several_files_keeps_every_catalogue_row(tmp_path, mo
     assert len(region_files) == partitions["7"].height > 1
 
 
+def test_regions_are_batched_into_passes_under_the_row_limit():
+    region_rows = {"1": 4, "2": 3, "3": 5, "4": 1, "5": 12}
+
+    passes = batch_regions_by_rows(region_rows, max_rows=8)
+
+    # In id order, filling each pass until the next region would take it over the limit; a
+    # region over the limit on its own still gets a pass, as regions cannot be split
+    assert passes == [["1", "2"], ["3", "4"], ["5"]]
+    assert batch_regions_by_rows(region_rows, max_rows=100) == [["1", "2", "3", "4", "5"]]
+    assert batch_regions_by_rows({}, max_rows=8) == []
+
+
+def test_catalogue_staged_over_several_passes_matches_one_pass(tmp_path):
+    one_pass_path, several_passes_path = tmp_path / "one", tmp_path / "several"
+    staged = {}
+    for path, rows_per_pass in ((one_pass_path, 10_000), (several_passes_path, 1)):
+        path.mkdir()
+        write_catalogue_files(path)
+        output_dir = setup_fsspec_filesystem(str(path))
+        partition_dir = partition_catalogue_by_sampling_region(
+            output_dir, catalogue_file_version="test", sampling_region_version="test", rows_per_pass=rows_per_pass
+        )
+        staged[path] = {
+            region: df.sort("household_id") for region, df in iter_sampling_region_partitions(output_dir, partition_dir)
+        }
+        # The intermediate file with every region in it is gone once staging is done
+        assert not (path / "cached_catalogue_by_sampling_region" / STAGING_ASSIGNED_FILE).exists()
+
+    # A one-row limit gives every region a pass of its own, and the partitions come out the same
+    assert staged[one_pass_path].keys() == staged[several_passes_path].keys() == {"7", "12", "101"}
+    for region, df in staged[one_pass_path].items():
+        assert df.equals(staged[several_passes_path][region])
+
+
+def write_region_7_simulation_outputs(output_path) -> str:
+    """Write simulation outputs whose two buildings both sit in sampling region 7."""
+
+    path = output_path / "simulation_outputs.parquet"
+    pl.DataFrame(
+        {
+            "bldg_id": [1, 2],
+            "in.sampling_region_id": "7",
+            "in.tenure": "Owner",
+            "in.vacancy_status": "Occupied",
+            "in.geometry_building_type_recs": "Single-Family Detached",
+            "in.vintage": "1980s",
+            "in.heating_fuel": "Natural Gas",
+            "in.federal_poverty_level": "400%+",
+        }
+    ).write_parquet(path)
+
+    return str(path)
+
+
+def test_the_miss_report_is_read_back_from_the_allocated_weights(tmp_path):
+    write_catalogue_files(tmp_path)
+    sim_outs = write_region_7_simulation_outputs(tmp_path)
+    kwargs = {"catalogue_file_version": "test", "sampling_region_version": "test"}
+
+    # Regions 12 and 101 have no buildings, so their 6 of the 12 catalogue rows go unmatched
+    create_allocated_weights(sim_outs, str(tmp_path), null_building_threshold=0.6, **kwargs)
+
+    allocated = get_cached_allocated_weights(setup_fsspec_filesystem(str(tmp_path))).collect()
+    report = pl.read_parquet(tmp_path / "allocation_miss_report.parquet")
+    assert report.height == 6
+    assert report["bldg_id"].null_count() == 6
+    assert set(report["in.sampling_region_id"].unique().to_list()) == {"12", "101"}
+    assert report["fallback_stage"].unique().to_list() == ["unmatched"]
+    # The report has the allocation's columns, less the weight the cache adds
+    assert report.columns == [col for col in allocated.columns if col != "weight"]
+
+    # Above the threshold the run is rejected, with the report still written to explain why
+    (tmp_path / "allocation_miss_report.parquet").unlink()
+    with pytest.raises(ValueError, match=r"Affected sampling regions: \['101', '12'\]"):
+        create_allocated_weights(sim_outs, str(tmp_path), null_building_threshold=0.4, **kwargs)
+    assert pl.read_parquet(tmp_path / "allocation_miss_report.parquet").height == 6
+
+
 def test_cell_keyed_sampling_regions_join_on_county_and_puma_and_skip_cec(tmp_path):
     # v5/v6: regions keyed by County x PUMA cell, California included, so the CEC lookup is not read
     write_catalogue_files(tmp_path)
@@ -664,6 +745,32 @@ def test_allocated_weights_plus_bills_carry_the_allocated_states_bills(tmp_path)
     ]
 
 
+def test_a_region_joined_in_slices_matches_one_joined_whole(tmp_path):
+    cached = {}
+    for rows_per_slice in (1_000, 1):
+        path = tmp_path / f"slice{rows_per_slice}"
+        path.mkdir()
+        output_dir = setup_fsspec_filesystem(str(path))
+        write_cached_sim_outs(path, make_state_bills_sim_outs())
+        write_allocated_weights(output_dir, make_state_allocation())
+
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1, rows_per_slice=rows_per_slice)
+        cached[rows_per_slice] = (
+            get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+            .collect()
+            .sort("in.nhgis_tract_gisjoin")
+        )
+
+    # One row per slice: the first slice keeps the unsliced name, the rest are numbered
+    wa_dir = tmp_path / "slice1/cached_allocated_weights_plus_bills/upgrade=1/state=WA"
+    wa_files = sorted(p.name for p in wa_dir.iterdir())
+    assert wa_files == [
+        f"cached_allocated_weights_plus_bills_upgrade1_WA_region9{suffix}.parquet"
+        for suffix in ("_slice1", "_slice2", "_slice3")
+    ]
+    assert cached[1].equals(cached[1_000].select(cached[1].columns))
+
+
 def split_every_partition_row_by_row(monkeypatch) -> None:
     """Make pl.PartitionBy start a new file for every row, as it does for a partition over 4 GiB."""
 
@@ -755,29 +862,82 @@ def test_a_run_without_state_bills_is_cached_without_them(tmp_path, caplog):
     assert set(plus_bills.columns) == set(make_state_allocation().columns) | {"state", "upgrade"}
 
 
-def test_unmatched_housing_units_pass_through_with_null_bills(tmp_path):
-    output_dir = setup_fsspec_filesystem(str(tmp_path))
-    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
-    # A catalogue row the fallback ladder could not fill has no building, so nothing to bill
-    unmatched = pl.DataFrame(
+def make_unmatched_rows(states: list[str], region_id: str = "9") -> pl.DataFrame:
+    """Catalogue rows the fallback ladder could not fill: no building, so nothing to bill."""
+    return pl.DataFrame(
         {
-            "bldg_id": [None],
-            "weight": [1],
-            "in.state": ["AK"],
-            "in.nhgis_tract_gisjoin": ["G0200130000200"],
-            "in.sampling_region_id": ["9"],
+            "bldg_id": [None] * len(states),
+            "weight": [1] * len(states),
+            "in.state": states,
+            "in.nhgis_tract_gisjoin": [f"G0200130000{200 + i}" for i in range(len(states))],
+            "in.sampling_region_id": [region_id] * len(states),
             "in.tenure": "Owner",
         }
     ).cast({"bldg_id": pl.Int64})
-    write_allocated_weights(output_dir, pl.concat([make_state_allocation(), unmatched]))
 
-    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+
+def test_unmatched_housing_units_are_left_out_of_the_bills_cache(tmp_path, caplog):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, pl.concat([make_state_allocation(), make_unmatched_rows(["AK"])]))
+
+    with caplog.at_level("INFO"):
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
     plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect()
 
-    assert plus_bills.height == 5
-    assert plus_bills.filter(pl.col(_bill_col(None, "total")).is_null()).select(["bldg_id", "in.state"]).rows() == [
-        (None, "AK")
+    assert "Leaving 1 of 5 allocated rows with no building" in caplog.text
+    assert plus_bills.height == 4
+    assert plus_bills["bldg_id"].null_count() == 0
+    assert plus_bills[_bill_col(None, "total")].null_count() == 0
+
+
+def test_a_region_with_no_matched_housing_units_writes_no_files(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    # Region 8 is wholly unmatched, and in a state no building was billed under
+    write_allocated_weights(
+        output_dir, pl.concat([make_state_allocation(), make_unmatched_rows(["OR", "OR"], region_id="8")])
+    )
+
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+
+    assert get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect().height == 4
+    state_dirs = sorted(p.name for p in (tmp_path / "cached_allocated_weights_plus_bills/upgrade=1").iterdir())
+    assert state_dirs == ["state=AK", "state=WA"]
+    assert not any("region8" in p.name for p in tmp_path.rglob("*plus_bills*.parquet"))
+
+
+def test_a_slice_with_no_matched_housing_units_writes_no_files(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    # Region 9's unmatched rows sit between its matched ones, so with one row per slice, slices
+    # 1 and 2 hold no building, and the slices either side of them do
+    allocation = make_state_allocation()
+    write_allocated_weights(
+        output_dir, pl.concat([allocation.head(1), make_unmatched_rows(["WA", "WA"]), allocation.tail(3)])
+    )
+
+    create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1, rows_per_slice=1)
+    plus_bills = get_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1).collect()
+
+    assert sorted(plus_bills["in.nhgis_tract_gisjoin"].to_list()) == sorted(allocation["in.nhgis_tract_gisjoin"].to_list())
+    files = sorted(p.name for p in tmp_path.rglob("*plus_bills*.parquet"))
+    assert files == [
+        "cached_allocated_weights_plus_bills_upgrade1_AK_region9.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice3.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice4.parquet",
+        "cached_allocated_weights_plus_bills_upgrade1_WA_region9_slice5.parquet",
     ]
+
+
+def test_an_allocation_with_no_matched_housing_units_raises(tmp_path):
+    output_dir = setup_fsspec_filesystem(str(tmp_path))
+    write_cached_sim_outs(tmp_path, make_state_bills_sim_outs())
+    write_allocated_weights(output_dir, make_unmatched_rows(["AK", "WA"]))
+
+    with pytest.raises(ValueError, match="None of the 2 allocated rows has a building"):
+        create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id=1)
+    assert not (tmp_path / "cached_allocated_weights_plus_bills").exists()
 
 
 def _emissions_col(region: str | None, fuel: str = "electricity", reduction: bool = False) -> str:

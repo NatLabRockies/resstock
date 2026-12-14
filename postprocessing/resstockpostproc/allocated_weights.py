@@ -75,8 +75,9 @@ TRUTH_DATA_BUCKET = "resstock-core"
 # The catalogue is one row per US housing unit -- around 137 million of them, some 15 GB
 # once it and its derived columns are in memory, and several times that again while a join
 # is in flight. It is therefore never held whole: it is staged to one parquet partition per
-# sampling region in a single streaming pass, and the allocation then runs a region at a
-# time, so peak memory is set by the largest single region instead of by the whole country.
+# sampling region in a few streaming passes (see STAGING_ROWS_PER_PASS), and the allocation
+# then runs a region at a time, so peak memory is set by the largest single region instead of
+# by the whole country.
 #
 # Chunking this way is exact rather than an approximation. in.sampling_region_id is an
 # allocation key, and FALLBACK_LADDER only ever releases vintage and federal poverty level,
@@ -93,6 +94,19 @@ SAMPLING_REGION_PARTITION = "sampling_region"
 # from, so without this record a rerun with a different sampling_region_version would silently
 # reuse partitions keyed by the other version's ids.
 STAGING_RECORD = "_staging.json"
+
+# The catalogue with its sampling regions assigned, written once beside the partitions so the
+# partitioning passes read it instead of repeating the region joins, and deleted after staging.
+# It sits directly in the partition directory, where the */*.parquet globs that find partitions
+# never match it.
+STAGING_ASSIGNED_FILE = "_catalogue_with_sampling_regions.parquet"
+
+# Most catalogue rows one partitioning pass stages. pl.PartitionBy keeps a writer open for
+# every partition in the pass, and each writer holds its rows until it has a full row group,
+# which a region of a few hundred thousand rows may never reach. A single pass over all 200
+# or so regions therefore ends up holding most of the catalogue (well over the 16 GB of a CI
+# runner), where a pass limited to this many rows holds at most about this many.
+STAGING_ROWS_PER_PASS = 10_000_000
 
 
 def _polars_path(output_dir: FsspecOutputDir, *parts: str) -> str:
@@ -639,16 +653,50 @@ def staged_region_ids(output_dir: FsspecOutputDir, partition_dir: str) -> set[st
     }
 
 
+def batch_regions_by_rows(region_rows: dict[str, int], max_rows: int) -> list[list[str]]:
+    """Group sampling regions into passes holding at most max_rows catalogue rows each.
+
+    Regions are taken in id order and added to the current pass until the next one would take
+    it over max_rows. A region larger than max_rows on its own gets a pass to itself, since a
+    region cannot be split across passes.
+
+    Args:
+        region_rows: Catalogue rows in each sampling region
+        max_rows: Most rows a pass should hold
+
+    Returns:
+        The region ids of each pass, every region in exactly one pass
+    """
+
+    passes: list[list[str]] = []
+    current: list[str] = []
+    current_rows = 0
+    for region_id in sorted(region_rows):
+        rows = region_rows[region_id]
+        if current and current_rows + rows > max_rows:
+            passes.append(current)
+            current, current_rows = [], 0
+        current.append(region_id)
+        current_rows += rows
+    if current:
+        passes.append(current)
+
+    return passes
+
+
 def partition_catalogue_by_sampling_region(
     output_dir: FsspecOutputDir,
     catalogue_file_version: str = "v4",
     sampling_region_version: str = "v1",
     rewrite: bool = False,
+    rows_per_pass: int = STAGING_ROWS_PER_PASS,
 ) -> str:
     """Stage the catalogue as one parquet file per sampling region.
 
-    A single streaming pass, so the whole catalogue is never resident: only the morsels in
-    flight and one open writer per region are held. The result is the working set for the
+    The catalogue is never resident whole. It is first streamed once, with its sampling
+    regions assigned, to a single file; that file is then split by region in passes of at
+    most rows_per_pass rows, since a partitioned write holds every open region's rows until
+    they fill a row group (see STAGING_ROWS_PER_PASS). The result is the working set for the
     allocation, which then reads a region at a time.
 
     The pass is skipped when the partitions are already staged with the same catalogue and
@@ -662,6 +710,7 @@ def partition_catalogue_by_sampling_region(
         catalogue_file_version: Version of catalogue file to use
         sampling_region_version: Version of sampling regions file to use
         rewrite: Rebuild the partitions even when they are already present
+        rows_per_pass: Most catalogue rows staged in one partitioning pass
 
     Returns:
         The path of the partition directory
@@ -705,19 +754,43 @@ def partition_catalogue_by_sampling_region(
 
     logger.info(f"Staging the catalogue by sampling region to {partition_dir}")
     tstart = datetime.datetime.now()
+
+    # Assign the regions once, in a plain streaming write whose memory does not grow with the
+    # catalogue, so the partitioning passes below each read this file rather than redoing the joins
+    assigned_path = f"{partition_dir}/{STAGING_ASSIGNED_FILE}"
     assign_sampling_regions(catalogue_lf, sampling_regions_df, cec_2010_cz_lkup_df).sink_parquet(
-        pl.PartitionBy(
-            f"{partition_dir}/",
-            key="in.sampling_region_id",
-            include_key=True,
-            file_path_provider=lambda args: _region_partition_path(
-                args.partition_keys.row(0)[0], args.index_in_partition
-            ),
-        ),
+        assigned_path,
         compression="zstd",
         storage_options=output_dir["storage_options"],
         mkdir=True,
     )
+    assigned_lf = pl.scan_parquet(assigned_path, storage_options=output_dir["storage_options"])
+
+    # Split by region a few passes at a time, each pass's regions holding at most rows_per_pass rows
+    region_rows = dict(
+        assigned_lf.group_by("in.sampling_region_id").len().collect(engine="streaming").iter_rows()
+    )
+    passes = batch_regions_by_rows(region_rows, rows_per_pass)
+    for pass_num, pass_regions in enumerate(passes, start=1):
+        logger.info(
+            f"Staging pass {pass_num} of {len(passes)}: {len(pass_regions)} sampling regions, "
+            f"{sum(region_rows[r] for r in pass_regions):,} rows"
+        )
+        assigned_lf.filter(pl.col("in.sampling_region_id").is_in(pass_regions)).sink_parquet(
+            pl.PartitionBy(
+                f"{partition_dir}/",
+                key="in.sampling_region_id",
+                include_key=True,
+                file_path_provider=lambda args: _region_partition_path(
+                    args.partition_keys.row(0)[0], args.index_in_partition
+                ),
+            ),
+            compression="zstd",
+            storage_options=output_dir["storage_options"],
+            mkdir=True,
+        )
+    output_dir["fs"].rm(assigned_path)
+
     check_partitioned_row_count(
         output_dir,
         f"{partition_dir}/*/*.parquet",
@@ -979,17 +1052,20 @@ def log_fallback_stages(allocated_df: pl.DataFrame) -> None:
 
 
 def report_allocation_misses(
-    misses: pl.DataFrame,
+    misses: pl.DataFrame | pl.LazyFrame,
     allocated_rows: int,
     by_stage: dict[str, int],
     output_dir: FsspecOutputDir | None = None,
     null_building_threshold: float = DEFAULT_NULL_BUILDING_THRESHOLD,
-) -> pl.DataFrame:
+) -> pl.DataFrame | pl.LazyFrame:
     """Report the catalogue rows the fallback ladder left without a building.
 
     Takes the misses and the counts rather than the whole allocation, so that a run allocating
-    one sampling region at a time can hand over the misses it accumulated without ever holding
-    the full allocation. check_allocation_misses is the whole-frame form of this.
+    one sampling region at a time never has to hold the full allocation.
+    check_allocation_misses is the whole-frame form of this. The misses may be a LazyFrame, as
+    create_allocated_weights passes them: a sample of few buildings leaves most of the
+    catalogue unmatched, too many rows to hold, so they are counted and written in streaming
+    passes instead.
 
     The threshold is applied to the residue left after the ladder, not to the rows that missed
     on the full keys, so it measures the stock that genuinely has nothing to stand in for it.
@@ -997,7 +1073,7 @@ def report_allocation_misses(
     inspect even when the run is rejected, each carrying the fallback_stage it reached.
 
     Args:
-        misses: The unallocated rows, carrying a fallback_stage column
+        misses: The unallocated rows, carrying a fallback_stage column, in or out of memory
         allocated_rows: Total rows allocated, the denominator for the miss fraction
         by_stage: Row count per fallback stage across the whole allocation
         output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem, or
@@ -1005,16 +1081,19 @@ def report_allocation_misses(
         null_building_threshold: Fraction of unallocated rows tolerated before raising
 
     Returns:
-        The unallocated rows
+        The unallocated rows, as passed in
 
     Raises:
         ValueError: If the unallocated fraction exceeds null_building_threshold
     """
 
-    miss_fraction = misses.height / allocated_rows if allocated_rows else 0.0
-    by_status = dict(misses.group_by("in.vacancy_status").len().iter_rows())
+    by_status = dict(
+        misses.lazy().group_by("in.vacancy_status").len().collect(engine="streaming").iter_rows()
+    )
+    miss_rows = sum(by_status.values())
+    miss_fraction = miss_rows / allocated_rows if allocated_rows else 0.0
     logger.info(
-        f"{misses.height} of {allocated_rows} rows ({miss_fraction:.4%}) found no "
+        f"{miss_rows} of {allocated_rows} rows ({miss_fraction:.4%}) found no "
         f"matching building after the fallback ladder. By vacancy status: {by_status}. "
         f"Rows by stage: {by_stage}"
     )
@@ -1023,9 +1102,12 @@ def report_allocation_misses(
         write_parquet_file(output_dir, misses, "allocation_miss_report.parquet")
 
     if miss_fraction > null_building_threshold:
-        missing_regions = misses.select("in.sampling_region_id").unique()
+        missing_regions = (
+            misses.lazy().select("in.sampling_region_id").unique().sort("in.sampling_region_id")
+            .collect(engine="streaming")
+        )
         raise ValueError(
-            f"\n{misses.height} rows ({miss_fraction:.4%}) found no matching building even "
+            f"\n{miss_rows} rows ({miss_fraction:.4%}) found no matching building even "
             f"after releasing vintage and federal poverty level, above the "
             f"{null_building_threshold:.4%} threshold.\n"
             f"By vacancy status: {by_status}.\n"
@@ -1290,10 +1372,9 @@ def create_allocated_weights(
         bs_df, staged_region_ids(output_dir, partition_dir), sampling_region_version
     )
 
-    # Allocate one sampling region at a time, keeping only the misses and the counts
+    # Allocate one sampling region at a time, keeping only the counts
     logger.info(f"Allocating buildings to geographical units by sampling region (seed={seed})")
     tstart = datetime.datetime.now()
-    miss_frames = []
     allocated_rows = 0
     by_stage = dict.fromkeys(FALLBACK_STAGES, 0)
     for region_id, region_partition in iter_sampling_region_partitions(output_dir, partition_dir):
@@ -1308,11 +1389,11 @@ def create_allocated_weights(
         )
         del geo_df, bs_region_df
 
-        # Accumulate what the miss report needs, which is far smaller than the allocation
+        # Accumulate the counts the miss report needs. The misses themselves are not kept: they
+        # are written out with the rest of the region below, and read back from there.
         allocated_rows += allocated_df.height
         for stage, count in stage_counts(allocated_df).items():
             by_stage[stage] += count
-        miss_frames.append(allocated_df.filter(pl.col("bldg_id").is_null()))
 
         # Add weight column (each row represents one housing unit) and write this region out
         allocated_df = allocated_df.with_columns(pl.lit(1).alias("weight"))
@@ -1332,9 +1413,12 @@ def create_allocated_weights(
         share = count / allocated_rows if allocated_rows else 0.0
         logger.info(f"Fallback stage {stage}: {count} rows ({share:.4%})")
 
-    # Surface catalogue rows that matched no building. Raises if too many did.
+    # Surface catalogue rows that matched no building. Raises if too many did. The misses are
+    # streamed back out of the allocated weights cache rather than collected region by region:
+    # a sample of few buildings, such as CI's, leaves nearly the whole catalogue unmatched.
+    misses = get_cached_allocated_weights(output_dir).filter(pl.col("bldg_id").is_null()).drop("weight")
     report_allocation_misses(
-        pl.concat(miss_frames, how="vertical"),
+        misses,
         allocated_rows,
         reached,
         output_dir,
@@ -1384,6 +1468,12 @@ STATE_BILL_COL_PATTERN = re.compile(r"^out\.utility_bills\.([a-z]{2})_(.+\.\.usd
 # Where the allocated weights joined with their allocated state's bills are cached, hive
 # partitioned by upgrade and then by state
 ALLOCATED_WEIGHTS_PLUS_BILLS_DIR = "cached_allocated_weights_plus_bills"
+
+# Most housing units joined to their bills, emissions and income at once. The join holds about
+# as much memory as it outputs, so in a synthetic test with 18 bill and 130 emissions columns,
+# the largest v7 sampling region (5.9M housing units) peaked near 11 GB joined whole and near
+# 5.5 GB joined this many rows at a time, which bounds it whatever the size of the region.
+BILLS_JOIN_ROWS_PER_SLICE = 1_000_000
 
 
 def state_utility_bill_columns(columns: Sequence[str]) -> dict[str, dict[str, str]]:
@@ -1666,7 +1756,7 @@ def check_allocated_pairs_are_covered(
 
     Checked on the distinct building/key pairs, a narrow pass, before the wide write starts.
     Catalogue rows the fallback ladder could not fill carry no bldg_id (see UNMATCHED_STAGE)
-    and so have no building to take values from; they pass through with nulls.
+    and so have no building to take values from; they are not checked.
 
     Args:
         alloc_wts: The allocated weights, carrying bldg_id and key_col
@@ -1849,7 +1939,9 @@ def load_represented_income_truth_files(output_dir: FsspecOutputDir) -> tuple[pl
     return check_household_income(tables[0]), check_county_income_limits(tables[1])
 
 
-def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id) -> None:
+def create_allocated_weights_plus_util_bills_for_upgrade(
+    output_dir, upgrade_id, rows_per_slice: int = BILLS_JOIN_ROWS_PER_SLICE
+) -> None:
     """Cache the allocated weights joined with the utility bills of each housing unit's allocated state.
 
     Each building is simulated in only one location, so its energy consumption is the same
@@ -1877,10 +1969,17 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     The result is cached under cached_allocated_weights_plus_bills/upgrade=<id>/state=<ST>/ and
     read back with get_allocated_weights_plus_util_bills_for_upgrade(), which recovers upgrade
     and state from the directory names so the export can read one state at a time. Each state
-    directory holds a file per sampling region, as the cache is written one sampling region at a
-    time: polars' streaming join holds about as much memory as it outputs (around 1 GB per
-    million rows with the emissions joined on), so the whole allocation, at one row per housing
-    unit, cannot be joined in a single pass.
+    directory holds a file per sampling region, and one more for each further slice of a
+    region over rows_per_slice housing units, as the cache is written a slice of one sampling
+    region at a time: polars' streaming join holds about as much memory as it outputs (see
+    BILLS_JOIN_ROWS_PER_SLICE), so neither the whole allocation, at one row per housing unit,
+    nor its largest regions can be joined in a single pass. Every join is a left join of a
+    housing unit's own row, so where the slices fall does not change the result.
+
+    Allocated rows with no building (catalogue rows the fallback ladder could not fill) are left
+    out of the cache: they have no bills, emissions or simulation outputs, and the export would
+    drop them anyway. A slice, or a whole sampling region, with no building in it writes no files,
+    so slice numbers in the file names can skip.
 
     A run without per-state bill columns (no "Sampling Region" bill scenario) is cached without
     bills, with a warning, so the rest of the export can still run.
@@ -1896,6 +1995,7 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     Args:
         output_dir: Dictionary containing filesystem info from setup_fsspec_filesystem
         upgrade_id: The upgrade whose simulation outputs supply the bills and emissions
+        rows_per_slice: Most housing units joined at once
 
     Raises:
         ValueError: If a housing unit was allocated to a state its building was not billed under,
@@ -1913,8 +2013,30 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     # around 18 GB in memory. Only narrow passes are made over the whole of it, for the checks;
     # the joins are done one sampling region at a time below. The upgrade id is not added as a
     # column, it is read back off the upgrade= directory.
-    alloc_wts = get_cached_allocated_weights(output_dir)
+    #
+    # Catalogue rows the fallback ladder could not fill (see UNMATCHED_STAGE) carry no bldg_id,
+    # so there are no bills, emissions or simulation outputs to give them, and the export drops
+    # them before publishing anything (aggregate_allocated_weights_to_geography). They are left
+    # out of this cache, and out of the checks below, rather than joined and written for every
+    # upgrade only to be dropped: a sample of few buildings, such as CI's, leaves nearly the
+    # whole catalogue unmatched. allocation_miss_report.parquet still lists them.
+    all_alloc_wts = get_cached_allocated_weights(output_dir)
+    alloc_wts = all_alloc_wts.filter(pl.col("bldg_id").is_not_null())
     alloc_schema = alloc_wts.collect_schema()
+    row_counts = all_alloc_wts.select(
+        pl.len().alias("all"), pl.col("bldg_id").is_not_null().sum().alias("matched")
+    ).collect(engine="streaming").row(0, named=True)
+    matched_rows = row_counts["matched"]
+    if matched_rows == 0:
+        raise ValueError(
+            f"None of the {row_counts['all']:,} allocated rows has a building, so there is nothing to publish "
+            f"for upgrade {upgrade_id}; see allocation_miss_report.parquet"
+        )
+    if matched_rows < row_counts["all"]:
+        logger.info(
+            f"Leaving {row_counts['all'] - matched_rows:,} of {row_counts['all']:,} allocated rows with no "
+            "building out of the allocated weights plus bills"
+        )
 
     # Unpivot the per-state bill columns to one row per building and state. Small enough to
     # collect: one row per building per state in its sampling region.
@@ -1968,12 +2090,13 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
     # The upgrade and state columns are recovered from the directory names on read.
     logger.info(f"Caching allocated weights plus bills for upgrade {upgrade_id} to: {alloc_wts_bills_dir}")
 
-    def state_file_path(region_id: str, args) -> str:
+    def state_file_path(region_id: str, slice_num: int, args) -> str:
         state_abbv = args.partition_keys.row(0)[0]
+        slice_suffix = "" if slice_num == 0 else f"_slice{slice_num}"
         return (
             f"state={state_abbv}/"
             f"cached_allocated_weights_plus_bills_upgrade{upgrade_id}_{state_abbv}_region{region_id}"
-            f"{_file_index_suffix(args.index_in_partition)}.parquet"
+            f"{slice_suffix}{_file_index_suffix(args.index_in_partition)}.parquet"
         )
 
     # A state can be written as several files, so files left by an earlier write would be read
@@ -1983,39 +2106,47 @@ def create_allocated_weights_plus_util_bills_for_upgrade(output_dir, upgrade_id)
         output_dir["fs"].rm(alloc_wts_bills_dir, recursive=True)
         output_dir["fs"].invalidate_cache()
 
-    # One sampling region at a time, so only that region's rows are joined and held at once.
-    # A region can span states, so each is still partitioned by state.
+    # One sampling region at a time, and a large region in slices of rows_per_slice housing
+    # units, so only that many rows are joined and held at once. A region can span states, so
+    # each slice is still partitioned by state.
     files_by_region = _allocated_weights_files_by_region(output_dir)
     for i, (region_id, region_files) in enumerate(sorted(files_by_region.items()), start=1):
-        region_wts = pl.scan_parquet(
+        region_scan = pl.scan_parquet(
             region_files, hive_partitioning=False, storage_options=output_dir["storage_options"]
         )
-        if bills is not None:
-            # The allocated state's bills onto each housing unit
-            region_wts = region_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
-        if emissions is not None:
-            region_wts = join_gea_region_emissions(region_wts, emissions)
-        if household_income is not None:
-            region_wts = add_represented_income(region_wts, household_income, county_income_limits)
+        region_rows = region_scan.select(pl.len()).collect().item()
+        for slice_num, offset in enumerate(range(0, region_rows, rows_per_slice)):
+            # Sliced before the rows with no building are filtered out, so the slice is pushed
+            # into the parquet scan and reads only its own row groups; filtered first, every
+            # slice would read the region from its start. A slice left empty writes no files.
+            slice_wts = region_scan.slice(offset, rows_per_slice).filter(pl.col("bldg_id").is_not_null())
+            if bills is not None:
+                # The allocated state's bills onto each housing unit
+                slice_wts = slice_wts.join(bills.lazy(), on=["bldg_id", "in.state"], how="left")
+            if emissions is not None:
+                slice_wts = join_gea_region_emissions(slice_wts, emissions)
+            if household_income is not None:
+                slice_wts = add_represented_income(slice_wts, household_income, county_income_limits)
 
-        region_wts.sink_parquet(
-            pl.PartitionBy(
-                f"{alloc_wts_bills_dir}/",
-                key="in.state",
-                include_key=True,
-                file_path_provider=partial(state_file_path, region_id),
-            ),
-            compression="zstd",
-            storage_options=output_dir["storage_options"],
-            mkdir=True,
-        )
+            slice_wts.sink_parquet(
+                pl.PartitionBy(
+                    f"{alloc_wts_bills_dir}/",
+                    key="in.state",
+                    include_key=True,
+                    file_path_provider=partial(state_file_path, region_id, slice_num),
+                ),
+                compression="zstd",
+                storage_options=output_dir["storage_options"],
+                mkdir=True,
+            )
         if i % 20 == 0 or i == len(files_by_region):
             logger.info(f"Cached allocated weights plus bills for {i} of {len(files_by_region)} sampling regions")
-    # Every join above is a left join on a unique key, so the cache holds one row per allocated row
+    # Every join above is a left join on a unique key, so the cache holds one row per allocated
+    # row that has a building
     check_partitioned_row_count(
         output_dir,
         f"{alloc_wts_bills_dir}/*/*.parquet",
-        alloc_wts.select(pl.len()).collect().item(),
+        matched_rows,
         f"allocated weights plus bills for upgrade {upgrade_id}",
     )
     logger.info(
