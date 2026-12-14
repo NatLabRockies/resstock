@@ -22,10 +22,13 @@ See :doc:`running_a_project` for more information about running ResStock analyse
 Sampling
 --------
    
-To run the sampling script yourself, from the command line execute, e.g. ``openstudio resources/run_sampling.rb -p project_national -n 10000 -o buildstock.csv``, and a ``buildstock.csv`` file will be created in the ``resources`` directory.
+To run the sampling script yourself, from the command line execute, e.g. ``openstudio samplers/quota/run_sampling.rb -p project_national -n 10000 -o buildstock.csv``, and a ``buildstock.csv`` file will be created in the ``resources`` directory.
 
 If a custom ``buildstock.csv`` file is referenced using the `precomputed sampler <https://buildstockbatch.readthedocs.io/en/stable/samplers/precomputed.html>`_ when you run the project, it will be used as the basis for generating simulation datapoints.
-Alternatively by using other (non-precomputed) quota-based samplers, the sampling will be run automatically to create a ``buildstock.csv`` file.
+Alternatively by using other (non-precomputed) samplers, the sampling will be run automatically to create a ``buildstock.csv`` file.
+The quota-based samplers run with only the OpenStudio CLI.
+The ``residential_stratified`` sampler is written in Python and needs the packages listed in ``samplers/stratified/pyproject.toml`` (install them with ``pip install -e samplers/stratified``).
+To run it yourself, execute, e.g., ``python samplers/stratified/sampler/run_sampler.py sample -p project_national -n 10000 -o buildstock.csv``; the ``buildstock.csv`` file is written relative to the current directory, and can hold fewer than the requested number of buildings.
 For each simulation datapoint, the workflow will then look up its building description from the sampled ``buildstock.csv`` file.
  
 You can use this manual sampling process to downselect which simulations you want to run.

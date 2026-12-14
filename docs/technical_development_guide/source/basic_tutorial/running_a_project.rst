@@ -20,7 +20,26 @@ Using run_analysis.rb
 ---------------------
 
 You also have the option of running (small-scale) projects using the OpenStudio `Command Line Interface <http://nrel.github.io/OpenStudio-user-documentation/reference/command_line_interface/>`_ (CLI) with buildstockbatch yml input files.
-This method needs only the OpenStudio CLI.
+With the ``residential_quota`` or ``precomputed`` sampler, this method needs only the OpenStudio CLI.
+
+.. note::
+
+  The ``residential_stratified`` sampler (used by, e.g., ``project_national/national_baseline.yml``) is written in Python.
+  ``run_analysis.rb`` calls it with the ``python`` command, so a Python 3.8+ interpreter must be on your PATH, with the sampler's packages (pandas, networkx, click, joblib, numpy, pyarrow, polars, and pyyaml) installed.
+  To install them, from the top level of the repository run:
+
+  ``pip install -e samplers/stratified``
+
+  See ``samplers/stratified/README.md`` for installing with ``uv`` instead.
+  With this sampler, the number of buildings sampled can be smaller than ``n_datapoints``.
+
+.. warning::
+
+  ``run_analysis.rb`` does not allocate weights for the ``residential_stratified`` sampler; buildstockbatch does that in its ``publish_annual_results`` postprocessing step, by allocating the ACS housing unit catalogue to the sample.
+  The stratified sampler takes the same number of buildings from each segment it keeps, regardless of how many housing units the segment holds, so results from ``run_analysis.rb`` are unweighted and not representative of the housing stock.
+  Utility bills and emissions are also not looked up for the state or region each housing unit is allocated to.
+  Use these results for debugging and comparing individual buildings, not for stock totals or averages.
+  For those, run the project (or its ``buildstock.csv``, as a ``precomputed`` sample created with ``--samplingonly``) through buildstockbatch with ``postprocessing: publish_annual_results: true``.
 
 The primary differences relative to buildstockbatch are:
 

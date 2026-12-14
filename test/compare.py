@@ -223,7 +223,7 @@ class MoreCompare(BaseCompare):
 
       cols = sorted(list(set(base_df.columns) & set(feature_df.columns)))
 
-      for time_col in ['Time', 'time']:
+      for time_col in ['Time', 'time', 'timestamp']:
         if time_col in cols:
           cols.remove(time_col)
 
