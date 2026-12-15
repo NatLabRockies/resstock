@@ -3,7 +3,7 @@ None
 "Indirect, Flat Plate, 40 sqft"	liquid indirect	single glazing black	40	0.77	0.793	60	
 "Indirect, Flat Plate, 64 sqft"	liquid indirect	single glazing black	64	0.77	0.793	96	
 "Direct, Flat Plate, 40 sqft"	liquid direct	single glazing black	40	0.77	0.793	60	
-"Direct. Flat Plate, 64 sqft"	liquid direct	single glazing black	64	0.77	0.793	96	
+"Direct, Flat Plate, 64 sqft"	liquid direct	single glazing black	64	0.77	0.793	96	
 "Direct, Integrated Collector Storage, 40 sqft"	liquid direct	integrated collector storage	40	0.77	0.793	60	
 "Direct, Integrated Collector Storage, 64 sqft"	liquid direct	integrated collector storage	64	0.77	0.793	96	
 "Direct, Evacuated Tube, 40 sqft"	liquid direct	evacuated tube	40	0.5	0.2799	60	

@@ -90,11 +90,17 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'clothes-washer-location' => ['A location is specified as "garage" but no surfaces were found adjacent to this space type.'],
                             'cooking-range-location' => ['A location is specified as "garage" but no surfaces were found adjacent to this space type.'],
                             'dehumidifier-fraction-served' => ['Expected sum(FractionDehumidificationLoadServed) to be less than or equal to 1 [context: /HPXML/Building/BuildingDetails, id: "MyBuilding"]'],
+                            'dst-dates-not-observed' => ['Expected no extension/DSTBeginMonth if DSTObserved is false',
+                                                         'Expected no extension/DSTBeginDayOfMonth if DSTObserved is false',
+                                                         'Expected no extension/DSTEndMonth if DSTObserved is false',
+                                                         'Expected no extension/DSTEndDayOfMonth if DSTObserved is false'],
                             'dhw-frac-load-served' => ['Expected sum(FractionDHWLoadServed) to be 1 [context: /HPXML/Building/BuildingDetails, id: "MyBuilding"]'],
                             'dhw-hpwh-voltage' => ["Expected HPWHVoltage to be '240V' or '120V' or '120V dedicated circuit' or '120V shared circuit'"],
                             'dhw-hpwh-operating-mode-120v' => ["Expected HPWHOperatingMode to be 'heat pump only'"],
                             'dhw-invalid-ef-tank' => ['Expected EnergyFactor to be less than 1 [context: /HPXML/Building/BuildingDetails/Systems/WaterHeating/WaterHeatingSystem[WaterHeaterType="storage water heater"], id: "WaterHeatingSystem1"]'],
                             'dhw-invalid-uef-tank-heat-pump' => ['Expected UniformEnergyFactor to be greater than or equal to 1.45 [context: /HPXML/Building/BuildingDetails/Systems/WaterHeating/WaterHeatingSystem[WaterHeaterType="heat pump water heater"], id: "WaterHeatingSystem1"]'],
+                            'dhw-indirect-related-hvac-not-boiler' => ['Expected RelatedHVACSystem to reference a HeatingSystem of type Boiler'],
+                            'dhw-tankless-coil-related-hvac-not-boiler' => ['Expected RelatedHVACSystem to reference a HeatingSystem of type Boiler'],
                             'dhw-mixing-valve-consistency' => ['Expected no MixingValveSetpoint when HasMixingValve=false'],
                             'dhw-mixing-valve-setpoint-high' => ['Expected MixingValveSetpoint to be less than or equal to HotWaterTemperature'],
                             'dhw-mixing-valve-setpoint-low' => ['Expected MixingValveSetpoint to be greater than or equal to 105 deg-F'],
@@ -132,8 +138,9 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'frac-total-plug-load' => ['Expected sum of extension/FracSensible and extension/FracLatent to be less than or equal to 1 [context: /HPXML/Building/BuildingDetails/MiscLoads/PlugLoad[extension/FracSensible | extension/FracLatent], id: "PlugLoad2"]'],
                             'furnace-invalid-afue' => ['Expected AnnualHeatingEfficiency[Units="AFUE"]/Value to be less than or equal to 1'],
                             'generator-number-of-bedrooms-served' => ['Expected NumberofBedroomsServed to be greater than ../../../../BuildingSummary/BuildingConstruction/NumberofBedrooms [context: /HPXML/Building/BuildingDetails/Systems/extension/Generators/Generator[IsSharedSystem="true"], id: "Generator1"]'],
-                            'generator-output-greater-than-consumption' => ['Expected AnnualConsumptionkBtu to be greater than AnnualOutputkWh*3412 [context: /HPXML/Building/BuildingDetails/Systems/extension/Generators/Generator, id: "Generator1"]'],
+                            'generator-output-greater-than-consumption' => ['Expected AnnualConsumptionkBtu to be greater than AnnualOutputkWh*3.412 [context: /HPXML/Building/BuildingDetails/Systems/extension/Generators/Generator, id: "Generator1"]'],
                             'heat-pump-backup-sizing' => ["Expected HeatPumpBackupSizingMethodology to be 'emergency' or 'supplemental'"],
+                            'heat-pump-separate-backup-other-heating-system-missing-load-fraction' => ['Expected FractionHeatLoadServed [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACPlant/HeatingSystem[HeatingSystemType/SpaceHeater], id: "HeatingSystem2"]'],
                             'heat-pump-separate-backup-inputs' => ['Expected no BackupAnnualHeatingEfficiency',
                                                                    'Expected no BackupHeatingCapacity',
                                                                    'Expected no extension/BackupHeatingAutosizingFactor'],
@@ -187,6 +194,11 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                                                                                          'Expected at most one heating system for each Building'],
                             'hvac-sizing-humidity-setpoint' => ['Expected ManualJInputs/HumiditySetpoint to be less than 1'],
                             'hvac-sizing-daily-temp-range' => ["Expected ManualJInputs/DailyTemperatureRange to be 'low' or 'medium' or 'high'"],
+                            'hvac-sizing-duct-load-surface-areas' => ['Expected both SupplySurfaceArea and ReturnSurfaceArea or neither'],
+                            'hvac-control-hourly-heating-setpoints-incomplete' => ['Expected both extension/WeekdaySetpointTempsHeatingSeason and extension/WeekendSetpointTempsHeatingSeason or neither'],
+                            'hvac-control-hourly-cooling-setpoints-incomplete' => ['Expected both extension/WeekdaySetpointTempsCoolingSeason and extension/WeekendSetpointTempsCoolingSeason or neither'],
+                            'hvac-control-setback-hours' => ['Expected TotalSetbackHoursperWeekHeating to be greater than or equal to 0'],
+                            'hvac-control-setup-hours' => ['Expected TotalSetupHoursperWeekCooling to be greater than or equal to 0'],
                             'hvac-negative-crankcase-heater-watts' => ['Expected extension/CrankcaseHeaterPowerWatts to be greater than or equal to 0.'],
                             'incomplete-integrated-heating' => ['Expected IntegratedHeatingSystemFractionHeatLoadServed'],
                             'invalid-airflow-defect-ratio' => ['Expected extension/AirflowDefectRatio to be 0'],
@@ -195,10 +207,16 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'invalid-assembly-effective-rvalue' => ["Element 'AssemblyEffectiveRValue': [facet 'minExclusive'] The value '0.0' must be greater than '0'."],
                             'invalid-battery-capacities-ah' => ['Expected UsableCapacity to be less than NominalCapacity'],
                             'invalid-battery-capacities-kwh' => ['Expected UsableCapacity to be less than NominalCapacity'],
+                            'invalid-battery-nominal-voltage' => ['Expected NominalVoltage to be greater than or equal to 0'],
                             'invalid-calendar-year-low' => ['Expected CalendarYear to be greater than or equal to 1600'],
                             'invalid-clothes-dryer-cef' => ["Element 'CombinedEnergyFactor': [facet 'minExclusive'] The value '0.0' must be greater than '0'."],
+                            'invalid-attic-ventilation-rate-units' => ["Expected UnitofMeasure to be 'SLA' or 'ACHnatural'"],
                             'invalid-clothes-washer-imef' => ["Element 'IntegratedModifiedEnergyFactor': [facet 'minExclusive'] The value '0.0' must be greater than '0'."],
                             'invalid-cfis-addtl-runtime-mode' => ["Expected CFISControls/AdditionalRuntimeOperatingMode to be 'air handler fan'"],
+                            'invalid-dehumidifier-capacity' => ['Expected Capacity to be greater than 0'],
+                            'invalid-dehumidifier-ef' => ['Expected EnergyFactor to be greater than 0'],
+                            'invalid-dehumidifier-ief' => ['Expected IntegratedEnergyFactor to be greater than 0'],
+                            'invalid-dehumidifier-type' => ["Expected Type to be 'portable' or 'whole-home'"],
                             'invalid-dishwasher-ler' => ["Element 'LabelElectricRate': [facet 'minExclusive'] The value '0.0' must be greater than '0'."],
                             'invalid-duct-area-fractions' => ['Expected sum(Ducts/FractionDuctArea) for DuctType="supply" to be 1 [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution, id: "HVACDistribution1"]',
                                                               'Expected sum(Ducts/FractionDuctArea) for DuctType="return" to be 1 [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution, id: "HVACDistribution1"]'],
@@ -211,6 +229,8 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'invalid-foundation-wall-properties' => ['Expected DepthBelowGrade to be less than or equal to Height [context: /HPXML/Building/BuildingDetails/Enclosure/FoundationWalls/FoundationWall[not(SystemIdentifier/@sameas and /HPXML/SoftwareInfo/extension/WholeSFAorMFBuildingSimulation[text()="true"])], id: "FoundationWall1"]',
                                                                      'Expected DistanceToBottomOfInsulation to be greater than or equal to DistanceToTopOfInsulation [context: /HPXML/Building/BuildingDetails/Enclosure/FoundationWalls/FoundationWall/Insulation/Layer[InstallationType="continuous - exterior" or InstallationType="continuous - interior"], id: "FoundationWall1Insulation"]',
                                                                      'Expected DistanceToBottomOfInsulation to be less than or equal to ../../Height [context: /HPXML/Building/BuildingDetails/Enclosure/FoundationWalls/FoundationWall/Insulation/Layer[InstallationType="continuous - exterior" or InstallationType="continuous - interior"], id: "FoundationWall1Insulation"]'],
+                            'invalid-foundation-wall-height-length' => ['Expected Height to be greater than 0',
+                                                                        'Expected Length to be greater than 0'],
                             'invalid-ground-conductivity' => ["The value '0.0' must be greater than '0'"],
                             'invalid-ground-diffusivity' => ['Expected extension/Diffusivity to be greater than 0'],
                             'invalid-heat-pump-capacity-fraction-17F' => ['Expected extension/HeatingCapacityFraction17F to be less than 1'],
@@ -255,17 +275,28 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'invalid-number-of-conditioned-floors-above-grade' => ['Expected NumberofConditionedFloorsAboveGrade to be greater than 0 [context: /HPXML/Building/BuildingDetails/BuildingSummary/BuildingConstruction, id: "MyBuilding"]'],
                             'invalid-pilot-light-heating-system' => ['Expected ../../HeatingSystemFuel to not be "electricity"'],
                             'invalid-shared-vent-in-unit-flowrate' => ['Expected RatedFlowRate to be greater than extension/InUnitFlowRate [context: /HPXML/Building/BuildingDetails/Systems/MechanicalVentilation/VentilationFans/VentilationFan[UsedForWholeBuildingVentilation="true" and IsSharedSystem="true"], id: "VentilationFan1"]'],
+                            'invalid-shared-vent-in-unit-flowrate2' => ['Expected extension/InUnitFlowRate to be greater than or equal to 0'],
+                            'invalid-shared-vent-precooling-cop' => ['Expected AnnualCoolingEfficiency[Units="COP"]/Value to be greater than 0'],
+                            'invalid-shared-vent-preheating-cop' => ['Expected AnnualHeatingEfficiency[Units="COP"]/Value to be greater than 0'],
+                            'invalid-vent-fan-flow-rate' => ['Expected RatedFlowRate to be greater than or equal to 0'],
+                            'invalid-vent-fan-power' => ['Expected FanPower to be greater than or equal to 0'],
+                            'missing-shared-vent-flow-rate' => ['Expected RatedFlowRate or TestedFlowRate or CalculatedFlowRate or DeliveredVentilation'],
+                            'invalid-slab-gap-insulation-rvalue' => ['Expected extension/GapInsulationRValue to be greater than or equal to 0'],
                             'invalid-timestep' => ['Expected Timestep to be 60, 30, 20, 15, 12, 10, 6, 5, 4, 3, 2, or 1'],
                             'invalid-timezone-utcoffset-low' => ["Element 'UTCOffset': [facet 'minInclusive'] The value '-13.0' is less than the minimum value allowed ('-12')."],
                             'invalid-timezone-utcoffset-high' => ["Element 'UTCOffset': [facet 'maxInclusive'] The value '15.0' is greater than the maximum value allowed ('14')."],
                             'invalid-ventilation-fan' => ['Expected UsedForWholeBuildingVentilation="true" or UsedForLocalVentilation="true" or UsedForSeasonalCoolingLoadReduction="true" or UsedForGarageVentilation="true" but not multiple'],
                             'invalid-ventilation-recovery' => ['Expected no TotalRecoveryEfficiency',
                                                                'Expected no SensibleRecoveryEfficiency'],
+                            'invalid-water-fixture-flow-rate' => ['Expected FlowRate to be greater than 0'],
+                            'invalid-water-heater-backup-heating-capacity' => ['Expected BackupHeatingCapacity to be greater than or equal to 0'],
                             'invalid-water-heater-heating-capacity' => ['Expected HeatingCapacity to be greater than 0.'],
                             'invalid-water-heater-heating-capacity2' => ['Expected HeatingCapacity to be greater than 0.'],
                             'invalid-water-heater-stratified-tank-model' => ['Expected no extension/TankModelType'],
                             'invalid-whole-sfa-or-mf-building-sim' => ['Expected WholeSFAorMFBuildingSimulation to not be "true" if ResidentialFacilityType is "single-family detached" or "manufactured home"'],
                             'invalid-window-height' => ['Expected DistanceToBottomOfWindow to be greater than DistanceToTopOfWindow [context: /HPXML/Building/BuildingDetails/Enclosure/Windows/Window/Overhangs[number(Depth) > 0], id: "Window2"]'],
+                            'invalid-window-ufactor-without-shgc' => ['Expected FrameType[Aluminum | Fiberglass | Metal | Vinyl | Wood]'],
+                            'invalid-year-built' => ['Expected YearBuilt to be greater than 0'],
                             'leakiness-description-missing-year-built' => ['Expected BuildingSummary/BuildingConstruction/YearBuilt'],
                             'lighting-fractions' => ['Expected sum(LightingGroup/FractionofUnitsInLocation) for Location="interior" to be less than or equal to 1 [context: /HPXML/Building/BuildingDetails/Lighting, id: "MyBuilding"]'],
                             'low-hpwh-containment-volume' => ['Expected HPWHContainmentVolume to be greater than or equal to 32.'],
@@ -285,10 +316,13 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                                                                   'Expected ../../../ConditionedFloorAreaServed if Ducts without DuctSurfaceArea are specified [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution/Ducts[not(DuctSurfaceArea)], id: "Ducts3"]',
                                                                   'Expected ../../../ConditionedFloorAreaServed if Ducts without DuctSurfaceArea are specified [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution/Ducts[not(DuctSurfaceArea)], id: "Ducts4"]'],
                             'missing-duct-area' => ['Expected FractionDuctArea or DuctSurfaceArea if Ducts with DuctLocation are specified [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution/Ducts[DuctLocation], id: "Ducts2"]'],
-                            'missing-duct-location' => ['Expected no FractionDuctArea if Ducts without DuctLocation are specified [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution/Ducts[not(DuctLocation)], id: "Ducts2"]'],
+                            'missing-duct-location' => ['Expected no FractionDuctArea if Ducts without DuctLocation are specified [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution/Ducts[not(DuctLocation)], id: "Ducts2"]',
+                                                        'Expected DuctLocation for all Ducts or none [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution, id: "HVACDistribution1"]'],
+                            'missing-duct-surface-area' => ['Expected DuctSurfaceArea for all Ducts or none [context: /HPXML/Building/BuildingDetails/Systems/HVAC/HVACDistribution/DistributionSystemType/AirDistribution, id: "HVACDistribution1"]'],
                             'missing-elements' => ['Expected NumberofConditionedFloors [context: /HPXML/Building/BuildingDetails/BuildingSummary/BuildingConstruction, id: "MyBuilding"]',
                                                    'Expected ConditionedFloorArea [context: /HPXML/Building/BuildingDetails/BuildingSummary/BuildingConstruction, id: "MyBuilding"]'],
                             'missing-epw-filepath-and-zipcode' => ['Expected Site/Address/ZipCode or BuildingDetails/ClimateandRiskZones/WeatherStation/extension/EPWFilePath'],
+                            'missing-freezer-temperature-coefficients' => ['Expected extension/TemperatureScheduleCoefficients'],
                             'missing-hpwh-containment-volume' => ['Expected HPWHContainmentVolume if HPWHInConfinedSpaceWithoutMitigation="true" [context: /HPXML/Building/BuildingDetails/Systems/WaterHeating/WaterHeatingSystem[WaterHeaterType="heat pump water heater"]/extension[HPWHInConfinedSpaceWithoutMitigation="true"], id: "WaterHeatingSystem1"]'],
                             'missing-inverter-idref' => ['Expected AttachedToInverter if multiple Inverters are specified [context: /HPXML/Building/BuildingDetails/Systems/Photovoltaics/PVSystem[count(../Inverter) > 1], id: "PVSystem1"]',
                                                          'Expected AttachedToInverter if multiple Inverters are specified [context: /HPXML/Building/BuildingDetails/Systems/Photovoltaics/PVSystem[count(../Inverter) > 1], id: "PVSystem2"]'],
@@ -312,6 +346,7 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'panel-without-load-type' => ['Expected LoadType'],
                             'panel-insufficient-voltage' => ["Expected ../../../ElectricPanel/Voltage to be '240' [context: /HPXML/Building/BuildingDetails/Systems/ElectricPanels/ElectricPanel/BranchCircuits/BranchCircuit, id: \"BranchCircuit1\"]"],
                             'panel-zero-meter-based' => ['Expected extension/ElectricPanelBaselinePeakPower to be greater than 0 [context: /HPXML/Building/BuildingDetails/BuildingSummary, id: "MyBuilding"]'],
+                            'panel-missing-meter-based-peak-power' => ["Expected BuildingSummary/extension/ElectricPanelBaselinePeakPower if ServiceFeeders/Type is '2023 Existing Dwelling Meter-Based'"],
                             'pv-year-modules-manufactured' => ['Expected YearModulesManufactured to be greater than or equal to 1970'],
                             'pv-year-installed' => ['Expected YearInstalled to be greater than or equal to 1970'],
                             'refrigerator-location' => ['A location is specified as "garage" but no surfaces were found adjacent to this space type.'],
@@ -320,10 +355,13 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
                             'sum-space-floor-area' => ['Expected sum(Zones/Zone[ZoneType="conditioned"]/Spaces/Space/FloorArea) to be equal to BuildingSummary/BuildingConstruction/ConditionedFloorArea'],
                             'sum-space-floor-area2' => ['Expected sum(Zones/Zone[ZoneType="conditioned"]/Spaces/Space/FloorArea) to be equal to BuildingSummary/BuildingConstruction/ConditionedFloorArea'],
                             'vehicle-ev-multiple-BEV' => ['Expected at most one Vehicle/VehicleType/BatteryElectricVehicle [context: /HPXML/Building/BuildingDetails/Systems/Vehicles, id: "MyBuilding"]'],
+                            'vehicle-ev-charger-zero-charging-power' => ['Expected ChargingPower to be greater than 0'],
+                            'vehicle-ev-invalid-battery-nominal-voltage' => ['Expected Battery/NominalVoltage to be greater than or equal to 0'],
                             'vehicle-ev-invalid-fuel-economy-units' => ["Expected ../../FuelEconomyCombined/Units to be 'kWh/mile' or 'mile/kWh' or 'mpge' [context: /HPXML/Building/BuildingDetails/Systems/Vehicles/Vehicle/VehicleType/BatteryElectricVehicle, id: \"Vehicle1\"]"],
                             'water-heater-location' => ['A location is specified as "crawlspace - vented" but no surfaces were found adjacent to this space type.'],
                             'water-heater-location-other' => ["Expected Location to be 'conditioned space' or 'basement - unconditioned' or 'basement - conditioned' or 'attic - unvented' or 'attic - vented' or 'garage' or 'crawlspace - unvented' or 'crawlspace - vented' or 'other exterior' or 'other housing unit' or 'other heated space' or 'other multifamily buffer space' or 'other non-freezing space'"],
                             'water-heater-recovery-efficiency' => ['Expected RecoveryEfficiency to be greater than EnergyFactor'],
+                            'water-heater-recovery-efficiency-high' => ['Expected RecoveryEfficiency to be less than or equal to 1'],
                             'wrong-infiltration-method-blower-door' => ['Expected Enclosure/AirInfiltration/AirInfiltrationMeasurement[BuildingAirLeakage/AirLeakage | EffectiveLeakageArea | SpecificLeakageArea]'],
                             'wrong-infiltration-method-default-table' => ['Expected Enclosure/AirInfiltration/AirInfiltrationMeasurement[LeakinessDescription]'] }
 
@@ -346,6 +384,9 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'dehumidifier-fraction-served'
         hpxml, hpxml_bldg = _create_hpxml('base-appliances-dehumidifier-multiple.xml')
         hpxml_bldg.dehumidifiers[-1].fraction_served = 0.6
+      when 'dst-dates-not-observed'
+        hpxml, hpxml_bldg = _create_hpxml('base-simcontrol-daylight-saving-custom.xml')
+        hpxml_bldg.dst_observed = false
       when 'dhw-frac-load-served'
         hpxml, hpxml_bldg = _create_hpxml('base-dhw-multiple.xml')
         hpxml_bldg.water_heating_systems[0].fraction_dhw_load_served = 0.35
@@ -362,6 +403,18 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'dhw-invalid-uef-tank-heat-pump'
         hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump.xml')
         hpxml_bldg.water_heating_systems[0].uniform_energy_factor = 1.4
+      when 'dhw-indirect-related-hvac-not-boiler', 'dhw-tankless-coil-related-hvac-not-boiler'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-multiple.xml')
+        water_heating_system = hpxml_bldg.water_heating_systems[0]
+        if error_case == 'dhw-indirect-related-hvac-not-boiler'
+          water_heating_system.water_heater_type = HPXML::WaterHeaterTypeCombiStorage
+        else
+          water_heating_system.water_heater_type = HPXML::WaterHeaterTypeCombiTankless
+          water_heating_system.tank_volume = nil
+        end
+        water_heating_system.fuel_type = nil
+        water_heating_system.uniform_energy_factor = nil
+        water_heating_system.related_hvac_idref = hpxml_bldg.heating_systems.find { |h| h.heating_system_type == HPXML::HVACTypeFurnace }.id
       when 'dhw-mixing-valve-consistency'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.water_heating_systems[0].has_mixing_valve = false
@@ -496,6 +549,12 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'heat-pump-backup-sizing'
         hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
         hpxml_bldg.header.heat_pump_backup_sizing_methodology = 'foobar'
+      when 'heat-pump-separate-backup-other-heating-system-missing-load-fraction'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-var-speed-backup-furnace.xml')
+        hpxml_bldg.heating_systems.add(id: "HeatingSystem#{hpxml_bldg.heating_systems.size + 1}",
+                                       heating_system_type: HPXML::HVACTypeSpaceHeater,
+                                       heating_system_fuel: HPXML::FuelTypeElectricity,
+                                       heating_efficiency_percent: 1.0)
       when 'heat-pump-separate-backup-inputs'
         hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-var-speed-backup-furnace.xml')
         hpxml_bldg.heat_pumps[0].backup_heating_capacity = 12345
@@ -521,6 +580,7 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml_bldg.heat_pumps[0].fraction_cool_load_served = 0.5
         hpxml_bldg.heat_pumps << hpxml_bldg.heat_pumps[0].dup
         hpxml_bldg.heat_pumps[-1].id = 'HeatPump2'
+        hpxml_bldg.heat_pumps[-1].backup_system_idref = 'HeatingSystem2'
         hpxml_bldg.heat_pumps[-1].primary_heating_system = false
         hpxml_bldg.heat_pumps[-1].primary_cooling_system = false
       when 'hvac-detailed-performance-bad-odbs'
@@ -688,6 +748,25 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'hvac-sizing-daily-temp-range'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.header.manualj_daily_temp_range = 'foobar'
+      when 'hvac-sizing-duct-load-surface-areas'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.hvac_distributions[0].manualj_duct_loads.add(table_number: '7A-R',
+                                                                lookup_floor_area: 2000.0,
+                                                                leakage_level: HPXML::ManualJDuctLeakageLevelDefaultSealed,
+                                                                insulation_r_value: 6.0,
+                                                                supply_surface_area: 300.0)
+      when 'hvac-control-hourly-heating-setpoints-incomplete'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-setpoints-daily-schedules.xml')
+        hpxml_bldg.hvac_controls[0].weekend_heating_setpoints = nil
+      when 'hvac-control-hourly-cooling-setpoints-incomplete'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-setpoints-daily-schedules.xml')
+        hpxml_bldg.hvac_controls[0].weekend_cooling_setpoints = nil
+      when 'hvac-control-setback-hours'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-setpoints-daily-setbacks.xml')
+        hpxml_bldg.hvac_controls[0].heating_setback_hours_per_week = -1
+      when 'hvac-control-setup-hours'
+        hpxml, hpxml_bldg = _create_hpxml('base-hvac-setpoints-daily-setbacks.xml')
+        hpxml_bldg.hvac_controls[0].cooling_setup_hours_per_week = -1
       when 'hvac-negative-crankcase-heater-watts'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.cooling_systems[0].crankcase_heater_watts = -10
@@ -710,12 +789,18 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'invalid-battery-capacities-kwh'
         hpxml, hpxml_bldg = _create_hpxml('base-pv-battery.xml')
         hpxml_bldg.batteries[0].usable_capacity_kwh = hpxml_bldg.batteries[0].nominal_capacity_kwh
+      when 'invalid-battery-nominal-voltage'
+        hpxml, hpxml_bldg = _create_hpxml('base-pv-battery.xml')
+        hpxml_bldg.batteries[0].nominal_voltage = -1
       when 'invalid-calendar-year-low'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml.header.sim_calendar_year = 1575
       when 'invalid-clothes-dryer-cef'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.clothes_dryers[0].combined_energy_factor = 0
+      when 'invalid-attic-ventilation-rate-units'
+        hpxml, hpxml_bldg = _create_hpxml('base-atticroof-vented.xml')
+        hpxml_bldg.attics.find { |a| a.attic_type == HPXML::AtticTypeVented }.vented_attic_sla = 0.003
       when 'invalid-clothes-washer-imef'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.clothes_washers[0].integrated_modified_energy_factor = 0
@@ -723,6 +808,18 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml, hpxml_bldg = _create_hpxml('base-mechvent-cfis-control-type-timer.xml')
         hpxml_bldg.ventilation_fans[0].cfis_addtl_runtime_operating_mode = HPXML::CFISModeNone
         hpxml_bldg.ventilation_fans[0].fan_power = nil
+      when 'invalid-dehumidifier-capacity'
+        hpxml, hpxml_bldg = _create_hpxml('base-appliances-dehumidifier.xml')
+        hpxml_bldg.dehumidifiers[0].capacity = 0
+      when 'invalid-dehumidifier-ef'
+        hpxml, hpxml_bldg = _create_hpxml('base-appliances-dehumidifier-ef-portable.xml')
+        hpxml_bldg.dehumidifiers[0].energy_factor = 0
+      when 'invalid-dehumidifier-ief'
+        hpxml, hpxml_bldg = _create_hpxml('base-appliances-dehumidifier.xml')
+        hpxml_bldg.dehumidifiers[0].integrated_energy_factor = 0
+      when 'invalid-dehumidifier-type'
+        hpxml, hpxml_bldg = _create_hpxml('base-appliances-dehumidifier.xml')
+        hpxml_bldg.dehumidifiers[0].type = 'other'
       when 'invalid-dishwasher-ler'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.dishwashers[0].label_electric_rate = 0
@@ -740,6 +837,12 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml_bldg.foundation_walls[0].depth_below_grade = 9.0
         hpxml_bldg.foundation_walls[0].insulation_interior_distance_to_top = 12.0
         hpxml_bldg.foundation_walls[0].insulation_interior_distance_to_bottom = 10.0
+      when 'invalid-foundation-wall-height-length'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.foundation_walls[0].height = 0.0
+        hpxml_bldg.foundation_walls[0].depth_below_grade = 0.0
+        hpxml_bldg.foundation_walls[0].area = nil
+        hpxml_bldg.foundation_walls[0].length = 0.0
       when 'invalid-ground-conductivity'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.site.ground_conductivity = 0.0
@@ -832,6 +935,27 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'invalid-shared-vent-in-unit-flowrate'
         hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-mechvent.xml')
         hpxml_bldg.ventilation_fans[0].rated_flow_rate = 80
+      when 'invalid-shared-vent-in-unit-flowrate2'
+        hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-mechvent.xml')
+        hpxml_bldg.ventilation_fans[0].in_unit_flow_rate = -1.0
+      when 'invalid-shared-vent-precooling-cop'
+        hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-mechvent-preconditioning.xml')
+        hpxml_bldg.ventilation_fans[0].precooling_efficiency_cop = 0.0
+      when 'invalid-shared-vent-preheating-cop'
+        hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-mechvent-preconditioning.xml')
+        hpxml_bldg.ventilation_fans[0].preheating_efficiency_cop = 0.0
+      when 'invalid-vent-fan-flow-rate'
+        hpxml, hpxml_bldg = _create_hpxml('base-mechvent-exhaust.xml')
+        hpxml_bldg.ventilation_fans[0].rated_flow_rate = -1.0
+      when 'invalid-vent-fan-power'
+        hpxml, hpxml_bldg = _create_hpxml('base-mechvent-exhaust.xml')
+        hpxml_bldg.ventilation_fans[0].fan_power = -1.0
+      when 'missing-shared-vent-flow-rate'
+        hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-mechvent.xml')
+        hpxml_bldg.ventilation_fans[0].rated_flow_rate = nil
+      when 'invalid-slab-gap-insulation-rvalue'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.slabs[0].gap_insulation_r_value = -1.0
       when 'invalid-timestep'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml.header.timestep = 45
@@ -848,6 +972,13 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml, hpxml_bldg = _create_hpxml('base-mechvent-exhaust.xml')
         hpxml_bldg.ventilation_fans[0].sensible_recovery_efficiency = 0.72
         hpxml_bldg.ventilation_fans[0].total_recovery_efficiency = 0.48
+      when 'invalid-water-fixture-flow-rate'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.water_fixtures[0].low_flow = nil
+        hpxml_bldg.water_fixtures[0].flow_rate = 0
+      when 'invalid-water-heater-backup-heating-capacity'
+        hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump.xml')
+        hpxml_bldg.water_heating_systems[0].backup_heating_capacity = -1
       when 'invalid-water-heater-heating-capacity'
         hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-gas.xml')
         hpxml_bldg.water_heating_systems[0].heating_capacity = 0
@@ -863,6 +994,13 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'invalid-window-height'
         hpxml, hpxml_bldg = _create_hpxml('base-enclosure-overhangs.xml')
         hpxml_bldg.windows[1].overhangs_distance_to_bottom_of_window = 1.0
+      when 'invalid-window-ufactor-without-shgc'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.windows[0].shgc = nil
+        hpxml_bldg.windows[0].glass_layers = HPXML::WindowLayersDoublePane
+      when 'invalid-year-built'
+        hpxml, hpxml_bldg = _create_hpxml('base-enclosure-infil-leakiness-description.xml')
+        hpxml_bldg.building_construction.year_built = 0
       when 'leakiness-description-missing-year-built'
         hpxml, hpxml_bldg = _create_hpxml('base-enclosure-infil-leakiness-description.xml')
         hpxml_bldg.building_construction.year_built = nil
@@ -910,6 +1048,9 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'missing-duct-location'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.hvac_distributions[0].ducts[1].duct_location = nil
+      when 'missing-duct-surface-area'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.hvac_distributions[0].ducts[0].duct_surface_area = 150.0
       when 'missing-elements'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.building_construction.number_of_conditioned_floors = nil
@@ -917,6 +1058,9 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'missing-epw-filepath-and-zipcode'
         hpxml, hpxml_bldg = _create_hpxml('base.xml')
         hpxml_bldg.climate_and_risk_zones.weather_station_epw_filepath = nil
+      when 'missing-freezer-temperature-coefficients'
+        hpxml, hpxml_bldg = _create_hpxml('base-appliances-freezer-temperature-dependent-schedule.xml')
+        hpxml_bldg.freezers[0].temperature_coefficients = nil
       when 'missing-hpwh-containment-volume'
         hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-heat-pump-confined-space.xml')
         hpxml_bldg.water_heating_systems[0].hpwh_containment_volume = nil
@@ -990,6 +1134,11 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml_bldg.electric_panels.add(id: 'ElectricPanel1')
         hpxml.header.service_feeders_load_calculation_types = [HPXML::ElectricPanelLoadCalculationType2023ExistingDwellingMeterBased]
         hpxml_bldg.header.electric_panel_baseline_peak_power = 0
+      when 'panel-missing-meter-based-peak-power'
+        hpxml, hpxml_bldg = _create_hpxml('base.xml')
+        hpxml_bldg.electric_panels.add(id: 'ElectricPanel1')
+        hpxml.header.service_feeders_load_calculation_types = [HPXML::ElectricPanelLoadCalculationType2023ExistingDwellingMeterBased]
+        hpxml_bldg.header.electric_panel_baseline_peak_power = nil
       when 'pv-year-modules-manufactured'
         hpxml, hpxml_bldg = _create_hpxml('base-pv.xml')
         hpxml_bldg.pv_systems[0].year_modules_manufactured = 1900
@@ -1020,6 +1169,12 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
         hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger-scheduled.xml')
         hpxml_bldg.vehicles.add(id: 'ElectricVehicle2',
                                 vehicle_type: HPXML::VehicleTypeBEV)
+      when 'vehicle-ev-charger-zero-charging-power'
+        hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger-scheduled.xml')
+        hpxml_bldg.ev_chargers[0].charging_power = 0
+      when 'vehicle-ev-invalid-battery-nominal-voltage'
+        hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger-scheduled.xml')
+        hpxml_bldg.vehicles[0].nominal_voltage = -1
       when 'vehicle-ev-invalid-fuel-economy-units'
         hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger-scheduled.xml')
         hpxml_bldg.vehicles[0].fuel_economy_units = 'mpg'
@@ -1032,6 +1187,9 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       when 'water-heater-recovery-efficiency'
         hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-gas-ef.xml')
         hpxml_bldg.water_heating_systems[0].recovery_efficiency = hpxml_bldg.water_heating_systems[0].energy_factor
+      when 'water-heater-recovery-efficiency-high'
+        hpxml, hpxml_bldg = _create_hpxml('base-dhw-tank-gas-ef.xml')
+        hpxml_bldg.water_heating_systems[0].recovery_efficiency = 1.1
       when 'wrong-infiltration-method-blower-door'
         hpxml, hpxml_bldg = _create_hpxml('base-enclosure-infil-leakiness-description.xml')
         hpxml_bldg.header.manualj_infiltration_method = HPXML::ManualJInfiltrationMethodBlowerDoor
@@ -1048,6 +1206,8 @@ class HPXMLtoOpenStudioValidationTest < Minitest::Test
       if error_case == 'invalid-id2'
         element = XMLHelper.get_element(hpxml_doc, '/HPXML/Building/BuildingDetails/Enclosure/Skylights/Skylight/SystemIdentifier')
         XMLHelper.delete_attribute(element, 'id')
+      elsif error_case == 'invalid-attic-ventilation-rate-units'
+        XMLHelper.get_element(hpxml_doc, '/HPXML/Building/BuildingDetails/Enclosure/Attics/Attic[AtticType/Attic[Vented="true"]]/VentilationRate/UnitofMeasure').inner_text = 'CFM per sq.ft.'
       end
 
       # Test against schematron

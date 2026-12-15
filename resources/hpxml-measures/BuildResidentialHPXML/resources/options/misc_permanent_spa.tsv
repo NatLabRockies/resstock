@@ -1,4 +1,4 @@
-Option Name	Pump Annual Energy Use [kWh/yr]	Pump Usage Multiplier	Heater Type	Heater Annual Electricity Use [kWh/yr]	Heater Annual Natural Gas Use [kWh/yr]	Heater Usage Multiplier
+Option Name	Pump Annual Energy Use [kWh/yr]	Pump Usage Multiplier	Heater Type	Heater Annual Electricity Use [kWh/yr]	Heater Annual Natural Gas Use [therm/yr]	Heater Usage Multiplier
 None	0			0	0	
 "Unheated, 25% Usage"		0.25	not present			
 "Unheated, 50% Usage"		0.5	not present			

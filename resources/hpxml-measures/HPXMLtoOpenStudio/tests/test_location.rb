@@ -57,6 +57,24 @@ class HPXMLtoOpenStudioLocationTest < Minitest::Test
     assert_equal(6, end_day)
   end
 
+  def test_dst_custom_observed_not_provided
+    # Custom DST dates should be used when DSTObserved is omitted (and defaults to true)
+    hpxml = HPXML.new(hpxml_path: File.join(@sample_files_path, 'base-simcontrol-daylight-saving-custom.xml'))
+    hpxml.buildings[0].dst_observed = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+    model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    assert(hpxml_bldg.dst_observed)
+    assert_equal(1, model.getObjectsByType('OS:RunPeriodControl:DaylightSavingTime'.to_IddObjectType).size)
+    begin_month, begin_day, end_month, end_day = get_daylight_saving_month_and_days(model)
+    assert_equal(3, begin_month)
+    assert_equal(10, begin_day)
+    assert_equal(11, end_month)
+    assert_equal(6, end_day)
+  end
+
   def test_dst_disabled
     args_hash = {}
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-simcontrol-daylight-saving-disabled.xml'))

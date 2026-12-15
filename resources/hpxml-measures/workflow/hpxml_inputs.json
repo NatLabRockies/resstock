@@ -956,7 +956,8 @@
     "parent_hpxml": "sample_files/base.xml"
   },
   "sample_files/base-enclosure-windows-shading-seasons.xml": {
-    "parent_hpxml": "sample_files/base.xml"
+    "parent_hpxml": "sample_files/base.xml",
+    "enclosure_window_interior_shading": "Summer 0.7, Winter 0.9"
   },
   "sample_files/base-enclosure-windows-shading-types-detailed.xml": {
     "parent_hpxml": "sample_files/base-misc-neighbor-shading.xml"
