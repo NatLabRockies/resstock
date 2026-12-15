@@ -657,6 +657,44 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
         end
       end
     end
+
+    # Check window shading seasons
+    [nil, [11, 1, 3, 31]].each do |season_override| # Summer season wraps around the end of the calendar year
+      args_hash = {}
+      args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+      hpxml, hpxml_bldg = _create_hpxml('base-enclosure-windows-shading-seasons.xml')
+      if not season_override.nil?
+        hpxml_bldg.header.shading_summer_begin_month, hpxml_bldg.header.shading_summer_begin_day,
+        hpxml_bldg.header.shading_summer_end_month, hpxml_bldg.header.shading_summer_end_day = season_override
+      end
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      year = model.yearDescription.get.assumedYear
+      hdr = hpxml_bldg.header
+      summer_begin_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new(hdr.shading_summer_begin_month), hdr.shading_summer_begin_day, year)
+      summer_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new(hdr.shading_summer_end_month), hdr.shading_summer_end_day, year)
+      one_day = OpenStudio::Time.new(1, 0, 0, 0)
+      summer_dates = [summer_begin_date, summer_end_date]
+      winter_dates = [summer_begin_date - one_day, summer_end_date + one_day]
+
+      hpxml_bldg.windows.each do |window|
+        sf_summer = window.interior_shading_factor_summer * window.exterior_shading_factor_summer
+        sf_winter = window.interior_shading_factor_winter * window.exterior_shading_factor_winter
+        refute_equal(sf_summer, sf_winter) # Otherwise the shading season has no effect
+
+        os_subsurface = model.getSubSurfaces.find { |ss| ss.name.to_s == window.id }
+        os_ism = model.getSurfacePropertyIncidentSolarMultipliers.find { |ism| ism.subSurface == os_subsurface }
+        refute_nil(os_ism)
+        os_sch = os_ism.incidentSolarMultiplierSchedule.get.to_ScheduleRuleset.get
+        summer_dates.each do |date|
+          assert_equal([sf_summer], os_sch.getDaySchedules(date, date)[0].values.uniq, "Expected summer shading on #{date}")
+        end
+        winter_dates.each do |date|
+          assert_equal([sf_winter], os_sch.getDaySchedules(date, date)[0].values.uniq, "Expected winter shading on #{date}")
+        end
+      end
+    end
   end
 
   def test_skylights
@@ -718,6 +756,44 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
           end
           assert_equal(sf_summer, summer_transmittance)
           assert_equal(sf_winter, winter_transmittance)
+        end
+      end
+    end
+
+    # Check skylight shading seasons
+    [nil, [11, 1, 3, 31]].each do |season_override| # Summer season wraps around the end of the calendar year
+      args_hash = {}
+      args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+      hpxml, hpxml_bldg = _create_hpxml('base-enclosure-skylights-shading.xml') # Uses the default summer season
+      if not season_override.nil?
+        hpxml_bldg.header.shading_summer_begin_month, hpxml_bldg.header.shading_summer_begin_day,
+        hpxml_bldg.header.shading_summer_end_month, hpxml_bldg.header.shading_summer_end_day = season_override
+      end
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      year = model.yearDescription.get.assumedYear
+      hdr = hpxml_bldg.header
+      summer_begin_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new(hdr.shading_summer_begin_month), hdr.shading_summer_begin_day, year)
+      summer_end_date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new(hdr.shading_summer_end_month), hdr.shading_summer_end_day, year)
+      one_day = OpenStudio::Time.new(1, 0, 0, 0)
+      summer_dates = [summer_begin_date, summer_end_date]
+      winter_dates = [summer_begin_date - one_day, summer_end_date + one_day]
+
+      hpxml_bldg.skylights.each do |skylight|
+        sf_summer = skylight.interior_shading_factor_summer * skylight.exterior_shading_factor_summer
+        sf_winter = skylight.interior_shading_factor_winter * skylight.exterior_shading_factor_winter
+        refute_equal(sf_summer, sf_winter) # Otherwise the shading season has no effect
+
+        os_subsurface = model.getSubSurfaces.find { |ss| ss.name.to_s == skylight.id }
+        os_ism = model.getSurfacePropertyIncidentSolarMultipliers.find { |ism| ism.subSurface == os_subsurface }
+        refute_nil(os_ism)
+        os_sch = os_ism.incidentSolarMultiplierSchedule.get.to_ScheduleRuleset.get
+        summer_dates.each do |date|
+          assert_equal([sf_summer], os_sch.getDaySchedules(date, date)[0].values.uniq, "Expected summer shading on #{date}")
+        end
+        winter_dates.each do |date|
+          assert_equal([sf_winter], os_sch.getDaySchedules(date, date)[0].values.uniq, "Expected winter shading on #{date}")
         end
       end
     end

@@ -59,4 +59,4 @@ Electric Resistance	ElectricResistance	1
 			
 # Type: The type of system.			
 # Heating Efficiency: The rated heating efficiency.			
-"# Pilot Light: The fuel usage of the pilot light. Applies to Furnaces, Boilers, Stoves, and Fireplaces with non-electric fuel."			
+"# Pilot Light: The fuel usage of the pilot light. Applies to Furnaces, Boilers, Stoves, Fireplaces, and Space Heaters with non-electric fuel."			

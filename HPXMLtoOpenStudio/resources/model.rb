@@ -1034,7 +1034,8 @@ module Model
     return pcm
   end
 
-  # Adds an EnergyManagementSystemOutputVariable object to the OpenStudio model.
+  # Adds an EnergyManagementSystemOutputVariable object to the OpenStudio model. If there is
+  # already an identical existing object on the model, returns that instead.
   #
   # The EnergyManagementSystemOutputVariable object allows generating output for
   # an EMS variable; the object can be referenced by an OutputVariable object.
@@ -1048,6 +1049,18 @@ module Model
   # @param units [String] The units for the output variable in standard EnergyPlus units
   # @return [OpenStudio::Model::EnergyManagementSystemOutputVariable] The model object
   def self.add_ems_output_variable(model, name:, ems_variable_name:, type_of_data:, update_frequency:, ems_program_or_subroutine:, units:)
+    existing_ov = model.getEnergyManagementSystemOutputVariableByName(name)
+    if existing_ov.is_initialized
+      ov = existing_ov.get
+      if (ov.emsVariableName == ems_variable_name) &&
+         (ov.typeOfDataInVariable.downcase == type_of_data.downcase) &&
+         (ov.updateFrequency.downcase == update_frequency.downcase) &&
+         (ov.emsProgramOrSubroutineName == ems_program_or_subroutine.name.to_s) &&
+         (ov.units == units)
+        return ov # Duplicate of existing object (e.g., a reporting measure called multiple times)
+      end
+    end
+
     ov = OpenStudio::Model::EnergyManagementSystemOutputVariable.new(model, ems_variable_name)
     ov.setName(name)
     ov.setTypeOfDataInVariable(type_of_data)
