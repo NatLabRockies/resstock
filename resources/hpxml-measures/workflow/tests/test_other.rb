@@ -437,6 +437,7 @@ class WorkflowOtherTest < Minitest::Test
     require 'json'
 
     ['template-run-hpxml.osw',
+     'template-run-hpxml-with-multiple-timeseries-frequencies.osw',
      'template-run-hpxml-with-stochastic-occupancy.osw',
      'template-run-hpxml-with-stochastic-occupancy-subset.osw',
      'template-build-and-run-hpxml-with-stochastic-occupancy.osw',
@@ -488,6 +489,13 @@ class WorkflowOtherTest < Minitest::Test
       assert(File.exist? File.join(run_dir, 'eplusout.msgpack')) unless skip_simulation
       assert(File.exist? File.join(run_dir, 'results_annual.csv')) unless skip_simulation
       assert(File.exist?(File.join(run_dir, 'results_design_load_details.csv'))) unless skip_hpxml_to_os_outputs || osw_name == 'template-build-hpxml.osw'
+      if osw_name == 'template-run-hpxml-with-multiple-timeseries-frequencies.osw'
+        ['results_annual_none.csv', 'results_annual.json', 'results_annual.msgpack',
+         'results_timeseries.csv', 'results_timeseries.json', 'results_timeseries.msgpack'].each do |file_name|
+          assert(File.exist?(File.join(run_dir, file_name)))
+        end
+        assert(!File.exist?(File.join(run_dir, 'results_timeseries_none.csv')))
+      end
 
       # Check for debug files
       assert(File.exist? File.join(run_dir, 'in.osm')) unless skip_simulation

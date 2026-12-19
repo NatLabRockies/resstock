@@ -7,9 +7,6 @@ The current set of tests include:
 
 - Successful simulations for all sample files
 - ASHRAE 140
-- RESNET® HERS® HVAC tests
-- RESNET HERS DSE tests
-- RESNET HERS Hot Water tests
 - ACCA Manual J tests
 
 Running Tests Locally
@@ -18,19 +15,9 @@ Running Tests Locally
 All ASHRAE 140 tests can be run using:
 
 | ``openstudio test_ashrae_140.rb``
-| 
+|
 
-All RESNET HERS tests can be run using:
-
-| ``openstudio test_hers.rb``
-| 
-
-Or individual tests can be run by specifying the name of the test. For example:
-
-| ``openstudio test_hers.rb --name=test_hers_hvac``
-| 
-
-Test results in CSV format are created at ``workflow/tests/test_results`` and can be used to populate RESNET Excel spreadsheet forms. 
+Test results in CSV format are created at ``workflow/tests/test_results`` and can be used to populate RESNET Excel spreadsheet forms.
 RESNET acceptance criteria are also implemented as part of the tests to check for test failures.
 
 At the completion of the test, there will be output that denotes the number of failures/errors like so:

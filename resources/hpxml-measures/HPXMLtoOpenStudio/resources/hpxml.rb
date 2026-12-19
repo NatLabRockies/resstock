@@ -147,6 +147,7 @@ class HPXML < Object
   ExteriorShadingTypeExternalOverhangs = 'external overhangs'
   ExteriorShadingTypeNotPresent = 'not present'
   ExteriorShadingTypeOther = 'other'
+  ExteriorShadingTypeUnknown = 'unknown'
   ExteriorShadingTypeSolarFilm = 'solar film'
   ExteriorShadingTypeSolarScreens = 'solar screens'
   FoundationTypeAboveApartment = 'AboveApartment'
@@ -286,6 +287,7 @@ class HPXML < Object
   InteriorShadingTypeMediumShades = 'medium shades'
   InteriorShadingTypeOther = 'other'
   InteriorShadingTypeNotPresent = 'not present'
+  InteriorShadingTypeUnknown = 'unknown'
   InfiltrationTypeUnitTotal = 'unit total'
   InfiltrationTypeUnitExterior = 'unit exterior only'
   LeakinessVeryTight = 'very tight'
@@ -659,9 +661,7 @@ class HPXML < Object
 
     # Check for additional errors (those hard to check via Schematron)
     @errors += header.check_for_errors
-    @buildings.each do |_building|
-      @errors += buildings.check_for_errors()
-    end
+    @errors += buildings.check_for_errors()
     @errors.map! { |e| "#{hpxml_path}: #{e}" }
     return unless @errors.empty?
   end
@@ -1709,7 +1709,7 @@ class HPXML < Object
         @cambium_region_gea = XMLHelper.get_value(building, 'Site/CambiumRegionGEA', :string)
         @time_zone_utc_offset = XMLHelper.get_value(building, 'Site/TimeZone/UTCOffset', :float)
         @dst_observed = XMLHelper.get_value(building, 'Site/TimeZone/DSTObserved', :boolean)
-        if @dst_observed
+        if @dst_observed != false # DSTObserved true or not provided (may default to true)
           @dst_begin_month = XMLHelper.get_value(building, 'Site/TimeZone/extension/DSTBeginMonth', :integer)
           @dst_begin_day = XMLHelper.get_value(building, 'Site/TimeZone/extension/DSTBeginDayOfMonth', :integer)
           @dst_end_month = XMLHelper.get_value(building, 'Site/TimeZone/extension/DSTEndMonth', :integer)
@@ -1943,8 +1943,6 @@ class HPXML < Object
     # Below-grade thermal boundary wall is any portion of a thermal boundary
     # wall in contact with soil.
     #
-    # Source: ANSI/RESNET/ICC 301
-    #
     # @return [Array<Double, Double>] Above-grade and below-grade thermal boundary wall areas (ft2)
     def thermal_boundary_wall_areas
       ag_wall_area = 0.0
@@ -1991,8 +1989,6 @@ class HPXML < Object
     end
 
     # Calculates common wall area. Used to calculate the window area in the ERI Reference Home.
-    #
-    # Source: ANSI/RESNET/ICC 301
     #
     # Common wall is the total wall area of walls adjacent to other unit's
     # conditioned space, not including foundation walls.
@@ -6512,6 +6508,7 @@ class HPXML < Object
             HPXML::HVACTypeFloorFurnace,
             HPXML::HVACTypeFireplace,
             HPXML::HVACTypeStove,
+            HPXML::HVACTypeSpaceHeater,
             HPXML::HVACTypeBoiler].include? @heating_system_type
           XMLHelper.add_element(type_el, 'PilotLight', @pilot_light, :boolean, @pilot_light_isdefaulted) unless @pilot_light.nil?
           if @pilot_light
@@ -9644,7 +9641,7 @@ class HPXML < Object
       return if vehicle.nil?
 
       @id = HPXML::get_id(vehicle)
-      @miles_per_year = XMLHelper.get_value(vehicle, 'MilesDrivenPeryear', :float)
+      @miles_per_year = XMLHelper.get_value(vehicle, 'MilesDrivenPerYear', :float)
       @hours_per_week = XMLHelper.get_value(vehicle, 'HoursDrivenPerWeek', :float)
       @fuel_economy_combined = XMLHelper.get_value(vehicle, 'FuelEconomyCombined/Value', :float)
       @fuel_economy_units = XMLHelper.get_value(vehicle, 'FuelEconomyCombined/Units', :string)
@@ -9851,7 +9848,7 @@ class HPXML < Object
              :max_current_rating, # [Double] MaxCurrentRating
              :occupied_spaces,    # [Double] OccupiedSpaces
              :component_idrefs,   # [Array<String>] AttachedToComponent/@idref
-             :panel_idref]        # [String] AttachedToElectricPanel/@idref
+             :panel_idref]        # [String] AttachedToSubPanel/@idref
     attr_accessor(*ATTRS)
 
     # Returns the components attached to the branch circuit.
@@ -9939,7 +9936,7 @@ class HPXML < Object
         end
       end
       if not @panel_idref.nil?
-        attached_to_panel = XMLHelper.add_element(branch_circuit, 'AttachedToElectricPanel')
+        attached_to_panel = XMLHelper.add_element(branch_circuit, 'AttachedToSubPanel')
         XMLHelper.add_attribute(attached_to_panel, 'idref', @panel_idref)
       end
     end
@@ -9956,7 +9953,7 @@ class HPXML < Object
       @max_current_rating = XMLHelper.get_value(branch_circuit, 'MaxCurrentRating', :float)
       @occupied_spaces = XMLHelper.get_value(branch_circuit, 'OccupiedSpaces', :float)
       @component_idrefs = HPXML::get_idrefs(branch_circuit, 'AttachedToComponent')
-      @panel_idref = HPXML::get_idref(XMLHelper.get_element(branch_circuit, 'AttachedToElectricPanel'))
+      @panel_idref = HPXML::get_idref(XMLHelper.get_element(branch_circuit, 'AttachedToSubPanel'))
     end
   end
 
@@ -10211,7 +10208,7 @@ class HPXML < Object
       @usable_capacity_ah = XMLHelper.get_value(battery, "UsableCapacity[Units='#{UnitsAh}']/Value", :float)
       @rated_power_output = XMLHelper.get_value(battery, 'RatedPowerOutput', :float)
       @nominal_voltage = XMLHelper.get_value(battery, 'NominalVoltage', :float)
-      @round_trip_efficiency = XMLHelper.get_value(battery, 'RoundTripEFficiency', :float)
+      @round_trip_efficiency = XMLHelper.get_value(battery, 'RoundTripEfficiency', :float)
       @number_of_bedrooms_served = XMLHelper.get_value(battery, 'extension/NumberofBedroomsServed', :integer)
     end
   end
@@ -11576,7 +11573,9 @@ class HPXML < Object
       XMLHelper.add_attribute(sys_id, 'id', @id)
       XMLHelper.add_attribute(sys_id, 'sameas', @sameas_id) unless @sameas_id.nil?
       XMLHelper.add_element(pool, 'Type', @type, :string) unless @type.nil?
-      if @type != HPXML::TypeNotPresent
+      return if @type == HPXML::TypeNotPresent
+
+      if not @pump_type.nil?
         pumps = XMLHelper.add_element(pool, 'Pumps')
         pool_pump = XMLHelper.add_element(pumps, 'Pump')
         sys_id = XMLHelper.add_element(pool_pump, 'SystemIdentifier')
@@ -11597,6 +11596,8 @@ class HPXML < Object
           XMLHelper.add_extension(pool_pump, 'WeekendScheduleFractions', @pump_weekend_fractions, :string, @pump_weekend_fractions_isdefaulted) unless @pump_weekend_fractions.nil?
           XMLHelper.add_extension(pool_pump, 'MonthlyScheduleMultipliers', @pump_monthly_multipliers, :string, @pump_monthly_multipliers_isdefaulted) unless @pump_monthly_multipliers.nil?
         end
+      end
+      if not @heater_type.nil?
         heater = XMLHelper.add_element(pool, 'Heater')
         sys_id = XMLHelper.add_element(heater, 'SystemIdentifier')
         if not @heater_id.nil?
@@ -11750,7 +11751,9 @@ class HPXML < Object
       XMLHelper.add_attribute(sys_id, 'id', @id)
       XMLHelper.add_attribute(sys_id, 'sameas', @sameas_id) unless @sameas_id.nil?
       XMLHelper.add_element(spa, 'Type', @type, :string) unless @type.nil?
-      if @type != HPXML::TypeNotPresent
+      return if @type == HPXML::TypeNotPresent
+
+      if not @pump_type.nil?
         pumps = XMLHelper.add_element(spa, 'Pumps')
         spa_pump = XMLHelper.add_element(pumps, 'Pump')
         sys_id = XMLHelper.add_element(spa_pump, 'SystemIdentifier')
@@ -11771,6 +11774,8 @@ class HPXML < Object
           XMLHelper.add_extension(spa_pump, 'WeekendScheduleFractions', @pump_weekend_fractions, :string, @pump_weekend_fractions_isdefaulted) unless @pump_weekend_fractions.nil?
           XMLHelper.add_extension(spa_pump, 'MonthlyScheduleMultipliers', @pump_monthly_multipliers, :string, @pump_monthly_multipliers_isdefaulted) unless @pump_monthly_multipliers.nil?
         end
+      end
+      if not @heater_type.nil?
         heater = XMLHelper.add_element(spa, 'Heater')
         sys_id = XMLHelper.add_element(heater, 'SystemIdentifier')
         if not @heater_id.nil?
@@ -11840,13 +11845,13 @@ class HPXML < Object
     def from_doc(building)
       return if building.nil?
 
-      XMLHelper.get_elements(building, 'BuildingDetails/Spas/PortableSpa').each do |spa|
+      XMLHelper.get_elements(building, 'BuildingDetails/Spas/PortableElectricSpa').each do |spa|
         self << PortableSpa.new(@parent_object, spa)
       end
     end
   end
 
-  # Object for /HPXML/Building/BuildingDetails/Spas/PortableSpa.
+  # Object for /HPXML/Building/BuildingDetails/Spas/PortableElectricSpa.
   class PortableSpa < BaseElement
     ATTRS = [:id,        # [String] SystemIdentifier/@id
              :sameas_id] # [String] SystemIdentifier/@sameas
@@ -11875,7 +11880,7 @@ class HPXML < Object
       return if nil?
 
       spas = XMLHelper.create_elements_as_needed(building, ['BuildingDetails', 'Spas'])
-      spa = XMLHelper.add_element(spas, 'PortableSpa')
+      spa = XMLHelper.add_element(spas, 'PortableElectricSpa')
       sys_id = XMLHelper.add_element(spa, 'SystemIdentifier')
       XMLHelper.add_attribute(sys_id, 'id', @id)
       XMLHelper.add_attribute(sys_id, 'sameas', @sameas_id) unless @sameas_id.nil?

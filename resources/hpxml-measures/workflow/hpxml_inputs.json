@@ -466,6 +466,57 @@
   "sample_files/base-bldgtype-mf-unit-shared-water-heater-recirc-scheduled.xml": {
     "parent_hpxml": "sample_files/base-bldgtype-mf-unit-shared-water-heater-recirc.xml"
   },
+  "sample_files/base-bldgtype-mf-whole-building.xml": {
+    "parent_hpxml": "sample_files/base.xml",
+    "whole_sfa_or_mf_building_sim": true,
+    "geometry_unit_type": "Apartment Unit, 1 Story",
+    "geometry_attached_walls": "1 Side: Right",
+    "geometry_unit_conditioned_floor_area": "1200",
+    "geometry_unit_aspect_ratio": "0.75",
+    "enclosure_floor_over_foundation": "Wood Frame, R-19",
+    "enclosure_carpet": "80% Carpet",
+    "enclosure_air_leakage": "Detailed Example: 0.375 nACH",
+    "geometry_window_areas_or_wwrs": "0.18, 0.18, 0.18, 0.18",
+    "geometry_door_area": "20",
+    "hvac_cooling_system": "Room AC, CEER 8.4",
+    "hvac_cooling_system_capacity": "1.0 tons",
+    "hvac_heating_system_fuel": "Electricity",
+    "hvac_heating_system": "Electric Resistance",
+    "hvac_heating_system_capacity": "10 kBtu/hr",
+    "appliance_clothes_dryer": "None"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-schedules-detailed-occupancy-stochastic.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-fuels.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
+    "hvac_heating_system_fuel": "Natural Gas",
+    "hvac_heating_system": "Central Furnace, 92% AFUE",
+    "hvac_cooling_system": "Central AC, SEER2 13.4",
+    "hvac_ducts": "0 CFM25 per 100ft2, Uninsulated",
+    "hvac_ducts_supply_location": "Conditioned Space",
+    "hvac_ducts_return_location": "Conditioned Space",
+    "dhw_water_heater": "Propane, Tankless, UEF 0.82",
+    "dhw_water_heater_location": null,
+    "misc_fireplace": "Detailed Example: Wood, 55 therm/yr"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-inter-unit-heat-transfer.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
+    "hvac_heating_system_capacity": "25 kBtu/hr"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-common-spaces.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
+    "hvac_heating_system_capacity": "25 kBtu/hr"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-detailed-electric-panel.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-vehicle-ev-charger.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
+  },
+  "sample_files/base-bldgtype-mf-whole-building-pv-battery.xml": {
+    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
+  },
   "sample_files/base-dhw-combi-tankless.xml": {
     "parent_hpxml": "sample_files/base-dhw-indirect.xml",
     "dhw_water_heater": "Space-Heating Boiler w/ Tankless Coil",
@@ -519,6 +570,10 @@
   "sample_files/base-dhw-indirect-with-solar-fraction.xml": {
     "parent_hpxml": "sample_files/base-dhw-indirect.xml",
     "dhw_solar_thermal": "65% Solar Fraction"
+  },
+  "sample_files/base-dhw-indirect-pilot.xml": {
+    "parent_hpxml": "sample_files/base-dhw-indirect.xml",
+    "hvac_heating_system": "Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light"
   },
   "sample_files/base-dhw-jacket-indirect.xml": {
     "parent_hpxml": "sample_files/base-dhw-indirect.xml"
@@ -905,7 +960,8 @@
     "parent_hpxml": "sample_files/base.xml"
   },
   "sample_files/base-enclosure-windows-shading-seasons.xml": {
-    "parent_hpxml": "sample_files/base.xml"
+    "parent_hpxml": "sample_files/base.xml",
+    "enclosure_window_interior_shading": "Summer 0.7, Winter 0.9"
   },
   "sample_files/base-enclosure-windows-shading-types-detailed.xml": {
     "parent_hpxml": "sample_files/base-misc-neighbor-shading.xml"
@@ -1244,7 +1300,7 @@
   },
   "sample_files/base-hvac-boiler-gas-only-pilot.xml": {
     "parent_hpxml": "sample_files/base-hvac-boiler-gas-only.xml",
-    "hvac_heating_system": "Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light"
+    "hvac_heating_system": "Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light"
   },
   "sample_files/base-hvac-boiler-oil-only.xml": {
     "parent_hpxml": "sample_files/base-hvac-boiler-gas-only.xml",
@@ -1451,7 +1507,7 @@
   },
   "sample_files/base-hvac-furnace-gas-only-pilot.xml": {
     "parent_hpxml": "sample_files/base-hvac-furnace-gas-only.xml",
-    "hvac_heating_system": "Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light"
+    "hvac_heating_system": "Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light"
   },
   "sample_files/base-hvac-furnace-gas-only-detailed-setpoints.xml": {
     "parent_hpxml": "sample_files/base-hvac-furnace-gas-only.xml",
@@ -1817,6 +1873,10 @@
     "parent_hpxml": "sample_files/base.xml",
     "ceiling_fans": "Detailed Example: 4 Fans, 100 cfm/W, 0.5 deg-F Setpoint Offset"
   },
+  "sample_files/base-lighting-ceiling-fans-detailed-schedules.xml": {
+    "parent_hpxml": "sample_files/base-lighting-ceiling-fans.xml",
+    "schedules_paths": "../../HPXMLtoOpenStudio/resources/schedule_files/occupancy-non-stochastic.csv"
+  },
   "sample_files/base-lighting-ceiling-fans-label-energy-use.xml": {
     "parent_hpxml": "sample_files/base-lighting-ceiling-fans.xml",
     "ceiling_fans": "Detailed Example: 4 Fans, 39 W, 0.5 deg-F Setpoint Offset"
@@ -2127,54 +2187,6 @@
     "misc_permanent_spa": "Electric Resistance Heater, 75% Usage",
     "electric_vehicle": "Midsize, 200 Mile Range, 11000 miles/yr",
     "electric_vehicle_charger": "Level 1, 50% Charging at Home"
-  },
-  "sample_files/base-bldgtype-mf-whole-building.xml": {
-    "parent_hpxml": "sample_files/base.xml",
-    "whole_sfa_or_mf_building_sim": true,
-    "geometry_unit_type": "Apartment Unit, 1 Story",
-    "geometry_attached_walls": "1 Side: Right",
-    "geometry_unit_conditioned_floor_area": "1200",
-    "geometry_unit_aspect_ratio": "0.75",
-    "enclosure_floor_over_foundation": "Wood Frame, R-19",
-    "enclosure_carpet": "80% Carpet",
-    "enclosure_air_leakage": "Detailed Example: 0.375 nACH",
-    "geometry_window_areas_or_wwrs": "0.18, 0.18, 0.18, 0.18",
-    "geometry_door_area": "20",
-    "hvac_cooling_system": "Room AC, CEER 8.4",
-    "hvac_cooling_system_capacity": "1.0 tons",
-    "hvac_heating_system_fuel": "Electricity",
-    "hvac_heating_system": "Electric Resistance",
-    "hvac_heating_system_capacity": "10 kBtu/hr",
-    "appliance_clothes_dryer": "None"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-fuels.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
-    "hvac_heating_system_fuel": "Natural Gas",
-    "hvac_heating_system": "Central Furnace, 92% AFUE",
-    "hvac_cooling_system": "Central AC, SEER2 13.4",
-    "hvac_ducts": "0 CFM25 per 100ft2, Uninsulated",
-    "hvac_ducts_supply_location": "Conditioned Space",
-    "hvac_ducts_return_location": "Conditioned Space",
-    "dhw_water_heater": "Propane, Tankless, UEF 0.82",
-    "dhw_water_heater_location": null,
-    "misc_fireplace": "Detailed Example: Wood, 55 therm/yr"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-inter-unit-heat-transfer.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
-    "hvac_heating_system_capacity": "25 kBtu/hr"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-common-spaces.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml",
-    "hvac_heating_system_capacity": "25 kBtu/hr"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-detailed-electric-panel.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-vehicle-ev-charger.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
-  },
-  "sample_files/base-bldgtype-mf-whole-building-pv-battery.xml": {
-    "parent_hpxml": "sample_files/base-bldgtype-mf-whole-building.xml"
   },
   "sample_files/base-pv.xml": {
     "parent_hpxml": "sample_files/base.xml",

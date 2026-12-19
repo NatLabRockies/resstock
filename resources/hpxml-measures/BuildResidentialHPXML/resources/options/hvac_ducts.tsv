@@ -1,5 +1,5 @@
 Option Name	Leakage Units	Leakage to Outside Value	Supply Insulation R-Value [F-ft2-hr/Btu]	Return Insulation R-Value [F-ft2-hr/Btu]	Supply Leakage Fraction [frac]
-None	Percent	0	0	0	
+None					
 "0% Leakage, Uninsulated"	Percent	0	0	0	
 "0% Leakage, R-4"	Percent	0	4	4	
 "0% Leakage, R-6"	Percent	0	6	6	
