@@ -557,6 +557,33 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       os_surface = model.getSurfaces.find { |s| s.name.to_s == hpxml_bldg.slabs[0].id }
       _check_surface(hpxml_bldg.slabs[0], os_surface, slab_values[:layer_names])
     end
+
+    # Basement slab (gap/perimeter insulation are custom blocks positioned at the top of the slab)
+    slabs_values = [{ perimeter_r: 0.0, under_r: 0.0, gap_r: nil, ext_horiz_r: 0.0, layer_names: ['concrete'] },
+                    { perimeter_r: 0.0, under_r: 5.0, gap_r: nil, ext_horiz_r: 0.0, layer_names: ['concrete', 'interior horizontal ins', 'interior vertical ins'] },
+                    { perimeter_r: 0.0, under_r: 5.0, gap_r: 0.0, ext_horiz_r: 0.0, layer_names: ['concrete', 'interior horizontal ins'] },
+                    { perimeter_r: 10.0, under_r: 0.0, gap_r: nil, ext_horiz_r: 0.0, layer_names: ['concrete', 'exterior vertical ins'] },
+                    { perimeter_r: 10.0, under_r: 0.0, gap_r: nil, ext_horiz_r: 10.0, layer_names: ['concrete', 'exterior horizontal ins', 'exterior vertical ins'] },
+                    { perimeter_r: 10.0, under_r: 10.0, gap_r: 5.0, ext_horiz_r: 10.0, layer_names: ['concrete', 'interior horizontal ins', 'exterior horizontal ins', 'interior vertical ins', 'exterior vertical ins'] }]
+
+    hpxml, hpxml_bldg = _create_hpxml('base-foundation-unconditioned-basement.xml')
+    slabs_values.each do |slab_values|
+      hpxml_bldg.slabs[0].perimeter_insulation_r_value = slab_values[:perimeter_r]
+      hpxml_bldg.slabs[0].perimeter_insulation_depth = 2.0
+      hpxml_bldg.slabs[0].under_slab_insulation_r_value = slab_values[:under_r]
+      hpxml_bldg.slabs[0].under_slab_insulation_width = 2.0
+      hpxml_bldg.slabs[0].gap_insulation_r_value = slab_values[:gap_r]
+      hpxml_bldg.slabs[0].exterior_horizontal_insulation_r_value = slab_values[:ext_horiz_r]
+      hpxml_bldg.slabs[0].exterior_horizontal_insulation_width = 2.0
+      hpxml_bldg.slabs[0].exterior_horizontal_insulation_depth_below_grade = 2.0
+
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      # Check properties
+      os_surface = model.getSurfaces.find { |s| s.name.to_s == hpxml_bldg.slabs[0].id }
+      _check_surface(hpxml_bldg.slabs[0], os_surface, slab_values[:layer_names])
+    end
   end
 
   def test_windows
@@ -858,7 +885,7 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       'base-foundation-ambient.xml' => 0,                             # 0 foundations
       'base-foundation-walkout-basement.xml' => 2,                    # 1 basement foundation with 1 effective below-grade depth + additional no-wall exposed perimeter
       'base-foundation-multiple.xml' => 2,                            # 1 basement foundation + 1 crawlspace foundation
-      'base-foundation-complex.xml' => 6,                             # 2 basement foundations, each with 1 effective below-grade depth + additional no-wall exposed perimeter
+      'base-foundation-complex.xml' => 4,                             # 2 basement slabs assigned to 2 effective below-grade depths + additional no-wall exposed perimeter
       'base-bldgtype-sfa-unit-2stories.xml' => 1,                     # 1 basement foundation
       'base-enclosure-2stories-garage.xml' => 2,                      # 1 basement foundation + 1 garage slab
     }
@@ -949,8 +976,14 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
       ext_fwall_int_adj_tos.each do |int_adj_to, fwalls|
         osm_fwalls = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeWall && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation && s.space.get.name.to_s.start_with?(int_adj_to) }
 
-        osm_heights = osm_fwalls.map { |s| Geometry.get_surface_height(s) }.uniq.sort
-        hpxml_heights = fwalls.map { |fw| fw.height }.uniq.sort
+        osm_heights = osm_fwalls.map { |s| Geometry.get_surface_height(s).round(4) }.uniq.sort
+        if hpxml_name == 'base-foundation-walkout-basement.xml'
+          # All foundation walls similar: single foundation wall w/ top of wall lowered to account for window
+          hpxml_heights = [7.8333]
+        else
+          # Top of wall lowered to account for any windows/doors
+          hpxml_heights = fwalls.map { |fw| (fw.height - (fw.area - fw.net_area) / (fw.area / fw.height)).round(4) }.uniq.sort
+        end
         assert_equal(hpxml_heights, osm_heights)
 
         osm_bgdepths = osm_fwalls.map { |s| -1 * Geometry.get_surface_z_values(surfaceArray: [s]).min }.uniq.sort
@@ -977,6 +1010,96 @@ class HPXMLtoOpenStudioEnclosureTest < Minitest::Test
         osm_bgdepths = osm_fwalls.map { |s| -1 * Geometry.get_surface_z_values(surfaceArray: [s]).min }.uniq.sort
         hpxml_bgdepths = fwalls.map { |fw| fw.height - fw.depth_below_grade }.uniq.sort
         assert_equal(hpxml_bgdepths, osm_bgdepths)
+      end
+    end
+  end
+
+  def test_foundation_slab_areas
+    # Check that the full area of each slab is modeled when additional, more insulated slabs are present, that
+    # slabs w/ zero exposed perimeter (e.g., interior slabs) are attached to a foundation wall (i.e., not at grade),
+    # and that the exposed perimeter w/o a foundation wall (e.g., walkout) is not affected by these slabs.
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+
+    tests = [['base.xml', [0.0], 0.0], # [HPXML, additional slab exposed perimeters, exposed perimeter w/o foundation wall]; slab w/ zero exposed perimeter
+             ['base.xml', [0.0, 0.0], 0.0], # Two slabs w/ zero exposed perimeter
+             ['base-foundation-walkout-basement.xml', [0.0], 30.0], # Slab w/ zero exposed perimeter, walkout basement
+             ['base-foundation-walkout-basement.xml', [29.5], 30.0]] # Slab that partially covers the walkout exposed perimeter
+    tests.each do |hpxml_name, new_slab_exposed_perimeters, no_wall_exposed_perimeter|
+      hpxml, hpxml_bldg = _create_hpxml(hpxml_name)
+      new_slab_exposed_perimeters.each_with_index do |exposed_perimeter, i|
+        hpxml_bldg.slabs[0].area -= 200.0
+        hpxml_bldg.slabs[0].exposed_perimeter -= exposed_perimeter
+        hpxml_bldg.slabs << hpxml_bldg.slabs[0].dup
+        slab = hpxml_bldg.slabs[-1]
+        slab.id = "Slab#{i + 2}"
+        slab.perimeter_insulation_id = "Slab#{i + 2}PerimeterInsulation"
+        slab.under_slab_insulation_id = "Slab#{i + 2}UnderSlabInsulation"
+        slab.exterior_horizontal_insulation_id = "Slab#{i + 2}ExteriorHorizontalInsulation"
+        slab.area = 200.0
+        slab.exposed_perimeter = exposed_perimeter
+        slab.under_slab_insulation_r_value = 10.0 + i # Different R-values prevent the slabs from being collapsed
+        slab.under_slab_insulation_width = 2.0
+      end
+      interior_slab_ids = hpxml_bldg.slabs.select { |slab| slab.exposed_perimeter == 0 }.map { |slab| slab.id }
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      osm_fwalls = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeWall && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation }
+      has_fwall = lambda { |osm_slab| osm_fwalls.any? { |w| w.adjacentFoundation.get == osm_slab.adjacentFoundation.get } }
+
+      hpxml_bldg.slabs.each do |slab|
+        osm_slabs = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeFloor && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation && (s.name.to_s == slab.id || s.name.to_s.start_with?("#{slab.id} ")) }
+        osm_area = UnitConversions.convert(osm_slabs.map { |s| s.grossArea }.sum, 'm^2', 'ft^2')
+        assert_in_epsilon(slab.area, osm_area, 0.001)
+
+        next unless interior_slab_ids.include? slab.id
+
+        osm_slabs.each do |osm_slab|
+          assert(has_fwall.call(osm_slab))
+        end
+      end
+
+      osm_slabs = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeFloor && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation }
+      osm_no_wall_exposed_perimeter = osm_slabs.reject { |s| has_fwall.call(s) }.map { |s| s.surfacePropertyExposedFoundationPerimeter.get.totalExposedPerimeter.get }.sum
+      assert_in_delta(no_wall_exposed_perimeter, UnitConversions.convert(osm_no_wall_exposed_perimeter, 'm', 'ft'), 0.01)
+    end
+  end
+
+  def test_foundation_wall_windows
+    # Check that windows on a foundation wall reduce its above-grade height and then, if the windows exceed the
+    # above-grade wall area, its below-grade depth; the wall length (and slab exposed perimeter) is always preserved.
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+
+    tests = [[7.0, 75.0, 7.5, 7.0], # [DepthBelowGrade, window area, modeled height, modeled depth below grade]; window within above-grade portion
+             [7.0, 300.0, 6.0, 6.0], # Window exceeds above-grade portion
+             [8.0, 15.0, 7.9, 7.9]] # Window in a fully below-grade wall (e.g., window well)
+    tests.each do |depth_below_grade, window_area, modeled_height, modeled_depth_below_grade|
+      hpxml, hpxml_bldg = _create_hpxml('base.xml')
+      hpxml_bldg.foundation_walls[0].depth_below_grade = depth_below_grade
+      hpxml_bldg.windows[0].area = window_area
+      hpxml_bldg.windows[0].attached_to_wall_idref = hpxml_bldg.foundation_walls[0].id
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+      fnd_wall = hpxml_bldg.foundation_walls[0]
+
+      # Single Kiva foundation (i.e., no exposed perimeter w/o a foundation wall)
+      assert_equal(1, model.getFoundationKivas.size)
+
+      osm_fwalls = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeWall && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation }
+      osm_fwalls.each do |s|
+        z_values = Geometry.get_surface_z_values(surfaceArray: [s])
+        assert_in_delta(modeled_height, z_values.max - z_values.min, 0.01)
+        assert_in_delta(-modeled_depth_below_grade, z_values.min, 0.01)
+        assert_in_delta(modeled_height - modeled_depth_below_grade, UnitConversions.convert(s.adjacentFoundation.get.wallHeightAboveGrade, 'm', 'ft'), 0.01)
+      end
+      assert_in_delta(fnd_wall.area / fnd_wall.height, osm_fwalls.map { |s| Geometry.get_surface_length(s) }.sum, 0.01)
+      assert_in_delta(fnd_wall.net_area, UnitConversions.convert(osm_fwalls.map { |s| s.grossArea }.sum, 'm^2', 'ft^2'), 0.1)
+
+      osm_slabs = model.getSurfaces.select { |s| s.surfaceType == EPlus::SurfaceTypeFloor && s.outsideBoundaryCondition == EPlus::BoundaryConditionFoundation }
+      osm_slabs.each do |s|
+        assert_in_delta(-modeled_depth_below_grade, Geometry.get_surface_z_values(surfaceArray: [s]).min, 0.01)
       end
     end
   end

@@ -344,7 +344,6 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     create_global_ems_sensors(model, spaces, hpxml_bldg)
 
     # Geometry & Enclosure
-    Geometry.apply_foundation_and_walls_top(hpxml_bldg, hpxml.header)
     Geometry.apply_roofs(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_walls(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_rim_joists(runner, model, spaces, hpxml_bldg, hpxml.header)
@@ -409,6 +408,9 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     # Store the fraction of windows operable before we collapse surfaces
     hpxml_bldg.additional_properties.initial_frac_windows_operable = hpxml_bldg.fraction_of_windows_operable()
 
+    # Calculate foundation/walls top before we collapse surfaces (which may average foundation wall depths)
+    Geometry.apply_foundation_and_walls_top(hpxml_bldg, hpxml_header)
+
     # Make adjustments for modeling purposes
     hpxml_bldg.collapse_enclosure_surfaces() # Speeds up simulation
     hpxml_bldg.delete_adiabatic_subsurfaces() # EnergyPlus doesn't allow this
@@ -438,7 +440,6 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
   def create_global_ems_sensors(model, spaces, hpxml_bldg)
     # Some sensors are only needed for particular inputs; avoid creating unused sensors
     has_hpwh = hpxml_bldg.water_heating_systems.any? { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump }
-    has_combi = hpxml_bldg.water_heating_systems.any? { |wh| [HPXML::WaterHeaterTypeCombiStorage, HPXML::WaterHeaterTypeCombiTankless].include? wh.water_heater_type }
     has_under_slab = hpxml_bldg.hvac_distributions.any? { |d| d.ducts.any? { |duct| duct.duct_location == HPXML::LocationUnderSlab } }
 
     # Create site sensors
@@ -493,16 +494,6 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
         key_name: 'Environment'
       )
       s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteGroundTemp)
-    end
-
-    if has_combi
-      s = Model.add_ems_sensor(
-        model,
-        name: 'mains_temp_s',
-        output_var_or_meter_name: 'Site Mains Water Temperature',
-        key_name: 'Environment'
-      )
-      s.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeSensorSiteMainsWaterTemp)
     end
 
     # Create conditioned zone temperatures

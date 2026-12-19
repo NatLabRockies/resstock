@@ -1647,8 +1647,9 @@ module HVAC
     ceiling_fan_sch = nil
     ceiling_fan_col_name = SchedulesFile::Columns[:CeilingFan].name
     if not schedules_file.nil?
-      annual_kwh *= Defaults.get_ceiling_fan_months(weather).map(&:to_f).sum(0.0) / 12.0
-      ceiling_fan_design_level = schedules_file.calc_design_level_from_annual_kwh(col_name: ceiling_fan_col_name, annual_kwh: annual_kwh)
+      # Only scale annual kWh here if the schedule file is used; otherwise it's scaled below by the monthly multipliers
+      ceiling_fan_annual_kwh = annual_kwh * Defaults.get_ceiling_fan_months(weather).map(&:to_f).sum(0.0) / 12.0
+      ceiling_fan_design_level = schedules_file.calc_design_level_from_annual_kwh(col_name: ceiling_fan_col_name, annual_kwh: ceiling_fan_annual_kwh)
       ceiling_fan_sch = schedules_file.create_schedule_file(model, col_name: ceiling_fan_col_name)
     end
     if ceiling_fan_sch.nil?
@@ -4962,39 +4963,20 @@ module HVAC
       ff_chg_values = hvac_ap.heat_ff_chg_values
       suffix = 'htg'
     end
-    fault_program.addLine("Set a1_AF_Qgr_#{suffix} = #{cap_fflow_spec[0]}")
-    fault_program.addLine("Set a2_AF_Qgr_#{suffix} = #{cap_fflow_spec[1]}")
-    fault_program.addLine("Set a3_AF_Qgr_#{suffix} = #{cap_fflow_spec[2]}")
-    fault_program.addLine("Set a1_AF_EIR_#{suffix} = #{eir_fflow_spec[0]}")
-    fault_program.addLine("Set a2_AF_EIR_#{suffix} = #{eir_fflow_spec[1]}")
-    fault_program.addLine("Set a3_AF_EIR_#{suffix} = #{eir_fflow_spec[2]}")
+    # Constant terms are pre-computed here; only the indoor/outdoor temperatures (and, for equation fit
+    # coils, the curve input variables) vary.
+    f_ch = f_chg.round(3)
 
-    # charge fault coefficients
-    fault_program.addLine("Set a1_CH_Qgr_#{suffix} = #{qgr_values[0]}")
-    fault_program.addLine("Set a2_CH_Qgr_#{suffix} = #{qgr_values[1]}")
-    fault_program.addLine("Set a3_CH_Qgr_#{suffix} = #{qgr_values[2]}")
-    fault_program.addLine("Set a4_CH_Qgr_#{suffix} = #{qgr_values[3]}")
-
-    fault_program.addLine("Set a1_CH_P_#{suffix} = #{p_values[0]}")
-    fault_program.addLine("Set a2_CH_P_#{suffix} = #{p_values[1]}")
-    fault_program.addLine("Set a3_CH_P_#{suffix} = #{p_values[2]}")
-    fault_program.addLine("Set a4_CH_P_#{suffix} = #{p_values[3]}")
-
-    fault_program.addLine("Set q0_CH_#{suffix} = a1_CH_Qgr_#{suffix}")
-    fault_program.addLine("Set q1_CH_#{suffix} = a2_CH_Qgr_#{suffix}*#{t_in_sensor.name}")
-    fault_program.addLine("Set q2_CH_#{suffix} = a3_CH_Qgr_#{suffix}*#{t_out_sensor.name}")
-    fault_program.addLine("Set q3_CH_#{suffix} = a4_CH_Qgr_#{suffix}*F_CH")
-    fault_program.addLine("Set Y_CH_Q_#{suffix} = 1 + ((q0_CH_#{suffix}+(q1_CH_#{suffix})+(q2_CH_#{suffix})+(q3_CH_#{suffix}))*F_CH)")
-
-    fault_program.addLine("Set p1_CH_#{suffix} = a1_CH_P_#{suffix}")
-    fault_program.addLine("Set p2_CH_#{suffix} = a2_CH_P_#{suffix}*#{t_in_sensor.name}")
-    fault_program.addLine("Set p3_CH_#{suffix} = a3_CH_P_#{suffix}*#{t_out_sensor.name}")
-    fault_program.addLine("Set p4_CH_#{suffix} = a4_CH_P_#{suffix}*F_CH")
-    fault_program.addLine("Set Y_CH_COP_#{suffix} = Y_CH_Q_#{suffix}/(1 + (p1_CH_#{suffix}+(p2_CH_#{suffix})+(p3_CH_#{suffix})+(p4_CH_#{suffix}))*F_CH)")
+    # Y_CH_Q = 1 + ((a1_CH_Qgr + a2_CH_Qgr*Tin + a3_CH_Qgr*Tout + a4_CH_Qgr*F_CH)*F_CH)
+    fault_program.addLine("Set Y_CH_Q_#{suffix} = #{1.0 + (qgr_values[0] + qgr_values[3] * f_ch) * f_ch} + (#{qgr_values[1] * f_ch}*#{t_in_sensor.name}) + (#{qgr_values[2] * f_ch}*#{t_out_sensor.name})")
+    # Y_CH_COP = Y_CH_Q / (1 + (p1_CH + p2_CH*Tin + p3_CH*Tout + p4_CH*F_CH)*F_CH)
+    fault_program.addLine("Set Y_CH_COP_#{suffix} = Y_CH_Q_#{suffix}/(#{1.0 + (p_values[0] + p_values[3] * f_ch) * f_ch} + (#{p_values[1] * f_ch}*#{t_in_sensor.name}) + (#{p_values[2] * f_ch}*#{t_out_sensor.name}))")
 
     # air flow defect and charge defect combined to modify airflow curve output
     ff_ch = 1.0 / (1.0 + (qgr_values[0] + (qgr_values[1] * ff_chg_values[0]) + (qgr_values[2] * ff_chg_values[1]) + (qgr_values[3] * f_chg)) * f_chg)
-    fault_program.addLine("Set FF_CH = #{ff_ch.round(3)}")
+    ff_ch = ff_ch.round(3)
+    q_af_ch = MathTools.quadratic(ff_ch, cap_fflow_spec)
+    eir_af_ch = MathTools.quadratic(ff_ch, eir_fflow_spec)
 
     for speed in 0..(num_speeds - 1)
       cap_fff_curve = cap_fff_curves[speed]
@@ -5011,21 +4993,18 @@ module HVAC
         comp_type_and_control: EPlus::EMSActuatorCurveResult
       )
 
-      fault_program.addLine("Set FF_AF_#{suffix} = 1.0 + (#{airflow_rated_defect_ratio[speed].round(3)})")
-      fault_program.addLine("Set q_AF_CH_#{suffix} = (a1_AF_Qgr_#{suffix}) + ((a2_AF_Qgr_#{suffix})*FF_CH) + ((a3_AF_Qgr_#{suffix})*FF_CH*FF_CH)")
-      fault_program.addLine("Set eir_AF_CH_#{suffix} = (a1_AF_EIR_#{suffix}) + ((a2_AF_EIR_#{suffix})*FF_CH) + ((a3_AF_EIR_#{suffix})*FF_CH*FF_CH)")
-      fault_program.addLine("Set p_CH_Q_#{suffix} = Y_CH_Q_#{suffix}/q_AF_CH_#{suffix}")
-      fault_program.addLine("Set p_CH_COP_#{suffix} = Y_CH_COP_#{suffix}*eir_AF_CH_#{suffix}")
-      fault_program.addLine("Set FF_AF_comb_#{suffix} = FF_CH * FF_AF_#{suffix}")
-      fault_program.addLine("Set p_AF_Q_#{suffix} = (a1_AF_Qgr_#{suffix}) + ((a2_AF_Qgr_#{suffix})*FF_AF_comb_#{suffix}) + ((a3_AF_Qgr_#{suffix})*FF_AF_comb_#{suffix}*FF_AF_comb_#{suffix})")
-      fault_program.addLine("Set p_AF_COP_#{suffix} = 1.0 / ((a1_AF_EIR_#{suffix}) + ((a2_AF_EIR_#{suffix})*FF_AF_comb_#{suffix}) + ((a3_AF_EIR_#{suffix})*FF_AF_comb_#{suffix}*FF_AF_comb_#{suffix}))")
-      fault_program.addLine("Set FF_AF_nodef_#{suffix} = FF_AF_#{suffix} / (1 + (#{airflow_defect_ratio.round(3)}))")
-      fault_program.addLine("Set CAP_Cutler_Curve_Pre_#{suffix} = (a1_AF_Qgr_#{suffix}) + ((a2_AF_Qgr_#{suffix})*FF_AF_nodef_#{suffix}) + ((a3_AF_Qgr_#{suffix})*FF_AF_nodef_#{suffix}*FF_AF_nodef_#{suffix})")
-      fault_program.addLine("Set EIR_Cutler_Curve_Pre_#{suffix} = (a1_AF_EIR_#{suffix}) + ((a2_AF_EIR_#{suffix})*FF_AF_nodef_#{suffix}) + ((a3_AF_EIR_#{suffix})*FF_AF_nodef_#{suffix}*FF_AF_nodef_#{suffix})")
-      fault_program.addLine("Set CAP_Cutler_Curve_After_#{suffix} = p_CH_Q_#{suffix} * p_AF_Q_#{suffix}")
-      fault_program.addLine("Set EIR_Cutler_Curve_After_#{suffix} = (1.0 / (p_CH_COP_#{suffix} * p_AF_COP_#{suffix}))")
-      fault_program.addLine("Set CAP_IQ_adj_#{suffix} = CAP_Cutler_Curve_After_#{suffix} / CAP_Cutler_Curve_Pre_#{suffix}")
-      fault_program.addLine("Set EIR_IQ_adj_#{suffix} = EIR_Cutler_Curve_After_#{suffix} / EIR_Cutler_Curve_Pre_#{suffix}")
+      ff_af = 1.0 + airflow_rated_defect_ratio[speed].round(3)
+      fault_program.addLine("Set FF_AF_#{suffix} = #{ff_af}")
+      ff_af_comb = ff_ch * ff_af
+      p_af_q = MathTools.quadratic(ff_af_comb, cap_fflow_spec)
+      p_af_cop = 1.0 / MathTools.quadratic(ff_af_comb, eir_fflow_spec)
+      ff_af_nodef = ff_af / (1 + airflow_defect_ratio.round(3))
+      cap_cutler_curve_pre = MathTools.quadratic(ff_af_nodef, cap_fflow_spec)
+      eir_cutler_curve_pre = MathTools.quadratic(ff_af_nodef, eir_fflow_spec)
+      # CAP_IQ_adj = (Y_CH_Q / q_AF_CH * p_AF_Q) / CAP_Cutler_Curve_Pre
+      fault_program.addLine("Set CAP_IQ_adj_#{suffix} = #{p_af_q / q_af_ch / cap_cutler_curve_pre} * Y_CH_Q_#{suffix}")
+      # EIR_IQ_adj = (1.0 / (Y_CH_COP * eir_AF_CH * p_AF_COP)) / EIR_Cutler_Curve_Pre
+      fault_program.addLine("Set EIR_IQ_adj_#{suffix} = #{1.0 / (eir_af_ch * p_af_cop * eir_cutler_curve_pre)} / Y_CH_COP_#{suffix}")
       # NOTE: heat pump (cooling) curves don't exhibit expected trends at extreme faults;
       if (not hvac_coil.is_a? OpenStudio::Model::CoilCoolingWaterToAirHeatPumpEquationFit) && (not hvac_coil.is_a? OpenStudio::Model::CoilHeatingWaterToAirHeatPumpEquationFit)
         if (hvac_coil.is_a? OpenStudio::Model::CoilCoolingWaterToAirHeatPumpVariableSpeedEquationFit) || (hvac_coil.is_a? OpenStudio::Model::CoilHeatingWaterToAirHeatPumpVariableSpeedEquationFit)
@@ -5035,29 +5014,11 @@ module HVAC
           cap_fff_specs_coeff = (mode == :clg) ? hvac_ap.cool_cap_fflow_spec : hvac_ap.heat_cap_fflow_spec
           eir_fff_specs_coeff = (mode == :clg) ? hvac_ap.cool_eir_fflow_spec : hvac_ap.heat_eir_fflow_spec
         end
-        fault_program.addLine("Set CAP_c1_#{suffix} = #{cap_fff_specs_coeff[0]}")
-        fault_program.addLine("Set CAP_c2_#{suffix} = #{cap_fff_specs_coeff[1]}")
-        fault_program.addLine("Set CAP_c3_#{suffix} = #{cap_fff_specs_coeff[2]}")
-        fault_program.addLine("Set EIR_c1_#{suffix} = #{eir_fff_specs_coeff[0]}")
-        fault_program.addLine("Set EIR_c2_#{suffix} = #{eir_fff_specs_coeff[1]}")
-        fault_program.addLine("Set EIR_c3_#{suffix} = #{eir_fff_specs_coeff[2]}")
-        fault_program.addLine("Set cap_curve_v_pre_#{suffix} = (CAP_c1_#{suffix}) + ((CAP_c2_#{suffix})*FF_AF_nodef_#{suffix}) + ((CAP_c3_#{suffix})*FF_AF_nodef_#{suffix}*FF_AF_nodef_#{suffix})")
-        fault_program.addLine("Set eir_curve_v_pre_#{suffix} = (EIR_c1_#{suffix}) + ((EIR_c2_#{suffix})*FF_AF_nodef_#{suffix}) + ((EIR_c3_#{suffix})*FF_AF_nodef_#{suffix}*FF_AF_nodef_#{suffix})")
-        fault_program.addLine("Set #{cap_fff_act.name} = cap_curve_v_pre_#{suffix} * CAP_IQ_adj_#{suffix}")
-        fault_program.addLine("Set #{eir_pow_act.name} = eir_curve_v_pre_#{suffix} * EIR_IQ_adj_#{suffix}")
+        fault_program.addLine("Set #{cap_fff_act.name} = #{MathTools.quadratic(ff_af_nodef, cap_fff_specs_coeff)} * CAP_IQ_adj_#{suffix}")
+        fault_program.addLine("Set #{eir_pow_act.name} = #{MathTools.quadratic(ff_af_nodef, eir_fff_specs_coeff)} * EIR_IQ_adj_#{suffix}")
       else
-        fault_program.addLine("Set CAP_c1_#{suffix} = #{cap_fff_curve.coefficient1Constant}")
-        fault_program.addLine("Set CAP_c2_#{suffix} = #{cap_fff_curve.coefficient2w}")
-        fault_program.addLine("Set CAP_c3_#{suffix} = #{cap_fff_curve.coefficient3x}")
-        fault_program.addLine("Set CAP_c4_#{suffix} = #{cap_fff_curve.coefficient4y}")
-        fault_program.addLine("Set CAP_c5_#{suffix} = #{cap_fff_curve.coefficient5z}")
-        fault_program.addLine("Set Pow_c1_#{suffix} = #{eir_pow_fff_curve.coefficient1Constant}")
-        fault_program.addLine("Set Pow_c2_#{suffix} = #{eir_pow_fff_curve.coefficient2w}")
-        fault_program.addLine("Set Pow_c3_#{suffix} = #{eir_pow_fff_curve.coefficient3x}")
-        fault_program.addLine("Set Pow_c4_#{suffix} = #{eir_pow_fff_curve.coefficient4y}")
-        fault_program.addLine("Set Pow_c5_#{suffix} = #{eir_pow_fff_curve.coefficient5z}")
-        fault_program.addLine("Set cap_curve_v_pre_#{suffix} = CAP_c1_#{suffix} + ((CAP_c2_#{suffix})*#{var1_sensor.name}) + (CAP_c3_#{suffix}*#{var2_sensor.name}) + (CAP_c4_#{suffix}*FF_AF_nodef_#{suffix}) + (CAP_c5_#{suffix}*#{var4_sensor.name})")
-        fault_program.addLine("Set pow_curve_v_pre_#{suffix} = Pow_c1_#{suffix} + ((Pow_c2_#{suffix})*#{var1_sensor.name}) + (Pow_c3_#{suffix}*#{var2_sensor.name}) + (Pow_c4_#{suffix}*FF_AF_nodef_#{suffix})+ (Pow_c5_#{suffix}*#{var4_sensor.name})")
+        fault_program.addLine("Set cap_curve_v_pre_#{suffix} = #{cap_fff_curve.coefficient1Constant + cap_fff_curve.coefficient4y * ff_af_nodef} + (#{cap_fff_curve.coefficient2w}*#{var1_sensor.name}) + (#{cap_fff_curve.coefficient3x}*#{var2_sensor.name}) + (#{cap_fff_curve.coefficient5z}*#{var4_sensor.name})")
+        fault_program.addLine("Set pow_curve_v_pre_#{suffix} = #{eir_pow_fff_curve.coefficient1Constant + eir_pow_fff_curve.coefficient4y * ff_af_nodef} + (#{eir_pow_fff_curve.coefficient2w}*#{var1_sensor.name}) + (#{eir_pow_fff_curve.coefficient3x}*#{var2_sensor.name}) + (#{eir_pow_fff_curve.coefficient5z}*#{var4_sensor.name})")
         fault_program.addLine("Set #{cap_fff_act.name} = cap_curve_v_pre_#{suffix} * CAP_IQ_adj_#{suffix}")
         fault_program.addLine("Set #{eir_pow_act.name} = pow_curve_v_pre_#{suffix} * EIR_IQ_adj_#{suffix} * CAP_IQ_adj_#{suffix}") # equationfit power curve modifies power instead of cop/eir, should also multiply capacity adjustment
       end
