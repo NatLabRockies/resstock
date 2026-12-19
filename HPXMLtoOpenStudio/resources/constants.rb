@@ -94,7 +94,6 @@ module Constants
   ObjectTypeSensorScheduleHeatingAvailability = 'heating availability sensor'
   ObjectTypeSensorScheduleVehicleDischarge = 'vehicle discharge schedule sensor'
   ObjectTypeSensorSiteGroundTemp = 'site ground temp sensor'
-  ObjectTypeSensorSiteMainsWaterTemp = 'site mains water temp sensor'
   ObjectTypeSensorSiteOutdoorAirBarPressure = 'site outdoor air bar pressure sensor'
   ObjectTypeSensorSiteOutdoorAirDBTemp = 'site outdoor air db temp sensor'
   ObjectTypeSensorSiteOutdoorAirHR = 'site outdoor air humidity ratio sensor'

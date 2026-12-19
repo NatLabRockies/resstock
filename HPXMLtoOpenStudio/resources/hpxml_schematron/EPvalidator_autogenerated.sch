@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AUTO-GENERATED from EPvalidator.sch; do not edit. -->
-<!-- Based on EPvalidator.sch checksum (SHA256): 13c654ee2e4bea451ce7b479ed2414356ea2c5f6ff542138e412db90d286b915 -->
+<!-- Based on EPvalidator.sch checksum (SHA256): a80f562f1df64d0c70c46e0f620baf4f601998b3b3f75e7e1476290636511b04 -->
 <sch:schema xmlns:sch='http://purl.oclc.org/dsdl/schematron'>
   <sch:ns uri="http://hpxmlonline.com/2025/12" prefix="h" />
   <sch:pattern>
@@ -793,7 +793,7 @@
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Enclosure[*/*[h:InteriorAdjacentTo=&quot;conditioned space&quot;]]">
       <sch:assert role="ERROR" test="count(h:Roofs/h:Roof[h:InteriorAdjacentTo=&quot;conditioned space&quot;]) + count(h:Floors/h:Floor[h:InteriorAdjacentTo=&quot;conditioned space&quot; and (h:ExteriorAdjacentTo=&quot;attic - vented&quot; or h:ExteriorAdjacentTo=&quot;attic - unvented&quot; or ((h:ExteriorAdjacentTo=&quot;other housing unit&quot; or h:ExteriorAdjacentTo=&quot;other heated space&quot; or h:ExteriorAdjacentTo=&quot;other multifamily buffer space&quot; or h:ExteriorAdjacentTo=&quot;other non-freezing space&quot;) and h:FloorOrCeiling=&quot;ceiling&quot;))]) + count(h:Floors[/h:HPXML/h:SoftwareInfo/h:extension/h:WholeSFAorMFBuildingSimulation[text()=&quot;true&quot;]]/h:Floor[h:SystemIdentifier/@sameas]) &gt;= 1">There must be at least one ceiling or roof adjacent to conditioned space.</sch:assert>
       <sch:assert role="ERROR" test="count(h:Walls/h:Wall[h:InteriorAdjacentTo=&quot;conditioned space&quot; and h:ExteriorAdjacentTo=&quot;outside&quot;]) + count(h:Walls[/h:HPXML/h:SoftwareInfo/h:extension/h:WholeSFAorMFBuildingSimulation[text()=&quot;true&quot;]]/h:Wall[h:SystemIdentifier/@sameas]) &gt;= 1">There must be at least one exterior wall adjacent to conditioned space.</sch:assert>
-      <sch:assert role="ERROR" test="count(h:Slabs/h:Slab[contains(h:InteriorAdjacentTo, &quot;conditioned&quot;)]) + count(h:Floors/h:Floor[h:InteriorAdjacentTo=&quot;conditioned space&quot; and not(h:ExteriorAdjacentTo=&quot;attic - vented&quot; or h:ExteriorAdjacentTo=&quot;attic - unvented&quot; or ((h:ExteriorAdjacentTo=&quot;other housing unit&quot; or h:ExteriorAdjacentTo=&quot;other heated space&quot; or h:ExteriorAdjacentTo=&quot;other multifamily buffer space&quot; or h:ExteriorAdjacentTo=&quot;other non-freezing space&quot;) and h:FloorOrCeiling=&quot;ceiling&quot;))]) + count(h:Floors[/h:HPXML/h:SoftwareInfo/h:extension/h:WholeSFAorMFBuildingSimulation[text()=&quot;true&quot;]]/h:Floor[h:SystemIdentifier/@sameas]) &gt;= 1">There must be at least one floor or slab adjacent to conditioned space.</sch:assert>
+      <sch:assert role="ERROR" test="count(h:Slabs/h:Slab[(h:InteriorAdjacentTo=&quot;conditioned space&quot; or h:InteriorAdjacentTo=&quot;basement - conditioned&quot;)]) + count(h:Floors/h:Floor[h:InteriorAdjacentTo=&quot;conditioned space&quot; and not(h:ExteriorAdjacentTo=&quot;attic - vented&quot; or h:ExteriorAdjacentTo=&quot;attic - unvented&quot; or ((h:ExteriorAdjacentTo=&quot;other housing unit&quot; or h:ExteriorAdjacentTo=&quot;other heated space&quot; or h:ExteriorAdjacentTo=&quot;other multifamily buffer space&quot; or h:ExteriorAdjacentTo=&quot;other non-freezing space&quot;) and h:FloorOrCeiling=&quot;ceiling&quot;))]) + count(h:Floors[/h:HPXML/h:SoftwareInfo/h:extension/h:WholeSFAorMFBuildingSimulation[text()=&quot;true&quot;]]/h:Floor[h:SystemIdentifier/@sameas]) &gt;= 1">There must be at least one floor or slab adjacent to conditioned space.</sch:assert>
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
@@ -1917,7 +1917,7 @@
   </sch:pattern>
   <sch:pattern>
     <sch:title>[Merged 20]</sch:title>
-    <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails[h:Zones/h:Zone[h:ZoneType=&quot;conditioned&quot;]]/h:Enclosure/*/*[contains(h:InteriorAdjacentTo, &quot;conditioned&quot;) and (not(h:ExteriorAdjacentTo) or h:ExteriorAdjacentTo!=&quot;other housing unit&quot;)]">
+    <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails[h:Zones/h:Zone[h:ZoneType=&quot;conditioned&quot;]]/h:Enclosure/*/*[(h:InteriorAdjacentTo=&quot;conditioned space&quot; or h:InteriorAdjacentTo=&quot;basement - conditioned&quot;) and (not(h:ExteriorAdjacentTo) or h:ExteriorAdjacentTo!=&quot;other housing unit&quot;)]">
       <sch:assert role="ERROR" test="count(h:AttachedToSpace) = 1">Expected AttachedToSpace for a surface adjacent to conditioned space if there is a Zone[ZoneType="conditioned"]</sch:assert>
     </sch:rule>
   </sch:pattern>
@@ -1937,6 +1937,18 @@
   </sch:pattern>
   <sch:pattern>
     <sch:title>[Merged 23]</sch:title>
+    <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData">
+      <sch:assert role="ERROR" test="number(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;nominal&quot;]/h:Efficiency[h:Units=&quot;COP&quot;]/h:Value) &gt; 1">Expected nominal COP at 47F to be greater than 1.</sch:assert>
+    </sch:rule>
+  </sch:pattern>
+  <sch:pattern>
+    <sch:title>[Merged 24]</sch:title>
+    <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:CoolingDetailedPerformanceData">
+      <sch:assert role="ERROR" test="number(h:PerformanceDataPoint[h:OutdoorTemperature=95 and h:CapacityDescription=&quot;nominal&quot;]/h:Efficiency[h:Units=&quot;COP&quot;]/h:Value) &gt; 1">Expected nominal COP at 95F to be greater than 1.</sch:assert>
+    </sch:rule>
+  </sch:pattern>
+  <sch:pattern>
+    <sch:title>[Merged 25]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData[../h:CompressorType=&quot;single stage&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;nominal&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=47 and CapacityDescription="nominal"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=17 and h:CapacityDescription=&quot;nominal&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=17 and CapacityDescription="nominal"]</sch:assert>
@@ -1946,7 +1958,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 24]</sch:title>
+    <sch:title>[Merged 26]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData[../h:CompressorType=&quot;two stage&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;minimum&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=47 and CapacityDescription="minimum"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;nominal&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=47 and CapacityDescription="nominal"]</sch:assert>
@@ -1982,7 +1994,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 25]</sch:title>
+    <sch:title>[Merged 27]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData[../h:CompressorType=&quot;variable speed&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;minimum&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=47 and CapacityDescription="minimum"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=47 and h:CapacityDescription=&quot;nominal&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=47 and CapacityDescription="nominal"]</sch:assert>
@@ -2056,7 +2068,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 26]</sch:title>
+    <sch:title>[Merged 28]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:CoolingDetailedPerformanceData[../h:CompressorType=&quot;single stage&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature &gt; 95 and h:CapacityDescription=&quot;nominal&quot;]) &lt;= 1">Expected at most one PerformanceDataPoint[OutdoorTemperature&gt;95 and CapacityDescription="nominal"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature=95 and h:CapacityDescription=&quot;nominal&quot;]) = 1">Expected PerformanceDataPoint[OutdoorTemperature=95 and CapacityDescription="nominal"]</sch:assert>
@@ -2065,7 +2077,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 27]</sch:title>
+    <sch:title>[Merged 29]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:CoolingDetailedPerformanceData[../h:CompressorType=&quot;two stage&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature &gt; 95 and h:CapacityDescription=&quot;minimum&quot;]) &lt;= 1">Expected at most one PerformanceDataPoint[OutdoorTemperature&gt;95 and CapacityDescription="minimum"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature &gt; 95 and h:CapacityDescription=&quot;nominal&quot;]) &lt;= 1">Expected at most one PerformanceDataPoint[OutdoorTemperature&gt;95 and CapacityDescription="nominal"]</sch:assert>
@@ -2095,7 +2107,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 28]</sch:title>
+    <sch:title>[Merged 30]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:CoolingDetailedPerformanceData[../h:CompressorType=&quot;variable speed&quot;]">
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature &gt; 95 and h:CapacityDescription=&quot;minimum&quot;]) &lt;= 1">Expected at most one PerformanceDataPoint[OutdoorTemperature&gt;95 and CapacityDescription="minimum"]</sch:assert>
       <sch:assert role="ERROR" test="count(h:PerformanceDataPoint[h:OutdoorTemperature &gt; 95 and h:CapacityDescription=&quot;nominal&quot;]) &lt;= 1">Expected at most one PerformanceDataPoint[OutdoorTemperature&gt;95 and CapacityDescription="nominal"]</sch:assert>
@@ -2154,7 +2166,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 29]</sch:title>
+    <sch:title>[Merged 31]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/*/h:PerformanceDataPoint">
       <sch:assert role="ERROR" test="count(h:Capacity) + count(h:CapacityFractionOfNominal) &gt;= 1">Expected Capacity or CapacityFractionOfNominal</sch:assert>
       <sch:assert role="ERROR" test="number(h:Capacity) &gt;= 0 or not(h:Capacity)">Expected Capacity to be greater than or equal to 0</sch:assert>
@@ -2162,7 +2174,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 30]</sch:title>
+    <sch:title>[Merged 32]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData/h:PerformanceDataPoint[number(h:OutdoorTemperature)=47 and h:CapacityDescription=&quot;nominal&quot;]">
       <sch:assert role="ERROR" test="(number(../../h:HeatingCapacity) &gt;= 0.99 * number(h:Capacity) or not (../../h:HeatingCapacity)) or not (h:Capacity)">Expected ../../HeatingCapacity to be equal to Capacity</sch:assert>
       <sch:assert role="ERROR" test="(number(../../h:HeatingCapacity) &lt;= 1.01 * number(h:Capacity) or not (../../h:HeatingCapacity)) or not (h:Capacity)">Expected ../../HeatingCapacity to be equal to Capacity</sch:assert>
@@ -2171,14 +2183,14 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 31]</sch:title>
+    <sch:title>[Merged 33]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:HeatingDetailedPerformanceData/h:PerformanceDataPoint[number(h:OutdoorTemperature)=17 and h:CapacityDescription=&quot;nominal&quot;]">
       <sch:assert role="ERROR" test="(number(../../h:HeatingCapacity17F) &gt;= 0.99 * number(h:Capacity) or not (../../h:HeatingCapacity17F)) or not (h:Capacity)">Expected ../../HeatingCapacity17F to be equal to Capacity</sch:assert>
       <sch:assert role="ERROR" test="(number(../../h:HeatingCapacity17F) &lt;= 1.01 * number(h:Capacity) or not (../../h:HeatingCapacity17F)) or not (h:Capacity)">Expected ../../HeatingCapacity17F to be equal to Capacity</sch:assert>
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 32]</sch:title>
+    <sch:title>[Merged 34]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*/h:CoolingDetailedPerformanceData/h:PerformanceDataPoint[number(h:OutdoorTemperature)=95 and h:CapacityDescription=&quot;nominal&quot;]">
       <sch:assert role="ERROR" test="(number(../../h:CoolingCapacity) &gt;= 0.99 * number(h:Capacity) or not (../../h:CoolingCapacity)) or not (h:Capacity)">Expected ../../CoolingCapacity to be equal to Capacity</sch:assert>
       <sch:assert role="ERROR" test="(number(../../h:CoolingCapacity) &lt;= 1.01 * number(h:Capacity) or not (../../h:CoolingCapacity)) or not (h:Capacity)">Expected ../../CoolingCapacity to be equal to Capacity</sch:assert>
@@ -2187,7 +2199,7 @@
     </sch:rule>
   </sch:pattern>
   <sch:pattern>
-    <sch:title>[Merged 33]</sch:title>
+    <sch:title>[Merged 35]</sch:title>
     <sch:rule context="/h:HPXML/h:Building/h:BuildingDetails/h:Systems/h:HVAC/h:HVACPlant/*[not(h:DistributionSystem)]">
       <sch:assert role="ERROR" test="number(h:extension/h:AirflowDefectRatio) = 0 or not(h:extension/h:AirflowDefectRatio)">Expected extension/AirflowDefectRatio to be 0</sch:assert>
     </sch:rule>

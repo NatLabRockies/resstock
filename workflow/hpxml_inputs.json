@@ -571,6 +571,10 @@
     "parent_hpxml": "sample_files/base-dhw-indirect.xml",
     "dhw_solar_thermal": "65% Solar Fraction"
   },
+  "sample_files/base-dhw-indirect-pilot.xml": {
+    "parent_hpxml": "sample_files/base-dhw-indirect.xml",
+    "hvac_heating_system": "Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light"
+  },
   "sample_files/base-dhw-jacket-indirect.xml": {
     "parent_hpxml": "sample_files/base-dhw-indirect.xml"
   },
@@ -1296,7 +1300,7 @@
   },
   "sample_files/base-hvac-boiler-gas-only-pilot.xml": {
     "parent_hpxml": "sample_files/base-hvac-boiler-gas-only.xml",
-    "hvac_heating_system": "Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light"
+    "hvac_heating_system": "Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light"
   },
   "sample_files/base-hvac-boiler-oil-only.xml": {
     "parent_hpxml": "sample_files/base-hvac-boiler-gas-only.xml",
@@ -1503,7 +1507,7 @@
   },
   "sample_files/base-hvac-furnace-gas-only-pilot.xml": {
     "parent_hpxml": "sample_files/base-hvac-furnace-gas-only.xml",
-    "hvac_heating_system": "Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light"
+    "hvac_heating_system": "Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light"
   },
   "sample_files/base-hvac-furnace-gas-only-detailed-setpoints.xml": {
     "parent_hpxml": "sample_files/base-hvac-furnace-gas-only.xml",
@@ -1868,6 +1872,10 @@
   "sample_files/base-lighting-ceiling-fans.xml": {
     "parent_hpxml": "sample_files/base.xml",
     "ceiling_fans": "Detailed Example: 4 Fans, 100 cfm/W, 0.5 deg-F Setpoint Offset"
+  },
+  "sample_files/base-lighting-ceiling-fans-detailed-schedules.xml": {
+    "parent_hpxml": "sample_files/base-lighting-ceiling-fans.xml",
+    "schedules_paths": "../../HPXMLtoOpenStudio/resources/schedule_files/occupancy-non-stochastic.csv"
   },
   "sample_files/base-lighting-ceiling-fans-label-energy-use.xml": {
     "parent_hpxml": "sample_files/base-lighting-ceiling-fans.xml",

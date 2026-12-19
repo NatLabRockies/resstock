@@ -349,7 +349,6 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     next if message.include?('Glycol') && message.include?('Temperature') && message.include?('out of range (too high) for fluid')
     next if message.include? 'Plant loop exceeding upper temperature limit'
     next if message.include? 'Plant loop falling below lower temperature limit'
-    next if message.include?('Foundation:Kiva') && message.include?('wall surfaces with more than four vertices') # TODO: Check alternative approach
     next if message.include? 'Temperature out of range [-100. to 200.] (PsyPsatFnTemp)'
     next if message.include? 'Enthalpy out of range (PsyTsatFnHPb)'
     next if message.include? 'Full load outlet air dry-bulb temperature < 2C. This indicates the possibility of coil frost/freeze.'
@@ -1207,9 +1206,6 @@ def _check_unit_multiplier_results(xml, hpxml_bldg, annual_results_1x, annual_re
         if hpxml_bldg.water_heating_systems.count { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump } > 0
           next if key.include?('Airflow:')
           next if key.include?('Peak')
-        end
-        if hpxml_bldg.water_heating_systems.count { |wh| [HPXML::WaterHeaterTypeCombiStorage, HPXML::WaterHeaterTypeCombiTankless].include? wh.water_heater_type } > 0
-          next if key.include?('Hot Water')
         end
 
         debug_str = "#{File.basename(xml)}: [#{key}, #{period}] 1x=#{val_1x}, 10x=#{val_10x}"

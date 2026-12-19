@@ -750,7 +750,8 @@ module Defaults
 
     if hpxml_bldg.dst_observed.nil?
       dst_dates_provided = [hpxml_bldg.dst_begin_month, hpxml_bldg.dst_begin_day, hpxml_bldg.dst_end_month, hpxml_bldg.dst_end_day].any? { |v| !v.nil? }
-      if ['AZ', 'HI'].include?(hpxml_bldg.state_code) && (not dst_dates_provided)
+      # Assume no daylight savings in Arizona (AZ), Hawaii (HI), Puerto Rico (PR), US Virgin Islands (VI), Guam (GU), American Samoa (AS), and Northern Marianas Islands (MP)
+      if ['AZ', 'HI', 'PR', 'VI', 'GU', 'AS', 'MP'].include?(hpxml_bldg.state_code) && (not dst_dates_provided)
         hpxml_bldg.dst_observed = false
       else
         hpxml_bldg.dst_observed = true

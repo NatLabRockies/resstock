@@ -492,11 +492,33 @@ class HPXMLtoOpenStudioAirflowTest < Minitest::Test
   def test_clothes_dryer_exhaust
     args_hash = {}
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base.xml'))
-    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
 
     # Check infiltration/ventilation program
     program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
-    assert_operator(UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm'), :>, 0)
+    dryer_cfm = UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm')
+    vented_dryer = hpxml_bldg.clothes_dryers[0]
+    exhaust_sch = model.getScheduleRulesets.find { |s| s.name.to_s == "#{Constants::ObjectTypeClothesDryer} exhaust 0 schedule" }
+    full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml.header.sim_calendar_year, exhaust_sch)
+    num_days = Calendar.num_days_in_year(hpxml.header.sim_calendar_year)
+    assert_in_epsilon(vented_dryer.vented_flow_rate * num_days * vented_dryer.usage_multiplier / full_load_hrs, dryer_cfm, 0.01)
+
+    # Weekend-only schedule, still 1 hr/day on average
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    hpxml, hpxml_bldg = _create_hpxml('base.xml')
+    hpxml_bldg.clothes_dryers[0].weekday_fractions = Array.new(24, 0).join(', ')
+    hpxml_bldg.clothes_dryers[0].weekend_fractions = ([1] + Array.new(23, 0)).join(', ')
+    hpxml_bldg.clothes_dryers[0].monthly_multipliers = Array.new(12, 1).join(', ')
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
+    dryer_cfm = UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm')
+    vented_dryer = hpxml_bldg.clothes_dryers[0]
+    exhaust_sch = model.getScheduleRulesets.find { |s| s.name.to_s == "#{Constants::ObjectTypeClothesDryer} exhaust 0 schedule" }
+    full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml.header.sim_calendar_year, exhaust_sch)
+    assert_in_epsilon(104, full_load_hrs, 0.01) # 2007 weekend days
+    assert_in_epsilon(vented_dryer.vented_flow_rate * num_days * vented_dryer.usage_multiplier / full_load_hrs, dryer_cfm, 0.01)
   end
 
   def test_multiple_mechvent

@@ -1791,6 +1791,8 @@ module Airflow
     obj_name = "#{Constants::ObjectTypeClothesDryer} exhaust #{index}"
 
     # Create schedule
+    # Full load hours are calculated before unavailable periods are applied so that vacancies and power outages
+    # reduce the annual exhaust rather than inflate the flow rate
     obj_sch = nil
     if not schedules_file.nil?
       obj_sch_name = SchedulesFile::Columns[:ClothesDryer].name
@@ -1801,10 +1803,11 @@ module Airflow
       cd_weekday_sch = vented_dryer.weekday_fractions
       cd_weekend_sch = vented_dryer.weekend_fractions
       cd_monthly_sch = vented_dryer.monthly_multipliers
-      obj_sch = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', cd_weekday_sch, cd_weekend_sch, cd_monthly_sch, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: unavailable_periods)
+      obj_sch = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', cd_weekday_sch, cd_weekend_sch, cd_monthly_sch, EPlus::ScheduleTypeLimitsFraction)
       obj_sch = obj_sch.schedule
       obj_sch_name = obj_sch.name.to_s
       full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml_header.sim_calendar_year, obj_sch)
+      Schedule.set_unavailable_periods(model, obj_sch, obj_sch_name, unavailable_periods)
     end
 
     obj_sch_sensor = Model.add_ems_sensor(

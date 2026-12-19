@@ -265,51 +265,76 @@ module Geometry
   def self.apply_foundation_walls_slabs(runner, model, spaces, weather, hpxml_bldg, hpxml_header, schedules_file)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
 
-    foundation_types = hpxml_bldg.slabs.map { |s| s.interior_adjacent_to }.uniq
-    foundation_types.each do |foundation_type|
-      # Get attached slabs/foundation walls
-      slabs = []
-      hpxml_bldg.slabs.each do |slab|
-        next unless slab.interior_adjacent_to == foundation_type
-
-        slabs << slab
+    hpxml_bldg.slabs.group_by { |slab| slab.interior_adjacent_to }.each do |foundation_type, slabs|
+      # Slabs w/ little or no exposed perimeter (e.g., interior slabs) are given a minimum exposed perimeter to
+      # prevent Kiva errors. Since this is not actual exposed perimeter, these slabs are excluded when determining
+      # the exposed perimeter w/o a foundation wall (e.g., walkout basement) and are instead attached to the deepest
+      # foundation wall (unless all the slabs are interior slabs).
+      interior_slabs = slabs.select { |slab| slab.exposed_perimeter < 1.0 }
+      interior_slabs = [] if interior_slabs.size == slabs.size
+      slabs.each do |slab|
         slab.exposed_perimeter = [slab.exposed_perimeter, 1.0].max # minimum value to prevent error if no exposed slab
       end
 
-      slabs.each do |slab|
-        slab_frac = slab.exposed_perimeter / slabs.map { |s| s.exposed_perimeter }.sum
-        ext_fnd_walls = slab.connected_foundation_walls.select { |fw| fw.net_area >= 1.0 && fw.is_exterior }
+      # Since we don't know which FoundationWalls are adjacent to which Slabs, we assign whole Slabs to
+      # FoundationWalls. We line up the exposed perimeter end to end twice: once by FoundationWall, from
+      # shallowest to deepest (starting with any exposed perimeter w/o a FoundationWall, e.g., walkout
+      # basement), and once by Slab, from most to least insulated (slabs closest to grade are the most likely
+      # to be insulated since they experience the most heat transfer) followed by any interior slabs (which
+      # are therefore attached to the deepest FoundationWall). Each overlap between a FoundationWall
+      # and a Slab becomes one Kiva foundation, so there are at most #Slabs + #FoundationWalls Kiva foundations.
+      # For example:
+      #
+      #   ft:        0               40      60          90                          160
+      #   FndWalls:  |--- No wall ---|---- FndWall1 -----|-------- FndWall2 ---------|
+      #   Slabs:     |-------- Slab1 --------|---------------- Slab2 ----------------|
+      #   Kiva:      |------ 1 ------|-- 2 --|---- 3 ----|------------ 4 ------------|
+      #
+      #   1: Slab1 w/o FndWall (40 ft)   2: Slab1 w/ FndWall1 (20 ft)
+      #   3: Slab2 w/ FndWall1 (30 ft)   4: Slab2 w/ FndWall2 (70 ft)
+      total_exposed_perimeter = (slabs - interior_slabs).map { |s| s.exposed_perimeter }.sum
+      ext_fnd_walls = slabs[0].connected_foundation_walls.select { |fw| fw.net_area >= 1.0 && fw.is_exterior }
+      ext_fnd_walls = ext_fnd_walls.sort_by.with_index { |fw, i| [fw.depth_below_grade, i] }
 
-        if ext_fnd_walls.empty?
-          # Slab w/o foundation walls
-          apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, -1 * slab.depth_below_grade.to_f, slab.exposed_perimeter, nil, default_azimuths, schedules_file)
-        else
-          # Slab w/ foundation walls
-          ext_fnd_walls_length = ext_fnd_walls.map { |fw| fw.area / fw.height }.sum
-          remaining_exposed_length = slab.exposed_perimeter
+      # Both the foundation wall and slab must have same exposed length to prevent Kiva errors. Each foundation
+      # wall is modeled at its full length with its height reduced to account for any windows/doors (see
+      # get_foundation_wall_modeled_dimensions); any remaining length is modeled as exposed perimeter w/o a wall.
+      # If the foundation walls are longer than the total slab exposed perimeter, or shorter by a negligible
+      # amount (e.g., due to rounding), they are scaled to match it.
+      fnd_walls_length = ext_fnd_walls.map { |fw| fw.area / fw.height }.sum
+      no_wall_length = total_exposed_perimeter - fnd_walls_length
+      no_wall_length = 0.0 if (not ext_fnd_walls.empty?) && (no_wall_length <= 1.0)
+      walls = ext_fnd_walls.map { |fw| [fw, fw.area / fw.height * (total_exposed_perimeter - no_wall_length) / fnd_walls_length] }
+      walls.unshift([nil, no_wall_length]) if no_wall_length > 0 # No foundation wall
+      walls[-1][1] += interior_slabs.map { |s| s.exposed_perimeter }.sum # Deepest foundation wall (or no foundation wall if none)
 
-          # Since we don't know which FoundationWalls are adjacent to which Slabs, we apportion
-          # each FoundationWall to each slab.
-          ext_fnd_walls.each do |fnd_wall|
-            # Both the foundation wall and slab must have same exposed length to prevent Kiva errors.
-            # For the foundation wall, we are effectively modeling the net *exposed* area.
-            fnd_wall_length = fnd_wall.area / fnd_wall.height
-            apportioned_exposed_length = fnd_wall_length / ext_fnd_walls_length * slab.exposed_perimeter # Slab exposed perimeter apportioned to this foundation wall
-            apportioned_total_length = fnd_wall_length * slab_frac # Foundation wall length apportioned to this slab
-            exposed_length = [apportioned_exposed_length, apportioned_total_length].min
-            remaining_exposed_length -= exposed_length
+      slabs = (slabs - interior_slabs).sort_by.with_index { |s, i| [-(s.perimeter_insulation_r_value + s.under_slab_insulation_r_value + s.gap_insulation_r_value + s.exterior_horizontal_insulation_r_value), i] } + interior_slabs
+      slabs = slabs.map { |s| [s, s.exposed_perimeter] }
 
-            kiva_foundation = apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, fnd_wall, exposed_length, fnd_wall_length, default_azimuths)
-            apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, -1 * fnd_wall.depth_below_grade, exposed_length, kiva_foundation, default_azimuths, schedules_file)
-          end
-
-          if remaining_exposed_length > 1 # Skip if a small length (e.g., due to rounding)
-            # The slab's exposed perimeter exceeds the sum of attached exterior foundation wall lengths.
-            # This may legitimately occur for a walkout basement, where a portion of the slab has no
-            # adjacent foundation wall.
-            apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, 0, remaining_exposed_length, nil, default_azimuths, schedules_file)
-          end
+      until walls.empty? || slabs.empty?
+        fnd_wall, wall_length = walls[0]
+        slab, slab_length = slabs[0]
+        exposed_length = [wall_length, slab_length].min
+        # Avoid short (< 0.1 ft) pieces, which Kiva cannot model with a foundation wall. Slab lengths are
+        # preserved; any short remainder (positive or negative) is given to the next foundation wall.
+        exposed_length = slab_length if slab_length - exposed_length < 0.1
+        walls[0][1] -= exposed_length
+        slabs[0][1] -= exposed_length
+        if walls[0][1] < 0.1
+          remainder = walls.shift[1]
+          walls[0][1] += remainder unless walls.empty?
         end
+        slabs.shift if slabs[0][1] < 0.1
+
+        if fnd_wall.nil?
+          # Slab w/o foundation wall (e.g., slab-on-grade, or the walkout portion of a basement)
+          kiva_foundation = nil
+          z_origin = -1 * slab.depth_below_grade.to_f # Only defined for slabs w/o connected foundation walls
+        else
+          kiva_foundation = apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, fnd_wall, exposed_length, default_azimuths)
+          z_origin = -1 * get_foundation_wall_modeled_dimensions(fnd_wall)[1]
+        end
+        apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, z_origin, exposed_length, kiva_foundation, default_azimuths, schedules_file)
       end
 
       # Interzonal foundation wall surfaces
@@ -359,8 +384,7 @@ module Geometry
   # Adds an HPXML Foundation Wall to the OpenStudio model.
   #
   # Note: Since we don't know which FoundationWalls are adjacent to which Slabs, we may call this method multiple times
-  # for the same HPXML Foundation Wall, each time with a different exposed_length and fnd_wall_length, specific to an
-  # adjacent HPXML Slab.
+  # for the same HPXML Foundation Wall, each time with a different exposed_length, specific to an adjacent HPXML Slab.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -369,15 +393,11 @@ module Geometry
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @param foundation_wall [HPXML::FoundationWall] The HPXML foundation wall of interest
   # @param exposed_length [Double] Length of foundation wall exposed to ambient conditions, specific to an associated HPXML Slab (ft)
-  # @param fnd_wall_length [Double] The total length of the foundation wall (ft)
   # @param default_azimuths [Array<Double>] Default azimuths for the four sides of the home, used for surfaces without an orientation
   # @return [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object
-  def self.apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, foundation_wall, exposed_length, fnd_wall_length, default_azimuths)
-    exposed_fraction = exposed_length / fnd_wall_length
-    net_exposed_area = foundation_wall.net_area * exposed_fraction
-    gross_exposed_area = foundation_wall.area * exposed_fraction
-    height = foundation_wall.height
-    z_origin = -1 * foundation_wall.depth_below_grade
+  def self.apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, foundation_wall, exposed_length, default_azimuths)
+    height, depth_below_grade = get_foundation_wall_modeled_dimensions(foundation_wall)
+    z_origin = -1 * depth_below_grade
     if foundation_wall.azimuth.nil?
       azimuth = default_azimuths[0] # Arbitrary; solar incidence in Kiva is applied as an orientation average (to the above grade portion of the wall)
     else
@@ -386,15 +406,7 @@ module Geometry
 
     return if exposed_length < 0.1 # Avoid Kiva error if exposed wall length is too small
 
-    if gross_exposed_area > net_exposed_area
-      # Create a "notch" in the wall to account for the subsurfaces. This ensures that
-      # we preserve the appropriate wall height, length, and area for Kiva.
-      subsurface_area = gross_exposed_area - net_exposed_area
-    else
-      subsurface_area = 0
-    end
-
-    vertices = create_wall_vertices(exposed_length, height, z_origin, azimuth, subsurface_area: subsurface_area)
+    vertices = create_wall_vertices(exposed_length, height, z_origin, azimuth)
     surface = OpenStudio::Model::Surface.new(vertices, model)
     surface.additionalProperties.setFeature('Length', exposed_length)
     surface.additionalProperties.setFeature('Azimuth', azimuth)
@@ -405,9 +417,24 @@ module Geometry
     set_surface_interior(model, spaces, surface, foundation_wall, hpxml_bldg)
     set_surface_exterior(model, spaces, surface, foundation_wall, hpxml_bldg, hpxml_header)
 
-    Constructions.apply_foundation_wall(runner, model, foundation_wall, surface, hpxml_bldg)
+    Constructions.apply_foundation_wall(runner, model, foundation_wall, surface, hpxml_bldg, height, depth_below_grade)
 
     return surface.adjacentFoundation.get
+  end
+
+  # Returns the modeled height and depth below grade of an exterior HPXML Foundation Wall. The wall is modeled at its
+  # full length (preserving the adjacent slab exposed perimeter) with its height reduced to account for any windows/doors.
+  # Windows/doors are assumed to be located in the above-grade portion of the wall, so the top of the wall is lowered;
+  # this preserves the below-grade portion of the wall and the depth of the adjacent slab. If the windows/doors exceed
+  # the above-grade wall area (e.g., a window in a window well), the top of the wall is lowered to grade and the
+  # remainder is accounted for by reducing the depth below grade (i.e., raising the bottom of the wall and the slab).
+  #
+  # @param foundation_wall [HPXML::FoundationWall] The HPXML foundation wall of interest
+  # @return [Array<Double, Double>] Modeled height (ft) and depth below grade (ft) of the foundation wall
+  def self.get_foundation_wall_modeled_dimensions(foundation_wall)
+    height = foundation_wall.height * foundation_wall.net_area / foundation_wall.area
+    depth_below_grade = [foundation_wall.depth_below_grade, height].min
+    return height, depth_below_grade
   end
 
   # Adds an HPXML Slab to the OpenStudio model.
@@ -932,16 +959,15 @@ module Geometry
     return new_vertices
   end
 
-  # Create vertices for a vertical plane based on length, height, z origin, azimuth, presence of a buffer, and any subsurface area.
+  # Create vertices for a vertical plane based on length, height, z origin, azimuth, and presence of a buffer.
   #
   # @param length [Double] length of the wall (ft)
   # @param height [Double] height of the wall (ft)
   # @param z_origin [Double] The z-coordinate for which the length and height are relative (ft)
   # @param azimuth [Double] azimuth (degrees)
   # @param add_buffer [Boolean] whether to use a buffer on each side of a subsurface
-  # @param subsurface_area [Double] the area of a subsurface within the parent surface (ft2)
   # @return [OpenStudio::Point3dVector] an array of points
-  def self.create_wall_vertices(length, height, z_origin, azimuth, add_buffer: false, subsurface_area: 0)
+  def self.create_wall_vertices(length, height, z_origin, azimuth, add_buffer: false)
     length = UnitConversions.convert(length, 'ft', 'm')
     height = UnitConversions.convert(height, 'ft', 'm')
     z_origin = UnitConversions.convert(z_origin, 'ft', 'm')
@@ -956,20 +982,7 @@ module Geometry
     vertices = OpenStudio::Point3dVector.new
     vertices << OpenStudio::Point3d.new(-length / 2 - buffer, 0, z_origin - buffer)
     vertices << OpenStudio::Point3d.new(-length / 2 - buffer, 0, z_origin + height + buffer)
-    if subsurface_area > 0
-      subsurface_area = UnitConversions.convert(subsurface_area, 'ft^2', 'm^2')
-      sub_length = length / 10.0
-      sub_height = subsurface_area / sub_length
-      if sub_height >= height
-        sub_height = height - 0.1
-        sub_length = subsurface_area / sub_height
-      end
-      vertices << OpenStudio::Point3d.new(length / 2 - sub_length + buffer, 0, z_origin + height + buffer)
-      vertices << OpenStudio::Point3d.new(length / 2 - sub_length + buffer, 0, z_origin + height - sub_height + buffer)
-      vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height - sub_height + buffer)
-    else
-      vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height + buffer)
-    end
+    vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height + buffer)
     vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin - buffer)
 
     # Rotate about the z axis
