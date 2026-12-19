@@ -206,7 +206,7 @@ module MiscLoads
 
       apply_pool_or_permanent_spa_heater(runner, model, pool_or_spa, spaces,
                                          schedules_file, hpxml_header.unavailable_periods)
-      next if pool_or_spa.pump_type == HPXML::TypeNotPresent
+      next if pool_or_spa.pump_type.nil? || (pool_or_spa.pump_type == HPXML::TypeNotPresent)
 
       apply_pool_or_permanent_spa_pump(runner, model, pool_or_spa, spaces,
                                        schedules_file, hpxml_header.unavailable_periods)
@@ -223,7 +223,7 @@ module MiscLoads
   # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
   # @return [nil]
   def self.apply_pool_or_permanent_spa_heater(runner, model, pool_or_spa, spaces, schedules_file, unavailable_periods)
-    return if pool_or_spa.heater_type == HPXML::TypeNotPresent
+    return if pool_or_spa.heater_type.nil? || (pool_or_spa.heater_type == HPXML::TypeNotPresent)
 
     heater_kwh = 0
     heater_therm = 0

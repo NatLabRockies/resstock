@@ -90,12 +90,12 @@ Annual Energy
 
 Annual energy outputs are listed below.
 
-  ====================================  ===========================
-  Type                                  Notes
-  ====================================  ===========================
-  Energy Use: Total (MBtu)              Total energy consumption
-  Energy Use: Net (MBtu)                Total energy consumption minus power produced by PV
-  ====================================  ===========================
+  ========================  ===========================
+  Type                      Notes
+  ========================  ===========================
+  Energy Use: Total (MBtu)  Total energy consumption
+  Energy Use: Net (MBtu)    Total energy consumption minus power produced by PV
+  ========================  ===========================
 
 For whole SFA/MF building simulations, annual energy outputs can also be reported by dwelling unit (e.g., "Dwelling Unit Energy Use: <BuildingID>: Total (MBtu)").
 
@@ -255,30 +255,30 @@ See :ref:`hpxml_emissions_scenarios` for more information about specifying emiss
 
 Results for each emissions scenario defined in the HPXML file are listed as shown below.
 
-  =======================================================================  ==================================================================
-  Type                                                                     Notes
-  =======================================================================  ==================================================================
-  Emissions: <EmissionsType>: <ScenarioName>: Total (lb)                   Scenario total emissions
-  Emissions: <EmissionsType>: <ScenarioName>: Net (lb)                     Scenario total emissions minus power produced by PV
-  =======================================================================  ==================================================================
+  ======================================================  ===================================================
+  Type                                                    Notes
+  ======================================================  ===================================================
+  Emissions: <EmissionsType>: <ScenarioName>: Total (lb)  Scenario total emissions
+  Emissions: <EmissionsType>: <ScenarioName>: Net (lb)    Scenario total emissions minus power produced by PV
+  ======================================================  ===================================================
 
 Annual Emissions by Fuel Use
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Results for each emissions scenario defined in the HPXML file are listed as shown below.
 
-  =======================================================================  ==================================================================
-  Type                                                                     Notes
-  =======================================================================  ==================================================================
-  Emissions: <EmissionsType>: <ScenarioName>: Electricity: Total (lb)      Scenario total emissions for Electricity only
-  Emissions: <EmissionsType>: <ScenarioName>: Electricity: Net (lb)        Scenario total emissions for Electricity only minus power produced by PV
-  Emissions: <EmissionsType>: <ScenarioName>: Natural Gas: Total (lb)      Scenario emissions for Natural Gas only
-  Emissions: <EmissionsType>: <ScenarioName>: Fuel Oil: Total (lb)         Scenario emissions for Fuel Oil only
-  Emissions: <EmissionsType>: <ScenarioName>: Propane: Total (lb)          Scenario emissions for Propane only
-  Emissions: <EmissionsType>: <ScenarioName>: Wood Cord: Total (lb)        Scenario emissions for Wood Cord only
-  Emissions: <EmissionsType>: <ScenarioName>: Wood Pellets: Total (lb)     Scenario emissions for Wood Pellets only
-  Emissions: <EmissionsType>: <ScenarioName>: Coal: Total (lb)             Scenario emissions for Coal only
-  =======================================================================  ==================================================================
+  ====================================================================  ==================================================================
+  Type                                                                  Notes
+  ====================================================================  ==================================================================
+  Emissions: <EmissionsType>: <ScenarioName>: Electricity: Total (lb)   Scenario total emissions for Electricity only
+  Emissions: <EmissionsType>: <ScenarioName>: Electricity: Net (lb)     Scenario total emissions for Electricity only minus power produced by PV
+  Emissions: <EmissionsType>: <ScenarioName>: Natural Gas: Total (lb)   Scenario emissions for Natural Gas only
+  Emissions: <EmissionsType>: <ScenarioName>: Fuel Oil: Total (lb)      Scenario emissions for Fuel Oil only
+  Emissions: <EmissionsType>: <ScenarioName>: Propane: Total (lb)       Scenario emissions for Propane only
+  Emissions: <EmissionsType>: <ScenarioName>: Wood Cord: Total (lb)     Scenario emissions for Wood Cord only
+  Emissions: <EmissionsType>: <ScenarioName>: Wood Pellets: Total (lb)  Scenario emissions for Wood Pellets only
+  Emissions: <EmissionsType>: <ScenarioName>: Coal: Total (lb)          Scenario emissions for Coal only
+  ====================================================================  ==================================================================
 
 Annual Emissions by End Use
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -329,18 +329,18 @@ If running :ref:`bldg_type_whole_mf_buildings`, values will reflect hours in whi
   ============================  =====
   Type                          Notes
   ============================  =====
-  Unmet Hours: Heating (hr)     Number of hours where the heating setpoint is not maintained. [#]_
+  Unmet Hours: Heating (hr)     Number of hours where the heating setpoint is not maintained. [#unmet_heating]_
   Unmet Hours: Cooling (hr)     Number of hours where the cooling setpoint is not maintained.
-  Unmet Hours: EV Driving (hr)  Number of hours where the EV driving demand is not met. [#]_
+  Unmet Hours: EV Driving (hr)  Number of hours where the EV driving demand is not met. [#unmet_evdriving]_
   ============================  =====
 
-  .. [#] The unmet heating and cooling numbers reflect the number of hours during the heating/cooling season when the conditioned space temperature deviates more than 0.5 deg-F from the heating/cooling setpoint.
-         OpenStudio-HPXML will issue a warning if there are more than 300 unmet hours for heating or cooling.
+  .. [#unmet_heating] The unmet heating and cooling numbers reflect the number of hours during the heating/cooling season when the conditioned space temperature deviates more than 0.5 deg-F from the heating/cooling setpoint.
+                      OpenStudio-HPXML will issue a warning if there are more than 300 unmet hours for heating or cooling.
 
-  .. [#] The unmet EV driving number represents the total time in which the electric vehicle discharge schedule exceeds zero while the EV battery's state of charge is at its minimum level.
-         Unmet EV driving hours indicate unrealized driving events and reduced EV charging energy.
-         Unmet hours will only occur when using the detailed electric vehicle model in :ref:`hpxml_vehicles`, not the simple EV charging in :ref:`plug_loads`.
-         OpenStudio-HPXML will issue a warning if there are unmet hours for EV driving.
+  .. [#unmet_evdriving] The unmet EV driving number represents the total time in which the electric vehicle discharge schedule exceeds zero while the EV battery's state of charge is at its minimum level.
+                        Unmet EV driving hours indicate unrealized driving events and reduced EV charging energy.
+                        Unmet hours will only occur when using the detailed electric vehicle model in :ref:`hpxml_vehicles`, not the simple EV charging in :ref:`plug_loads`.
+                        OpenStudio-HPXML will issue a warning if there are unmet hours for EV driving.
 
 Peak Building Electricity
 *************************
@@ -351,16 +351,16 @@ Values are calculated as the maximum energy use for any individual timestep divi
   ==================================  =============================================================
   Type                                Notes
   ==================================  =============================================================
-  Peak Electricity: Winter Total (W)  Winter maximum for total electricity consumption [#]_
-  Peak Electricity: Summer Total (W)  Summer maximum for total electricity consumption [#]_
+  Peak Electricity: Winter Total (W)  Winter maximum for total electricity consumption [#peakelec_winter]_
+  Peak Electricity: Summer Total (W)  Summer maximum for total electricity consumption [#peakelec_summer]_
   Peak Electricity: Annual Total (W)  Annual maximum for total electricity consumption
   Peak Electricity: Winter Net (W)    Winter maximum for total electricity consumption minus power produced by PV
   Peak Electricity: Summer Net (W)    Summer maximum for total electricity consumption minus power produced by PV
   Peak Electricity: Annual Net (W)    Annual maximum for total electricity consumption minus power produced by PV
   ==================================  =============================================================
 
-  .. [#] Winter is Dec/Jan/Feb (or Jun/Jul/Aug in the southern hemisphere).
-  .. [#] Summer is Jun/Jul/Aug (or Dec/Jan/Feb in the southern hemisphere).
+  .. [#peakelec_winter] Winter is Dec/Jan/Feb (or Jun/Jul/Aug in the southern hemisphere).
+  .. [#peakelec_summer] Summer is Jun/Jul/Aug (or Dec/Jan/Feb in the southern hemisphere).
 
 Peak Building Loads
 *******************
@@ -368,12 +368,12 @@ Peak Building Loads
 Peak building loads are listed below.
 Values are calculated as the maximum load for any individual timestep divided by the timestep length.
 
-  =======================================  ==================================
-  Type                                     Notes
-  =======================================  ==================================
-  Peak Load: Heating: Delivered (Btu/hr)   Includes HVAC distribution losses.
-  Peak Load: Cooling: Delivered (Btu/hr)   Includes HVAC distribution losses.
-  =======================================  ==================================
+  ======================================  ==================================
+  Type                                    Notes
+  ======================================  ==================================
+  Peak Load: Heating: Delivered (Btu/hr)  Includes HVAC distribution losses.
+  Peak Load: Cooling: Delivered (Btu/hr)  Includes HVAC distribution losses.
+  ======================================  ==================================
 
 Note that the "Delivered" peak loads represent the energy delivered by the HVAC system; if a system is significantly undersized, there will be unmet peak load not reflected by these values.
 If the home is not fully conditioned (e.g., a room air conditioner that only meets 30% of the cooling load), the reported peak load will be likewise reduced compared to a home that is fully conditioned.
@@ -439,15 +439,15 @@ Resilience
 
 Resilience outputs are listed below.
 
-  ===================================  ====================
-  Type                                 Notes
-  ===================================  ====================
-  Resilience: Battery (hr)             Average length of time the battery state of charge can meet the electric load [#]_
-  ===================================  ====================
+  ========================  ====================
+  Type                      Notes
+  ========================  ====================
+  Resilience: Battery (hr)  Average length of time the battery state of charge can meet the electric load [#resil_battery]_
+  ========================  ====================
 
-  .. [#] Calculation is performed every timestep and then averaged, which assumes a power outage is equally likely to occur every hour of the year.
-         The entire electric load is treated as a "critical load" that would be supported during an outage.
-         Resilience hours are set to 0 for any timestep where the battery is not charged, even if there is sufficient PV to power the building.
+  .. [#resil_battery] Calculation is performed every timestep and then averaged, which assumes a power outage is equally likely to occur every hour of the year.
+                      The entire electric load is treated as a "critical load" that would be supported during an outage.
+                      Resilience hours are set to 0 for any timestep where the battery is not charged, even if there is sufficient PV to power the building.
 
 HVAC Capacities
 ***************
@@ -455,17 +455,17 @@ HVAC Capacities
 System outputs are listed below.
 Capacities for individual HVAC systems can be found in the ``in.xml`` file.
 
-  ====================================================  ====================
-  Type                                                  Notes
-  ====================================================  ====================
-  HVAC Capacity: Cooling (Btu/h)                        Total rated output cooling capacity [#]_
-  HVAC Capacity: Heating (Btu/h)                        Total rated output heating capacity [#]_
-  HVAC Capacity: Heat Pump Backup (Btu/h)               Total rated output heat pump backup capacity [#]_
-  ====================================================  ====================
+  =======================================  ====================
+  Type                                     Notes
+  =======================================  ====================
+  HVAC Capacity: Cooling (Btu/h)           Total rated output cooling capacity [#hvaccap_cooling]_
+  HVAC Capacity: Heating (Btu/h)           Total rated output heating capacity [#hvaccap_heating]_
+  HVAC Capacity: Heat Pump Backup (Btu/h)  Total rated output heat pump backup capacity [#hvaccap_hpbackup]_
+  =======================================  ====================
 
-  .. [#] I.e., sum of all ``CoolingSystem/CoolingCapacity`` and ``HeatPump/CoolingCapacity``, whether user-specified or autosized.
-  .. [#] I.e., sum of all ``HeatingSystem/HeatingCapacity`` and ``HeatPump/HeatingCapacity``, whether user-specified or autosized.
-  .. [#] I.e., sum of all ``HeatPump/BackupHeatingCapacity`` (and ``HeatingSystem/HeatingCapacity`` for heating systems serving as heat pump backup), whether user-specified or autosized.
+  .. [#hvaccap_cooling] I.e., sum of all ``CoolingSystem/CoolingCapacity`` and ``HeatPump/CoolingCapacity``, whether user-specified or autosized.
+  .. [#hvaccap_heating] I.e., sum of all ``HeatingSystem/HeatingCapacity`` and ``HeatPump/HeatingCapacity``, whether user-specified or autosized.
+  .. [#hvaccap_hpbackup] I.e., sum of all ``HeatPump/BackupHeatingCapacity`` (and ``HeatingSystem/HeatingCapacity`` for heating systems serving as heat pump backup), whether user-specified or autosized.
 
 
 .. note::
@@ -484,12 +484,12 @@ HVAC Design Temperatures
 Design temperatures are used in the design load calculations for autosizing of HVAC equipment; see :ref:`hvac_sizing_control` for how they are derived.
 Design temperatures can also be found in the ``in.xml`` file.
 
-  =====================================================================  ====================
-  Type                                                                   Notes
-  =====================================================================  ====================
-  HVAC Design Temperature: Heating (F)                                   99% heating drybulb temperature
-  HVAC Design Temperature: Cooling (F)                                   1% cooling drybulb temperature
-  =====================================================================  ====================
+  ====================================  ====================
+  Type                                  Notes
+  ====================================  ====================
+  HVAC Design Temperature: Heating (F)  99% heating drybulb temperature
+  HVAC Design Temperature: Cooling (F)  1% cooling drybulb temperature
+  ====================================  ====================
 
 .. _hvac_design_loads:
 
@@ -501,43 +501,43 @@ Design loads are based on block load ACCA Manual J calculations using :ref:`hvac
 Design loads can also be found in the ``in.xml`` file.
 Additional detail related to design loads can be found in the :ref:`design_load_details`.
 
-  =====================================================================  ====================
-  Type                                                                   Notes
-  =====================================================================  ====================
-  HVAC Design Load: Heating: Total (Btu/h)                               Total heating design load
-  HVAC Design Load: Heating: Ducts (Btu/h)                               Heating design load for ducts
-  HVAC Design Load: Heating: Windows (Btu/h)                             Heating design load for windows
-  HVAC Design Load: Heating: Skylights (Btu/h)                           Heating design load for skylights
-  HVAC Design Load: Heating: Doors (Btu/h)                               Heating design load for doors
-  HVAC Design Load: Heating: Walls (Btu/h)                               Heating design load for walls
-  HVAC Design Load: Heating: Roofs (Btu/h)                               Heating design load for roofs
-  HVAC Design Load: Heating: Floors (Btu/h)                              Heating design load for floors
-  HVAC Design Load: Heating: Slabs (Btu/h)                               Heating design load for slabs
-  HVAC Design Load: Heating: Ceilings (Btu/h)                            Heating design load for ceilings
-  HVAC Design Load: Heating: Infiltration (Btu/h)                        Heating design load for infiltration
-  HVAC Design Load: Heating: Ventilation (Btu/h)                         Heating design load for ventilation
-  HVAC Design Load: Heating: Piping (Btu/h)                              Heating design load for hydronic piping
-  HVAC Design Load: Cooling Sensible: Total (Btu/h)                      Total sensible cooling design load
-  HVAC Design Load: Cooling Sensible: Ducts (Btu/h)                      Sensible cooling design load for ducts
-  HVAC Design Load: Cooling Sensible: Windows (Btu/h)                    Sensible cooling design load for windows
-  HVAC Design Load: Cooling Sensible: Skylights (Btu/h)                  Sensible cooling design load for skylights
-  HVAC Design Load: Cooling Sensible: Doors (Btu/h)                      Sensible cooling design load for doors
-  HVAC Design Load: Cooling Sensible: Walls (Btu/h)                      Sensible cooling design load for walls
-  HVAC Design Load: Cooling Sensible: Roofs (Btu/h)                      Sensible cooling design load for roofs
-  HVAC Design Load: Cooling Sensible: Floors (Btu/h)                     Sensible cooling design load for floors
-  HVAC Design Load: Cooling Sensible: Slabs (Btu/h)                      Sensible cooling design load for slabs
-  HVAC Design Load: Cooling Sensible: Ceilings (Btu/h)                   Sensible cooling design load for ceilings
-  HVAC Design Load: Cooling Sensible: Infiltration (Btu/h)               Sensible cooling design load for infiltration
-  HVAC Design Load: Cooling Sensible: Ventilation (Btu/h)                Sensible cooling design load for ventilation
-  HVAC Design Load: Cooling Sensible: Internal Gains (Btu/h)             Sensible cooling design load for internal gains
-  HVAC Design Load: Cooling Sensible: Blower Heat (Btu/h)                Sensible cooling design load for blower fan heat
-  HVAC Design Load: Cooling Sensible: AED Excursion (Btu/h)              Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
-  HVAC Design Load: Cooling Latent: Total (Btu/h)                        Total latent cooling design load
-  HVAC Design Load: Cooling Latent: Ducts (Btu/h)                        Latent cooling design load for ducts
-  HVAC Design Load: Cooling Latent: Infiltration (Btu/h)                 Latent cooling design load for infiltration
-  HVAC Design Load: Cooling Latent: Ventilation (Btu/h)                  Latent cooling design load for ventilation
-  HVAC Design Load: Cooling Latent: Internal Gains (Btu/h)               Latent cooling design load for internal gains
-  =====================================================================  ====================
+  ==========================================================  ====================
+  Type                                                        Notes
+  ==========================================================  ====================
+  HVAC Design Load: Heating: Total (Btu/h)                    Total heating design load
+  HVAC Design Load: Heating: Ducts (Btu/h)                    Heating design load for ducts
+  HVAC Design Load: Heating: Windows (Btu/h)                  Heating design load for windows
+  HVAC Design Load: Heating: Skylights (Btu/h)                Heating design load for skylights
+  HVAC Design Load: Heating: Doors (Btu/h)                    Heating design load for doors
+  HVAC Design Load: Heating: Walls (Btu/h)                    Heating design load for walls
+  HVAC Design Load: Heating: Roofs (Btu/h)                    Heating design load for roofs
+  HVAC Design Load: Heating: Floors (Btu/h)                   Heating design load for floors
+  HVAC Design Load: Heating: Slabs (Btu/h)                    Heating design load for slabs
+  HVAC Design Load: Heating: Ceilings (Btu/h)                 Heating design load for ceilings
+  HVAC Design Load: Heating: Infiltration (Btu/h)             Heating design load for infiltration
+  HVAC Design Load: Heating: Ventilation (Btu/h)              Heating design load for ventilation
+  HVAC Design Load: Heating: Piping (Btu/h)                   Heating design load for hydronic piping
+  HVAC Design Load: Cooling Sensible: Total (Btu/h)           Total sensible cooling design load
+  HVAC Design Load: Cooling Sensible: Ducts (Btu/h)           Sensible cooling design load for ducts
+  HVAC Design Load: Cooling Sensible: Windows (Btu/h)         Sensible cooling design load for windows
+  HVAC Design Load: Cooling Sensible: Skylights (Btu/h)       Sensible cooling design load for skylights
+  HVAC Design Load: Cooling Sensible: Doors (Btu/h)           Sensible cooling design load for doors
+  HVAC Design Load: Cooling Sensible: Walls (Btu/h)           Sensible cooling design load for walls
+  HVAC Design Load: Cooling Sensible: Roofs (Btu/h)           Sensible cooling design load for roofs
+  HVAC Design Load: Cooling Sensible: Floors (Btu/h)          Sensible cooling design load for floors
+  HVAC Design Load: Cooling Sensible: Slabs (Btu/h)           Sensible cooling design load for slabs
+  HVAC Design Load: Cooling Sensible: Ceilings (Btu/h)        Sensible cooling design load for ceilings
+  HVAC Design Load: Cooling Sensible: Infiltration (Btu/h)    Sensible cooling design load for infiltration
+  HVAC Design Load: Cooling Sensible: Ventilation (Btu/h)     Sensible cooling design load for ventilation
+  HVAC Design Load: Cooling Sensible: Internal Gains (Btu/h)  Sensible cooling design load for internal gains
+  HVAC Design Load: Cooling Sensible: Blower Heat (Btu/h)     Sensible cooling design load for blower fan heat
+  HVAC Design Load: Cooling Sensible: AED Excursion (Btu/h)   Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
+  HVAC Design Load: Cooling Latent: Total (Btu/h)             Total latent cooling design load
+  HVAC Design Load: Cooling Latent: Ducts (Btu/h)             Latent cooling design load for ducts
+  HVAC Design Load: Cooling Latent: Infiltration (Btu/h)      Latent cooling design load for infiltration
+  HVAC Design Load: Cooling Latent: Ventilation (Btu/h)       Latent cooling design load for ventilation
+  HVAC Design Load: Cooling Latent: Internal Gains (Btu/h)    Latent cooling design load for internal gains
+  ==========================================================  ====================
 
 .. _hvac_zone_design_loads:
 
@@ -548,43 +548,43 @@ For each conditioned zone (see :ref:`zones_spaces`), zone-level design loads are
 Zone design loads can also be found in the ``in.xml`` file.
 Additional detail related to zone design loads can be found in the :ref:`design_load_details`:.
 
-  =====================================================================================  ====================
-  Type                                                                                   Notes
-  =====================================================================================  ====================
-  HVAC Zone Design Load: <ZoneID>: Heating: Total (Btu/h)                                Total heating design load
-  HVAC Zone Design Load: <ZoneID>: Heating: Ducts (Btu/h)                                Heating design load for ducts
-  HVAC Zone Design Load: <ZoneID>: Heating: Windows (Btu/h)                              Heating design load for windows
-  HVAC Zone Design Load: <ZoneID>: Heating: Skylights (Btu/h)                            Heating design load for skylights
-  HVAC Zone Design Load: <ZoneID>: Heating: Doors (Btu/h)                                Heating design load for doors
-  HVAC Zone Design Load: <ZoneID>: Heating: Walls (Btu/h)                                Heating design load for walls
-  HVAC Zone Design Load: <ZoneID>: Heating: Roofs (Btu/h)                                Heating design load for roofs
-  HVAC Zone Design Load: <ZoneID>: Heating: Floors (Btu/h)                               Heating design load for floors
-  HVAC Zone Design Load: <ZoneID>: Heating: Slabs (Btu/h)                                Heating design load for slabs
-  HVAC Zone Design Load: <ZoneID>: Heating: Ceilings (Btu/h)                             Heating design load for ceilings
-  HVAC Zone Design Load: <ZoneID>: Heating: Infiltration (Btu/h)                         Heating design load for infiltration
-  HVAC Zone Design Load: <ZoneID>: Heating: Ventilation (Btu/h)                          Heating design load for ventilation
-  HVAC Zone Design Load: <ZoneID>: Heating: Piping (Btu/h)                               Heating design load for hydronic piping
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Total (Btu/h)                       Total sensible cooling design load
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ducts (Btu/h)                       Sensible cooling design load for ducts
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Windows (Btu/h)                     Sensible cooling design load for windows
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Skylights (Btu/h)                   Sensible cooling design load for skylights
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Doors (Btu/h)                       Sensible cooling design load for doors
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Walls (Btu/h)                       Sensible cooling design load for walls
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Roofs (Btu/h)                       Sensible cooling design load for roofs
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Floors (Btu/h)                      Sensible cooling design load for floors
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Slabs (Btu/h)                       Sensible cooling design load for slabs
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ceilings (Btu/h)                    Sensible cooling design load for ceilings
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Infiltration (Btu/h)                Sensible cooling design load for infiltration
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ventilation (Btu/h)                 Sensible cooling design load for ventilation
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Internal Gains (Btu/h)              Sensible cooling design load for internal gains
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Blower Heat (Btu/h)                 Sensible cooling design load for blower fan heat
-  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: AED Excursion (Btu/h)               Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
-  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Total (Btu/h)                         Total latent cooling design load
-  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Ducts (Btu/h)                         Latent cooling design load for ducts
-  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Infiltration (Btu/h)                  Latent cooling design load for infiltration
-  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Ventilation (Btu/h)                   Latent cooling design load for ventilation
-  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Internal Gains (Btu/h)                Latent cooling design load for internal gains
-  =====================================================================================  ====================
+  =========================================================================  ====================
+  Type                                                                       Notes
+  =========================================================================  ====================
+  HVAC Zone Design Load: <ZoneID>: Heating: Total (Btu/h)                    Total heating design load
+  HVAC Zone Design Load: <ZoneID>: Heating: Ducts (Btu/h)                    Heating design load for ducts
+  HVAC Zone Design Load: <ZoneID>: Heating: Windows (Btu/h)                  Heating design load for windows
+  HVAC Zone Design Load: <ZoneID>: Heating: Skylights (Btu/h)                Heating design load for skylights
+  HVAC Zone Design Load: <ZoneID>: Heating: Doors (Btu/h)                    Heating design load for doors
+  HVAC Zone Design Load: <ZoneID>: Heating: Walls (Btu/h)                    Heating design load for walls
+  HVAC Zone Design Load: <ZoneID>: Heating: Roofs (Btu/h)                    Heating design load for roofs
+  HVAC Zone Design Load: <ZoneID>: Heating: Floors (Btu/h)                   Heating design load for floors
+  HVAC Zone Design Load: <ZoneID>: Heating: Slabs (Btu/h)                    Heating design load for slabs
+  HVAC Zone Design Load: <ZoneID>: Heating: Ceilings (Btu/h)                 Heating design load for ceilings
+  HVAC Zone Design Load: <ZoneID>: Heating: Infiltration (Btu/h)             Heating design load for infiltration
+  HVAC Zone Design Load: <ZoneID>: Heating: Ventilation (Btu/h)              Heating design load for ventilation
+  HVAC Zone Design Load: <ZoneID>: Heating: Piping (Btu/h)                   Heating design load for hydronic piping
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Total (Btu/h)           Total sensible cooling design load
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ducts (Btu/h)           Sensible cooling design load for ducts
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Windows (Btu/h)         Sensible cooling design load for windows
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Skylights (Btu/h)       Sensible cooling design load for skylights
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Doors (Btu/h)           Sensible cooling design load for doors
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Walls (Btu/h)           Sensible cooling design load for walls
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Roofs (Btu/h)           Sensible cooling design load for roofs
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Floors (Btu/h)          Sensible cooling design load for floors
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Slabs (Btu/h)           Sensible cooling design load for slabs
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ceilings (Btu/h)        Sensible cooling design load for ceilings
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Infiltration (Btu/h)    Sensible cooling design load for infiltration
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Ventilation (Btu/h)     Sensible cooling design load for ventilation
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Internal Gains (Btu/h)  Sensible cooling design load for internal gains
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: Blower Heat (Btu/h)     Sensible cooling design load for blower fan heat
+  HVAC Zone Design Load: <ZoneID>: Cooling Sensible: AED Excursion (Btu/h)   Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
+  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Total (Btu/h)             Total latent cooling design load
+  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Ducts (Btu/h)             Latent cooling design load for ducts
+  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Infiltration (Btu/h)      Latent cooling design load for infiltration
+  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Ventilation (Btu/h)       Latent cooling design load for ventilation
+  HVAC Zone Design Load: <ZoneID>: Cooling Latent: Internal Gains (Btu/h)    Latent cooling design load for internal gains
+  =========================================================================  ====================
 
 .. _hvac_space_design_loads:
 
@@ -595,34 +595,34 @@ For each space in a conditioned zone (see :ref:`zones_spaces`), space-level desi
 Space design loads can also be found in the ``in.xml`` file.
 Additional detail related to space design loads can be found in the :ref:`design_load_details`:.
 
-  =====================================================================================  ====================
-  Type                                                                                   Notes
-  =====================================================================================  ====================
-  HVAC Space Design Load: <SpaceID>: Heating: Total (Btu/h)                              Total heating design load
-  HVAC Space Design Load: <SpaceID>: Heating: Ducts (Btu/h)                              Heating design load for ducts
-  HVAC Space Design Load: <SpaceID>: Heating: Windows (Btu/h)                            Heating design load for windows
-  HVAC Space Design Load: <SpaceID>: Heating: Skylights (Btu/h)                          Heating design load for skylights
-  HVAC Space Design Load: <SpaceID>: Heating: Doors (Btu/h)                              Heating design load for doors
-  HVAC Space Design Load: <SpaceID>: Heating: Walls (Btu/h)                              Heating design load for walls
-  HVAC Space Design Load: <SpaceID>: Heating: Roofs (Btu/h)                              Heating design load for roofs
-  HVAC Space Design Load: <SpaceID>: Heating: Floors (Btu/h)                             Heating design load for floors
-  HVAC Space Design Load: <SpaceID>: Heating: Slabs (Btu/h)                              Heating design load for slabs
-  HVAC Space Design Load: <SpaceID>: Heating: Ceilings (Btu/h)                           Heating design load for ceilings
-  HVAC Space Design Load: <SpaceID>: Heating: Infiltration (Btu/h)                       Heating design load for infiltration
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Total (Btu/h)                     Total sensible cooling design load
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Ducts (Btu/h)                     Sensible cooling design load for ducts
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Windows (Btu/h)                   Sensible cooling design load for windows
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Skylights (Btu/h)                 Sensible cooling design load for skylights
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Doors (Btu/h)                     Sensible cooling design load for doors
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Walls (Btu/h)                     Sensible cooling design load for walls
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Roofs (Btu/h)                     Sensible cooling design load for roofs
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Floors (Btu/h)                    Sensible cooling design load for floors
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Slabs (Btu/h)                     Sensible cooling design load for slabs
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Ceilings (Btu/h)                  Sensible cooling design load for ceilings
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Infiltration (Btu/h)              Sensible cooling design load for infiltration
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Internal Gains (Btu/h)            Sensible cooling design load for internal gains
-  HVAC Space Design Load: <SpaceID>: Cooling Sensible: AED Excursion (Btu/h)             Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
-  =====================================================================================  ====================
+  ===========================================================================  ====================
+  Type                                                                         Notes
+  ===========================================================================  ====================
+  HVAC Space Design Load: <SpaceID>: Heating: Total (Btu/h)                    Total heating design load
+  HVAC Space Design Load: <SpaceID>: Heating: Ducts (Btu/h)                    Heating design load for ducts
+  HVAC Space Design Load: <SpaceID>: Heating: Windows (Btu/h)                  Heating design load for windows
+  HVAC Space Design Load: <SpaceID>: Heating: Skylights (Btu/h)                Heating design load for skylights
+  HVAC Space Design Load: <SpaceID>: Heating: Doors (Btu/h)                    Heating design load for doors
+  HVAC Space Design Load: <SpaceID>: Heating: Walls (Btu/h)                    Heating design load for walls
+  HVAC Space Design Load: <SpaceID>: Heating: Roofs (Btu/h)                    Heating design load for roofs
+  HVAC Space Design Load: <SpaceID>: Heating: Floors (Btu/h)                   Heating design load for floors
+  HVAC Space Design Load: <SpaceID>: Heating: Slabs (Btu/h)                    Heating design load for slabs
+  HVAC Space Design Load: <SpaceID>: Heating: Ceilings (Btu/h)                 Heating design load for ceilings
+  HVAC Space Design Load: <SpaceID>: Heating: Infiltration (Btu/h)             Heating design load for infiltration
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Total (Btu/h)           Total sensible cooling design load
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Ducts (Btu/h)           Sensible cooling design load for ducts
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Windows (Btu/h)         Sensible cooling design load for windows
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Skylights (Btu/h)       Sensible cooling design load for skylights
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Doors (Btu/h)           Sensible cooling design load for doors
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Walls (Btu/h)           Sensible cooling design load for walls
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Roofs (Btu/h)           Sensible cooling design load for roofs
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Floors (Btu/h)          Sensible cooling design load for floors
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Slabs (Btu/h)           Sensible cooling design load for slabs
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Ceilings (Btu/h)        Sensible cooling design load for ceilings
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Infiltration (Btu/h)    Sensible cooling design load for infiltration
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: Internal Gains (Btu/h)  Sensible cooling design load for internal gains
+  HVAC Space Design Load: <SpaceID>: Cooling Sensible: AED Excursion (Btu/h)   Sensible cooling design load for Adequate Exposure Diversity (AED) excursion
+  ===========================================================================  ====================
 
 HVAC Geothermal Loop
 ********************
@@ -630,12 +630,12 @@ HVAC Geothermal Loop
 Geothermal loop outputs are listed below.
 Outputs for individual geothermal loops can be found in the ``in.xml`` file.
 
-  =====================================================================  ====================
-  Type                                                                   Notes
-  =====================================================================  ====================
-  HVAC Geothermal Loop: Borehole/Trench Count                            Total number of vertical boreholes
-  HVAC Geothermal Loop: Borehole/Trench Length (ft)                      Length (i.e., average depth) of each borehole
-  =====================================================================  ====================
+  =================================================  ====================
+  Type                                               Notes
+  =================================================  ====================
+  HVAC Geothermal Loop: Borehole/Trench Count        Total number of vertical boreholes
+  HVAC Geothermal Loop: Borehole/Trench Length (ft)  Length (i.e., average depth) of each borehole
+  =================================================  ====================
 
 .. _timeseries_outputs:
 
@@ -651,32 +651,32 @@ If multiple timeseries frequencies are requested (e.g., hourly and daily), the t
 
 Depending on the outputs requested, the file may include:
 
-  ==================================  ===================  ==================================================================================================================================
-  Type                                Argument [#]_        Notes
-  ==================================  ===================  ==================================================================================================================================
-  Total Consumptions                  ``total``            Energy use for building total and net (i.e., subtracts any power produced by PV).
-  Fuel Consumptions                   ``fuels``            Energy use for each fuel type (in kBtu for fossil fuels and kWh for electricity).
-  End Use Consumptions                ``enduses``          Energy use for each end use type (in kBtu for fossil fuels and kWh for electricity).
-  System Use Consumptions             ``systemuses``       Energy use for each HVAC and water heating system (in kBtu).
-  Emissions                           ``emissions``        Emissions (e.g., CO2) for each scenario defined in the HPXML file.
-  Emission Fuels                      ``emissionfuels``    Emissions (e.g., CO2) disaggregated by fuel type for each scenario defined in the HPXML file.
-  Emission End Uses                   ``emissionenduses``  Emissions (e.g., CO2) disaggregated by end use for each scenario defined in the HPXML file.
-  Hot Water Uses                      ``hotwater``         Water use for each end use type (in gallons).
-  Total Loads                         ``loads``            Heating, cooling, and hot water loads (in kBtu).
-  Component Loads                     ``componentloads``   Heating and cooling loads (in kBtu) disaggregated by component (e.g., Walls, Windows, Infiltration, Ducts, etc.).
-  Unmet Hours                         ``unmethours``       Heating, cooling, and EV driving unmet hours.
-  Zone Temperatures                   ``temperatures``     Zone temperatures for each space (e.g., conditioned space [#]_, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints [#]_ (in deg-F).
-  Zone Conditions                     ``conditions``       Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures).
-  Airflows                            ``airflows``         Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans.
-  Weather                             ``weather``          Weather file data including outdoor temperatures, relative humidity, wind speed, and solar.
-  Resilience                          ``resilience``       Resilience outputs (currently only average resilience hours for battery storage).
-  Dwelling Units                      ``dwellingunits``    Outputs for each dwelling unit for whole SFA/MF building simulations. Only applies when total and/or fuel consumptions are also requested.
-  EnergyPlus Output Variables/Meters                       Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility').
-  ==================================  ===================  ==================================================================================================================================
+  ==================================  =============================  ==================================================================================================================================
+  Type                                Argument [#tseries_argument]_  Notes
+  ==================================  =============================  ==================================================================================================================================
+  Total Consumptions                  ``total``                      Energy use for building total and net (i.e., subtracts any power produced by PV).
+  Fuel Consumptions                   ``fuels``                      Energy use for each fuel type (in kBtu for fossil fuels and kWh for electricity).
+  End Use Consumptions                ``enduses``                    Energy use for each end use type (in kBtu for fossil fuels and kWh for electricity).
+  System Use Consumptions             ``systemuses``                 Energy use for each HVAC and water heating system (in kBtu).
+  Emissions                           ``emissions``                  Emissions (e.g., CO2) for each scenario defined in the HPXML file.
+  Emission Fuels                      ``emissionfuels``              Emissions (e.g., CO2) disaggregated by fuel type for each scenario defined in the HPXML file.
+  Emission End Uses                   ``emissionenduses``            Emissions (e.g., CO2) disaggregated by end use for each scenario defined in the HPXML file.
+  Hot Water Uses                      ``hotwater``                   Water use for each end use type (in gallons).
+  Total Loads                         ``loads``                      Heating, cooling, and hot water loads (in kBtu).
+  Component Loads                     ``componentloads``             Heating and cooling loads (in kBtu) disaggregated by component (e.g., Walls, Windows, Infiltration, Ducts, etc.).
+  Unmet Hours                         ``unmethours``                 Heating, cooling, and EV driving unmet hours.
+  Zone Temperatures                   ``temperatures``               Zone temperatures for each space (e.g., conditioned space [#tseries_zonetemp]_, attic, garage, basement, crawlspace, etc.) plus heating/cooling setpoints [#tseries_setpoints]_ (in deg-F).
+  Zone Conditions                     ``conditions``                 Zone conditions (humidity ratio and relative humidity and dewpoint, radiant, and operative temperatures).
+  Airflows                            ``airflows``                   Airflow rates (in cfm) for infiltration, mechanical ventilation (including clothes dryer exhaust), natural ventilation, whole house fans.
+  Weather                             ``weather``                    Weather file data including outdoor temperatures, relative humidity, wind speed, and solar.
+  Resilience                          ``resilience``                 Resilience outputs (currently only average resilience hours for battery storage).
+  Dwelling Units                      ``dwellingunits``              Outputs for each dwelling unit for whole SFA/MF building simulations. Only applies when total and/or fuel consumptions are also requested.
+  EnergyPlus Output Variables/Meters                                 Any user-specified EnergyPlus output variables/meters (e.g., 'Zone People Occupant Count', 'MainsWater:Facility').
+  ==================================  =============================  ==================================================================================================================================
 
-  .. [#] This is the argument provided to ``run_simulation.rb`` as described in the :ref:`basic_run` usage instructions.
-  .. [#] If the home is not fully conditioned (e.g., a room air conditioner that only meets 30% of the cooling load), the reported zone temperature for the conditioned space will reflect a fully conditioned home due to the way these systems are modeled in EnergyPlus.
-  .. [#] When an On-Off Thermostat Deadband Temperature (see :ref:`hpxml_simulation_control`) is used, heating and cooling setpoints reflect the *cut-in* temperature for HVAC operation, not the middle of the deadband.
+  .. [#tseries_argument] This is the argument provided to ``run_simulation.rb`` as described in the :ref:`basic_run` usage instructions.
+  .. [#tseries_zonetemp] If the home is not fully conditioned (e.g., a room air conditioner that only meets 30% of the cooling load), the reported zone temperature for the conditioned space will reflect a fully conditioned home due to the way these systems are modeled in EnergyPlus.
+  .. [#tseries_setpoints] When an On-Off Thermostat Deadband Temperature (see :ref:`hpxml_simulation_control`) is used, heating and cooling setpoints reflect the *cut-in* temperature for HVAC operation, not the middle of the deadband.
 
 Timeseries outputs can be one of the following frequencies: hourly, daily, monthly, or timestep (i.e., equal to the simulation timestep, which defaults to an hour but can be sub-hourly).
 
@@ -703,33 +703,33 @@ Annual Bills by Fuel Use
 
 Annual results for each utility bill scenario defined in the HPXML file are listed as shown below.
 
-  =================================================  ====================
-  Type                                               Notes
-  =================================================  ====================
-  <ScenarioName>: Total (USD)                        Scenario annual total charges.
-  <ScenarioName>: Electricity: Fixed (USD)           Scenario annual fixed charges for electricity.
-  <ScenarioName>: Electricity: Energy (USD)          Scenario annual energy charges for electricity.
-  <ScenarioName>: Electricity: PV Credit (USD)       Scenario annual production credit (negative value) for PV.
-  <ScenarioName>: Electricity: Total (USD)           Scenario annual total charges for electricity.
-  <ScenarioName>: Natural Gas: Fixed (USD)           Scenario annual fixed charges for natural gas.
-  <ScenarioName>: Natural Gas: Energy (USD)          Scenario annual energy charges for natural gas.
-  <ScenarioName>: Natural Gas: Total (USD)           Scenario annual total charges for natural gas.
-  <ScenarioName>: Fuel Oil: Fixed (USD)              Scenario annual fixed charges for fuel oil.
-  <ScenarioName>: Fuel Oil: Energy (USD)             Scenario annual energy charges for fuel oil.
-  <ScenarioName>: Fuel Oil: Total (USD)              Scenario annual total charges for fuel oil.
-  <ScenarioName>: Propane: Fixed (USD)               Scenario annual fixed charges for propane.
-  <ScenarioName>: Propane: Energy (USD)              Scenario annual energy charges for propane.
-  <ScenarioName>: Propane: Total (USD)               Scenario annual total charges for propane.
-  <ScenarioName>: Wood Cord: Fixed (USD)             Scenario annual fixed charges for wood cord.
-  <ScenarioName>: Wood Cord: Energy (USD)            Scenario annual energy charges for wood cord.
-  <ScenarioName>: Wood Cord: Total (USD)             Scenario annual total charges for wood cord.
-  <ScenarioName>: Wood Pellets: Fixed (USD)          Scenario annual fixed charges for wood pellets.
-  <ScenarioName>: Wood Pellets: Energy (USD)         Scenario annual energy charges for wood pellets.
-  <ScenarioName>: Wood Pellets: Total (USD)          Scenario annual total charges for wood pellets.
-  <ScenarioName>: Coal: Fixed (USD)                  Scenario annual fixed charges for coal.
-  <ScenarioName>: Coal: Energy (USD)                 Scenario annual energy charges for coal.
-  <ScenarioName>: Coal: Total (USD)                  Scenario annual total charges for coal.
-  =================================================  ====================
+  ============================================  ====================
+  Type                                          Notes
+  ============================================  ====================
+  <ScenarioName>: Total (USD)                   Scenario annual total charges.
+  <ScenarioName>: Electricity: Fixed (USD)      Scenario annual fixed charges for electricity.
+  <ScenarioName>: Electricity: Energy (USD)     Scenario annual energy charges for electricity.
+  <ScenarioName>: Electricity: PV Credit (USD)  Scenario annual production credit (negative value) for PV.
+  <ScenarioName>: Electricity: Total (USD)      Scenario annual total charges for electricity.
+  <ScenarioName>: Natural Gas: Fixed (USD)      Scenario annual fixed charges for natural gas.
+  <ScenarioName>: Natural Gas: Energy (USD)     Scenario annual energy charges for natural gas.
+  <ScenarioName>: Natural Gas: Total (USD)      Scenario annual total charges for natural gas.
+  <ScenarioName>: Fuel Oil: Fixed (USD)         Scenario annual fixed charges for fuel oil.
+  <ScenarioName>: Fuel Oil: Energy (USD)        Scenario annual energy charges for fuel oil.
+  <ScenarioName>: Fuel Oil: Total (USD)         Scenario annual total charges for fuel oil.
+  <ScenarioName>: Propane: Fixed (USD)          Scenario annual fixed charges for propane.
+  <ScenarioName>: Propane: Energy (USD)         Scenario annual energy charges for propane.
+  <ScenarioName>: Propane: Total (USD)          Scenario annual total charges for propane.
+  <ScenarioName>: Wood Cord: Fixed (USD)        Scenario annual fixed charges for wood cord.
+  <ScenarioName>: Wood Cord: Energy (USD)       Scenario annual energy charges for wood cord.
+  <ScenarioName>: Wood Cord: Total (USD)        Scenario annual total charges for wood cord.
+  <ScenarioName>: Wood Pellets: Fixed (USD)     Scenario annual fixed charges for wood pellets.
+  <ScenarioName>: Wood Pellets: Energy (USD)    Scenario annual energy charges for wood pellets.
+  <ScenarioName>: Wood Pellets: Total (USD)     Scenario annual total charges for wood pellets.
+  <ScenarioName>: Coal: Fixed (USD)             Scenario annual fixed charges for coal.
+  <ScenarioName>: Coal: Energy (USD)            Scenario annual energy charges for coal.
+  <ScenarioName>: Coal: Total (USD)             Scenario annual total charges for coal.
+  ============================================  ====================
 
 Monthly Bills by Fuel Use
 *************************
@@ -756,60 +756,60 @@ Breaker Spaces
 Electric panel breaker space counts are available as listed below.
 End use categories (e.g., Heating, Cooling, Hot Water) report occupied spaces for dedicated circuits except for Other which reports otherwise uncategorized or shared circuits.
 
-  ================================================================================  ====================
-  Type                                                                              Notes
-  ================================================================================  ====================
-  Electric Panel Breaker Spaces: Heating Count                                      Sum of heating system and heat pump heating occupied spaces
-  Electric Panel Breaker Spaces: Cooling Count                                      Sum of cooling system and heat pump cooling occupied spaces
-  Electric Panel Breaker Spaces: Hot Water Count                                    Sum of water heating system occupied spaces
-  Electric Panel Breaker Spaces: Clothes Dryer Count                                Sum of clothes dryer occupied spaces
-  Electric Panel Breaker Spaces: Dishwasher Count                                   Sum of dishwasher occupied spaces
-  Electric Panel Breaker Spaces: Range/Oven Count                                   Sum of range/oven occupied spaces
-  Electric Panel Breaker Spaces: Mech Vent Count                                    Sum of mechanical ventilation occupied spaces
-  Electric Panel Breaker Spaces: Permanent Spa Heater Count                         Sum of permanent spa heater occupied spaces
-  Electric Panel Breaker Spaces: Permanent Spa Pump Count                           Sum of permanent spa pump occupied spaces
-  Electric Panel Breaker Spaces: Pool Heater Count                                  Sum of pool heater occupied spaces
-  Electric Panel Breaker Spaces: Pool Pump Count                                    Sum of pool pump occupied spaces
-  Electric Panel Breaker Spaces: Well Pump Count                                    Sum of well pump occupied spaces
-  Electric Panel Breaker Spaces: Electric Vehicle Charging Count                    Sum of electric vehicle charging occupied spaces
-  Electric Panel Breaker Spaces: Other Count                                        Sum of other occupied spaces
-  Electric Panel Breaker Spaces: Total Count                                        Total number of spaces on the panel
-  Electric Panel Breaker Spaces: Occupied Count                                     Total number of occupied spaces on the panel
-  Electric Panel Breaker Spaces: Headroom Count                                     Total number of available (unoccupied) spaces on the panel [#]_
-  ================================================================================  ====================
+  ==============================================================  ====================
+  Type                                                            Notes
+  ==============================================================  ====================
+  Electric Panel Breaker Spaces: Heating Count                    Sum of heating system and heat pump heating occupied spaces
+  Electric Panel Breaker Spaces: Cooling Count                    Sum of cooling system and heat pump cooling occupied spaces
+  Electric Panel Breaker Spaces: Hot Water Count                  Sum of water heating system occupied spaces
+  Electric Panel Breaker Spaces: Clothes Dryer Count              Sum of clothes dryer occupied spaces
+  Electric Panel Breaker Spaces: Dishwasher Count                 Sum of dishwasher occupied spaces
+  Electric Panel Breaker Spaces: Range/Oven Count                 Sum of range/oven occupied spaces
+  Electric Panel Breaker Spaces: Mech Vent Count                  Sum of mechanical ventilation occupied spaces
+  Electric Panel Breaker Spaces: Permanent Spa Heater Count       Sum of permanent spa heater occupied spaces
+  Electric Panel Breaker Spaces: Permanent Spa Pump Count         Sum of permanent spa pump occupied spaces
+  Electric Panel Breaker Spaces: Pool Heater Count                Sum of pool heater occupied spaces
+  Electric Panel Breaker Spaces: Pool Pump Count                  Sum of pool pump occupied spaces
+  Electric Panel Breaker Spaces: Well Pump Count                  Sum of well pump occupied spaces
+  Electric Panel Breaker Spaces: Electric Vehicle Charging Count  Sum of electric vehicle charging occupied spaces
+  Electric Panel Breaker Spaces: Other Count                      Sum of other occupied spaces
+  Electric Panel Breaker Spaces: Total Count                      Total number of spaces on the panel
+  Electric Panel Breaker Spaces: Occupied Count                   Total number of occupied spaces on the panel
+  Electric Panel Breaker Spaces: Headroom Count                   Total number of available (unoccupied) spaces on the panel [#breaker_headroom]_
+  ==============================================================  ====================
 
-  .. [#] A positive value indicates panel availability whereas a negative value indicates panel constraint.
+  .. [#breaker_headroom] A positive value indicates panel availability whereas a negative value indicates panel constraint.
 
 Loads
 *****
 
 Electric panel loads, as well as calculated total loads and capacities for each NEC calculation type (see :ref:`hpxml_electric_panel_calculations`), are available as listed below.
 
-  ================================================================================  ====================
-  Type                                                                              Notes
-  ================================================================================  ====================
-  Electric Panel Load: Heating (W)                                                  Sum of heating system and heat pump heating loads
-  Electric Panel Load: Cooling (W)                                                  Sum of cooling system and heat pump cooling loads
-  Electric Panel Load: Hot Water (W)                                                Sum of water heating system loads
-  Electric Panel Load: Clothes Dryer (W)                                            Sum of clothes dryer loads
-  Electric Panel Load: Dishwasher (W)                                               Sum of dishwasher loads
-  Electric Panel Load: Range/Oven (W)                                               Sum of range/oven loads
-  Electric Panel Load: Mech Vent (W)                                                Sum of mechanical ventilation loads
-  Electric Panel Load: Permanent Spa Heater (W)                                     Sum of permanent spa heater loads
-  Electric Panel Load: Permanent Spa Pump (W)                                       Sum of permanent spa pump loads
-  Electric Panel Load: Pool Heater (W)                                              Sum of pool heater loads
-  Electric Panel Load: Pool Pump (W)                                                Sum of pool pump loads
-  Electric Panel Load: Well Pump (W)                                                Sum of well pump loads
-  Electric Panel Load: Electric Vehicle Charging (W)                                Sum of electric vehicle charging loads
-  Electric Panel Load: Other (W)                                                    Sum of other loads
+  ==================================================  ====================
+  Type                                                Notes
+  ==================================================  ====================
+  Electric Panel Load: Heating (W)                    Sum of heating system and heat pump heating loads
+  Electric Panel Load: Cooling (W)                    Sum of cooling system and heat pump cooling loads
+  Electric Panel Load: Hot Water (W)                  Sum of water heating system loads
+  Electric Panel Load: Clothes Dryer (W)              Sum of clothes dryer loads
+  Electric Panel Load: Dishwasher (W)                 Sum of dishwasher loads
+  Electric Panel Load: Range/Oven (W)                 Sum of range/oven loads
+  Electric Panel Load: Mech Vent (W)                  Sum of mechanical ventilation loads
+  Electric Panel Load: Permanent Spa Heater (W)       Sum of permanent spa heater loads
+  Electric Panel Load: Permanent Spa Pump (W)         Sum of permanent spa pump loads
+  Electric Panel Load: Pool Heater (W)                Sum of pool heater loads
+  Electric Panel Load: Pool Pump (W)                  Sum of pool pump loads
+  Electric Panel Load: Well Pump (W)                  Sum of well pump loads
+  Electric Panel Load: Electric Vehicle Charging (W)  Sum of electric vehicle charging loads
+  Electric Panel Load: Other (W)                      Sum of other loads
   Electric Panel Load: Max Current Rating (A)
-  Electric Panel Load: <Type>: Total Load (W)                                       Calculated NEC total load
-  Electric Panel Load: <Type>: Total Capacity (A)                                   Calculated NEC total capacity
-  Electric Panel Load: <Type>: Headroom Capacity (A)                                Available panel capacity [#]_
-  ================================================================================  ====================
+  Electric Panel Load: <Type>: Total Load (W)         Calculated NEC total load
+  Electric Panel Load: <Type>: Total Capacity (A)     Calculated NEC total capacity
+  Electric Panel Load: <Type>: Headroom Capacity (A)  Available panel capacity [#loads_headroom]_
+  ==================================================  ====================
 
-  .. [#] Headroom Capacity is the Max Current Rating minus the calculated NEC Total Capacity.
-         A positive value indicates panel availability whereas a negative value indicates panel constraint.
+  .. [#loads_headroom] Headroom Capacity is the Max Current Rating minus the calculated NEC Total Capacity.
+                       A positive value indicates panel availability whereas a negative value indicates panel constraint.
 
 .. _design_load_details:
 
@@ -826,51 +826,51 @@ Report: <BuildingID>: Summary
 
 For each HPXML Building, the following output types are reported.
 
-  ===========================  ===========  ================  ================  ================  ================
-  Type                         Orientation  Heating HTM [#]_  Cooling HTM [#]_  Heating CFM [#]_  Cooling CFM [#]_
-  ===========================  ===========  ================  ================  ================  ================
-  Windows: <WindowID>          X            X                 X
-  Skylights: <SkylightID>      X            X                 X
-  Doors: <DoorID>              X            X                 X
-  Above Grade Walls: <WallID>  X            X                 X
-  Below Grade Walls: <WallID>  X            X                 X
-  Ceilings: <CeilingID>                     X                 X
-  Floors: <FloorID>                         X                 X
-  Infiltration                                                                  X                 X
-  Ventilation                                                                   X                 X
-  ===========================  ===========  ================  ================  ================  ================
+  ===========================  ===========  ==============================  ==============================  ==============================  ================
+  Type                         Orientation  Heating HTM [#rptsumm_htghtm]_  Cooling HTM [#rptsumm_clghtm]_  Heating CFM [#rptsumm_htgcfm]_  Cooling CFM [#rptsumm_clgcfm]_
+  ===========================  ===========  ==============================  ==============================  ==============================  ================
+  Windows: <WindowID>          X            X                               X
+  Skylights: <SkylightID>      X            X                               X
+  Doors: <DoorID>              X            X                               X
+  Above Grade Walls: <WallID>  X            X                               X
+  Below Grade Walls: <WallID>  X            X                               X
+  Ceilings: <CeilingID>                     X                               X
+  Floors: <FloorID>                         X                               X
+  Infiltration                                                                                              X                               X
+  Ventilation                                                                                               X                               X
+  ===========================  ===========  ==============================  ==============================  ==============================  ================
 
-  .. [#] Heating HTM is the heating heat transfer multiplier (Btu/ft^2), which is multiplier by surface area to calculate the heating design load.
-  .. [#] Cooling HTM is the cooling heat transfer multiplier (Btu/ft^2), which is multiplier by surface area to calculate the sensible cooling design load.
-  .. [#] Heating CFM is the airflow rate (ft^3/min) during the heating season.
-  .. [#] Cooling CFM is the airflow rate (ft^3/min) during the cooling season.
+  .. [#rptsumm_htghtm] Heating HTM is the heating heat transfer multiplier (Btu/ft^2), which is multiplier by surface area to calculate the heating design load.
+  .. [#rptsumm_clghtm] Cooling HTM is the cooling heat transfer multiplier (Btu/ft^2), which is multiplier by surface area to calculate the sensible cooling design load.
+  .. [#rptsumm_htgcfm] Heating CFM is the airflow rate (ft^3/min) during the heating season.
+  .. [#rptsumm_clgcfm] Cooling CFM is the airflow rate (ft^3/min) during the cooling season.
 
 Report: <BuildingID>: Loads
 ***************************
 
 For each HPXML Building, the following output types are reported.
 
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
-  Type                         Area (ft^2)  Length (ft)  Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)  Cooling Latent (Btuh)
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
-  Windows: <WindowID>          X                                          X               X
-  Skylights: <SkylightID>      X                                          X               X
-  Doors: <DoorID>              X                                          X               X
-  Above Grade Walls: <WallID>  X                                          X               X
-  Below Grade Walls: <WallID>  X                                          X               X
-  Ceilings: <CeilingID>        X                                          X               X
-  Floors: <FloorID>            X            See [#]_                      X               X
-  Infiltration                                           X                X               X                        X
-  Internal Gains                                                                          X                        X
-  Ducts                                                                   X               X                        X
-  Ventilation                                                             X               X                        X
-  Piping                                                                  X
-  Blower Heat                                                                             X
-  AED Excursion                                                                           X
-  Total                                                                   X               X                        X
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
+  ===========================  ===========  =======================  ===============  ==============  =======================  =====================
+  Type                         Area (ft^2)  Length (ft)              Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)  Cooling Latent (Btuh)
+  ===========================  ===========  =======================  ===============  ==============  =======================  =====================
+  Windows: <WindowID>          X                                                      X               X
+  Skylights: <SkylightID>      X                                                      X               X
+  Doors: <DoorID>              X                                                      X               X
+  Above Grade Walls: <WallID>  X                                                      X               X
+  Below Grade Walls: <WallID>  X                                                      X               X
+  Ceilings: <CeilingID>        X                                                      X               X
+  Floors: <FloorID>            X            See [#rptloads_floors]_                   X               X
+  Infiltration                                                       X                X               X                        X
+  Internal Gains                                                                                      X                        X
+  Ducts                                                                               X               X                        X
+  Ventilation                                                                         X               X                        X
+  Piping                                                                              X
+  Blower Heat                                                                                         X
+  AED Excursion                                                                                       X
+  Total                                                                               X               X                        X
+  ===========================  ===========  =======================  ===============  ==============  =======================  =====================
 
-  .. [#] Length will be provided for a slab floor under conditioned space.
+  .. [#rptloads_floors] Length will be provided for a slab floor under conditioned space.
 
 Report: <BuildingID>: <ZoneID>: Loads
 *************************************
@@ -878,27 +878,27 @@ Report: <BuildingID>: <ZoneID>: Loads
 For each HPXML conditioned Zone (see :ref:`zones_spaces`), the following output types are reported.
 Only those surfaces attached to a space in the given zone will be included.
 
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
-  Type                         Area (ft^2)  Length (ft)  Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)  Cooling Latent (Btuh)
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
-  Windows: <WindowID>          X                                          X               X
-  Skylights: <SkylightID>      X                                          X               X
-  Doors: <DoorID>              X                                          X               X
-  Above Grade Walls: <WallID>  X                                          X               X
-  Below Grade Walls: <WallID>  X                                          X               X
-  Ceilings: <CeilingID>        X                                          X               X
-  Floors: <FloorID>            X            See [#]_                      X               X
-  Infiltration                                           X                X               X                        X
-  Internal Gains                                                                          X                        X
-  Ducts                                                                   X               X                        X
-  Ventilation                                                             X               X                        X
-  Piping                                                                  X
-  Blower Heat                                                                             X
-  AED Excursion                                                                           X
-  Total                                                                   X               X                        X
-  ===========================  ===========  ===========  ===============  ==============  =======================  =====================
+  ===========================  ===========  ======================  ===============  ==============  =======================  =====================
+  Type                         Area (ft^2)  Length (ft)             Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)  Cooling Latent (Btuh)
+  ===========================  ===========  ======================  ===============  ==============  =======================  =====================
+  Windows: <WindowID>          X                                                     X               X
+  Skylights: <SkylightID>      X                                                     X               X
+  Doors: <DoorID>              X                                                     X               X
+  Above Grade Walls: <WallID>  X                                                     X               X
+  Below Grade Walls: <WallID>  X                                                     X               X
+  Ceilings: <CeilingID>        X                                                     X               X
+  Floors: <FloorID>            X            See [#rptzone_floors]_                   X               X
+  Infiltration                                                      X                X               X                        X
+  Internal Gains                                                                                     X                        X
+  Ducts                                                                              X               X                        X
+  Ventilation                                                                        X               X                        X
+  Piping                                                                             X
+  Blower Heat                                                                                        X
+  AED Excursion                                                                                      X
+  Total                                                                              X               X                        X
+  ===========================  ===========  ======================  ===============  ==============  =======================  =====================
 
-  .. [#] Length will be provided for a slab floor under conditioned space.
+  .. [#rptzone_floors] Length will be provided for a slab floor under conditioned space.
 
 Report: <BuildingID>: <SpaceID>: Loads
 **************************************
@@ -906,23 +906,23 @@ Report: <BuildingID>: <SpaceID>: Loads
 For each HPXML Space in a conditioned zone (see :ref:`zones_spaces`), the following output types are reported.
 Only those surfaces attached to the given space will be included.
 
-  ===========================  ===========  ===========  ===============  ==============  =======================
-  Type                         Area (ft^2)  Length (ft)  Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)
-  ===========================  ===========  ===========  ===============  ==============  =======================
-  Windows: <WindowID>          X                                          X               X
-  Skylights: <SkylightID>      X                                          X               X
-  Doors: <DoorID>              X                                          X               X
-  Above Grade Walls: <WallID>  X                                          X               X
-  Ceilings: <CeilingID>        X                                          X               X
-  Floors: <FloorID>            X            See [#]_                      X               X
-  Infiltration                                           X                X               X
-  Internal Gains                                                                          X
-  Ducts                                                                   X               X
-  AED Excursion                                                                           X
-  Total                                                                   X               X
-  ===========================  ===========  ===========  ===============  ==============  =======================
+  ===========================  ===========  =======================  ===============  ==============  =======================
+  Type                         Area (ft^2)  Length (ft)              Wall Area Ratio  Heating (Btuh)  Cooling Sensible (Btuh)
+  ===========================  ===========  =======================  ===============  ==============  =======================
+  Windows: <WindowID>          X                                                      X               X
+  Skylights: <SkylightID>      X                                                      X               X
+  Doors: <DoorID>              X                                                      X               X
+  Above Grade Walls: <WallID>  X                                                      X               X
+  Ceilings: <CeilingID>        X                                                      X               X
+  Floors: <FloorID>            X            See [#rptspace_floors]_                   X               X
+  Infiltration                                                       X                X               X
+  Internal Gains                                                                                      X
+  Ducts                                                                               X               X
+  AED Excursion                                                                                       X
+  Total                                                                               X               X
+  ===========================  ===========  =======================  ===============  ==============  =======================
 
-  .. [#] Length will be provided for a slab floor under conditioned space.
+  .. [#rptspace_floors] Length will be provided for a slab floor under conditioned space.
 
 Report: <BuildingID>: AED Curve
 *******************************

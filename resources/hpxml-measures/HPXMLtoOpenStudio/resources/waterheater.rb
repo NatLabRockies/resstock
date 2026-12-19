@@ -36,7 +36,6 @@ module Waterheater
     HotWaterAndAppliances.apply(runner, model, weather, spaces, hpxml_bldg, hpxml_header, schedules_file, plantloop_map)
 
     apply_solar_thermal(model, spaces, hpxml_bldg, plantloop_map)
-    apply_combi_system_EMS(model, hpxml_bldg.water_heating_systems, plantloop_map)
   end
 
   # Adds a conventional storage tank water heater to the OpenStudio model.
@@ -255,7 +254,7 @@ module Waterheater
     Model.add_ems_program_calling_manager(
       model,
       name: "#{hpwh_ctrl_program.name} manager",
-      calling_point: 'InsideHVACSystemIterationLoop',
+      calling_point: 'BeginZoneTimestepAfterInitHeatBalance',
       ems_programs: [hpwh_ctrl_program, hpwh_zone_heat_gain_program]
     )
 
@@ -266,9 +265,9 @@ module Waterheater
 
   # Adds a combination boiler water heater to the OpenStudio model.
   #
-  # Note that we model two separate boilers (one for just space heating and one for just water heating).
-  # This makes the code much simpler and makes the EnergyPlus results more robust.
-  #
+  # Note that the water heating is modeled separately from the space-heating boiler, using a water heater
+  # (storage tank or, for a tankless coil, a small tank) directly heated with the boiler's fuel, capacity, and
+  # efficiency. This makes the code much simpler and makes the EnergyPlus results more robust.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -284,11 +283,6 @@ module Waterheater
     loc_space, loc_schedule = Geometry.get_space_or_schedule_from_location(water_heating_system.location, model, spaces)
     unit_multiplier = hpxml_bldg.building_construction.number_of_units
     solar_fraction = get_water_heater_solar_fraction(water_heating_system, hpxml_bldg)
-
-    boiler, boiler_plant_loop = get_combi_boiler_and_plant_loop(model, water_heating_system.related_hvac_idref)
-    boiler.setName('combi boiler')
-    boiler.additionalProperties.setFeature('HPXML_ID', water_heating_system.id) # Used by reporting measure
-    boiler.additionalProperties.setFeature('IsCombiBoiler', true) # Used by reporting measure
 
     obj_name_combi = Constants::ObjectTypeWaterHeater
 
@@ -321,22 +315,7 @@ module Waterheater
                                       schedules_file: schedules_file,
                                       unavailable_periods: unavailable_periods,
                                       unit_multiplier: unit_multiplier)
-    water_heater.setSourceSideDesignFlowRate(100 * unit_multiplier) # set one large number, override by EMS
-    water_heater.setSourceSideFlowControlMode('StorageTank')
-
-    boiler_plant_loop.autosizeMaximumLoopFlowRate()
-
-    # change loop equipment operation scheme to heating load
-    scheme_dhw = OpenStudio::Model::PlantEquipmentOperationHeatingLoad.new(model)
-    scheme_dhw.addEquipment(1000000000, water_heater)
-    plant_loop.setPrimaryPlantEquipmentOperationScheme(scheme_dhw)
-
-    # Add dhw boiler to the load distribution scheme
-    scheme = OpenStudio::Model::PlantEquipmentOperationHeatingLoad.new(model)
-    scheme.addEquipment(1000000000, boiler)
-    boiler_plant_loop.setPrimaryPlantEquipmentOperationScheme(scheme)
-    boiler_plant_loop.addDemandBranchForComponent(water_heater)
-    boiler_plant_loop.setPlantLoopVolume(0.001 * unit_multiplier) # Cannot be auto-calculated because of large default tank source side mfr(set to be overwritten by EMS)
+    apply_combi_boiler_heater(model, water_heater, water_heating_system)
 
     plant_loop.addSupplyBranchForComponent(water_heater)
 
@@ -348,7 +327,7 @@ module Waterheater
   # Calculates the water heating energy consumption adjustment factor (EC_adj) due to the effectiveness of
   # the hot water distribution system.
   #
-  # Source: ANSI/RESNET/ICC 301
+  # Source: ANSI/RESNET/ICC 301-2025 Equation 4-56
   #
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param water_heating_system [HPXML::WaterHeatingSystem] The HPXML water heating system of interest
@@ -366,7 +345,6 @@ module Waterheater
     cfa = hpxml_bldg.building_construction.conditioned_floor_area
     ncfl = hpxml_bldg.building_construction.number_of_conditioned_floors
 
-    # ANSI/RESNET/ICC 301-2022 Eq. 4.2-44
     ew_fact = get_dist_energy_waste_factor(hot_water_distribution)
     o_frac = 0.25 # fraction of hot water waste from standard operating conditions
     oew_fact = ew_fact * o_frac # standard operating condition portion of hot water energy waste
@@ -385,12 +363,11 @@ module Waterheater
 
   # Retrieves the hot water distribution system relative annual energy waste factors.
   #
-  # Source: ANSI/RESNET/ICC 301
+  # Source: ANSI/RESNET/ICC 301-2025 Table 402.2.8.2.11.2(2)
   #
   # @param hot_water_distribution [HPXML::HotWaterDistribution] The HPXML hot water distribution system of interest
   # @return [Double] Energy waste factor
   def self.get_dist_energy_waste_factor(hot_water_distribution)
-    # ANSI/RESNET/ICC 301-2022 Table 4.2.2.7.2.11(6)
     if hot_water_distribution.system_type == HPXML::DHWDistTypeRecirc
       case hot_water_distribution.recirculation_control_type
       when HPXML::DHWRecircControlTypeNone, HPXML::DHWRecircControlTypeTimer
@@ -428,156 +405,48 @@ module Waterheater
     fail 'Unexpected hot water distribution system.'
   end
 
-  # Adds an EMS program to control the boiler operation based on domestic hot water demand.
-  # The program modulates the source side mass flow rate to achieve better control and accuracy
-  # compared to not having the EMS program. See https://github.com/NatLabRockies/OpenStudio-HPXML/pull/225.
+  # Applies the space-heating boiler's fuel type, capacity, and efficiency to the heater of the
+  # combination boiler water heater.
+  #
+  # The boiler's normalized efficiency curve, a function of part load ratio and leaving water temperature,
+  # is converted to a part load factor curve (a function of only part load ratio) evaluated at the boiler's
+  # constant supply water temperature setpoint.
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param water_heating_systems [Array<HPXML::WaterHeatingSystem>] The HPXML water heaters of interest
-  # @param plantloop_map [Hash] Map of HPXML System ID => OpenStudio PlantLoop objects
+  # @param water_heater [OpenStudio::Model::WaterHeaterMixed] The combination boiler water heater
+  # @param water_heating_system [HPXML::WaterHeatingSystem] The HPXML water heating system of interest
   # @return [nil]
-  def self.apply_combi_system_EMS(model, water_heating_systems, plantloop_map)
-    water_heating_systems.select { |wh|
-      [HPXML::WaterHeaterTypeCombiStorage,
-       HPXML::WaterHeaterTypeCombiTankless].include? wh.water_heater_type
-    }.each do |water_heating_system|
-      combi_sys_id = water_heating_system.id
-
-      # EMS for modulate source side mass flow rate
-      # Initialization
-      equipment_peaks = {}
-      equipment_sch_sensors = {}
-      equipment_target_temp_sensors = {}
-      tank_volume, deadband, tank_source_temp = 0.0, 0.0, 0.0
-      tank_temp_sensor, tank_spt_sensor, tank_loss_energy_sensor = nil, nil, nil
-      pump_actuator = nil
-      water_heater = nil
-
-      # Create sensors and actuators
-      plant_loop = plantloop_map[combi_sys_id]
-      plant_loop.components.each do |c|
-        next unless c.to_WaterHeaterMixed.is_initialized
-
-        water_heater = c.to_WaterHeaterMixed.get
-        tank_volume = water_heater.tankVolume.get
-        deadband = water_heater.deadbandTemperatureDifference
-
-        # Sensors and actuators related to OS water heater object
-        tank_temp_sensor = Model.add_ems_sensor(
-          model,
-          name: "#{combi_sys_id} Tank Temp",
-          output_var_or_meter_name: 'Water Heater Tank Temperature',
-          key_name: water_heater.name
-        )
-
-        tank_loss_energy_sensor = Model.add_ems_sensor(
-          model,
-          name: "#{combi_sys_id} Tank Loss Energy",
-          output_var_or_meter_name: 'Water Heater Heat Loss Energy',
-          key_name: water_heater.name
-        )
-
-        tank_spt_sensor = Model.add_ems_sensor(
-          model,
-          name: "#{combi_sys_id} Setpoint Temperature",
-          output_var_or_meter_name: 'Schedule Value',
-          key_name: water_heater.setpointTemperatureSchedule.get.name
-        )
-      end
-      plant_loop.components.each do |c|
-        next unless c.to_WaterUseConnections.is_initialized
-
-        wuc = c.to_WaterUseConnections.get
-        wuc.waterUseEquipment.each do |wu|
-          # water use equipment peak mass flow rate
-          wu_peak = wu.waterUseEquipmentDefinition.peakFlowRate
-          equipment_peaks[wu.name.to_s] = wu_peak
-
-          # mfr fraction schedule sensors
-          equipment_sch_sensors[wu.name.to_s] = Model.add_ems_sensor(
-            model,
-            name: "#{wu.name} sch value",
-            output_var_or_meter_name: 'Schedule Value',
-            key_name: wu.flowRateFractionSchedule.get.name
-          )
-
-          # water use equipment target temperature schedule sensors
-          if wu.waterUseEquipmentDefinition.targetTemperatureSchedule.is_initialized
-            target_temp_sch = wu.waterUseEquipmentDefinition.targetTemperatureSchedule.get
-          else
-            target_temp_sch = water_heater.setpointTemperatureSchedule.get
-          end
-
-          equipment_target_temp_sensors[wu.name.to_s] = Model.add_ems_sensor(
-            model,
-            name: "#{wu.name} target temp",
-            output_var_or_meter_name: 'Schedule Value',
-            key_name: target_temp_sch.name
-          )
-        end
-      end
-      dhw_source_loop = model.getPlantLoops.find { |l| l.demandComponents.include? water_heater }
-      dhw_source_loop.components.each do |c|
-        next unless c.to_PumpVariableSpeed.is_initialized
-
-        pump = c.to_PumpVariableSpeed.get
-        pump_actuator = Model.add_ems_actuator(
-          name: "#{combi_sys_id} Pump MFR",
-          model_object: pump,
-          comp_type_and_control: EPlus::EMSActuatorPumpMassFlowRate
-        )
-      end
-      dhw_source_loop.supplyOutletNode.setpointManagers.each do |setpoint_manager|
-        if setpoint_manager.to_SetpointManagerScheduled.is_initialized
-          tank_source_temp = setpoint_manager.to_SetpointManagerScheduled.get.schedule.to_ScheduleConstant.get.value
-        end
-      end
-
-      mains_temp_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorSiteMainsWaterTemp }
-
-      # Program
-      combi_ctrl_program = Model.add_ems_program(
-        model,
-        name: "#{combi_sys_id} Source MFR Control"
-      )
-      combi_ctrl_program.addLine("Set Rho = @RhoH2O #{tank_temp_sensor.name}")
-      combi_ctrl_program.addLine("Set Cp = @CpHW #{tank_temp_sensor.name}")
-      combi_ctrl_program.addLine("Set Tank_Water_Mass = #{tank_volume} * Rho")
-      combi_ctrl_program.addLine("Set DeltaT = #{tank_source_temp} - #{tank_spt_sensor.name}")
-      combi_ctrl_program.addLine("Set WU_Hot_Temp = #{tank_temp_sensor.name}")
-      combi_ctrl_program.addLine("Set WU_Cold_Temp = #{mains_temp_sensor.name}")
-      combi_ctrl_program.addLine('Set Tank_Use_Total_MFR = 0.0')
-      equipment_peaks.each do |wu_name, peak|
-        wu_id = Model.ems_friendly_name(wu_name)
-        combi_ctrl_program.addLine("Set #{wu_id}_Peak = #{peak}")
-        combi_ctrl_program.addLine("Set #{wu_id}_MFR_Total = #{wu_id}_Peak * #{equipment_sch_sensors[wu_name].name} * Rho")
-        combi_ctrl_program.addLine("If #{equipment_target_temp_sensors[wu_name].name} > WU_Hot_Temp")
-        combi_ctrl_program.addLine("Set #{wu_id}_MFR_Hot = #{wu_id}_MFR_Total")
-        combi_ctrl_program.addLine('Else')
-        combi_ctrl_program.addLine("Set #{wu_id}_MFR_Hot = #{wu_id}_MFR_Total * (#{equipment_target_temp_sensors[wu_name].name} - WU_Cold_Temp)/(WU_Hot_Temp - WU_Cold_Temp)")
-        combi_ctrl_program.addLine('EndIf')
-        combi_ctrl_program.addLine("Set Tank_Use_Total_MFR = Tank_Use_Total_MFR + #{wu_id}_MFR_Hot")
-      end
-      combi_ctrl_program.addLine("Set WH_Loss = - #{tank_loss_energy_sensor.name}")
-      combi_ctrl_program.addLine("Set WH_Use = Tank_Use_Total_MFR * Cp * (#{tank_temp_sensor.name} - #{mains_temp_sensor.name}) * ZoneTimeStep * 3600")
-      combi_ctrl_program.addLine("Set WH_HeatToLowSetpoint = Tank_Water_Mass * Cp * (#{tank_temp_sensor.name} - #{tank_spt_sensor.name} + #{deadband})")
-      combi_ctrl_program.addLine("Set WH_HeatToHighSetpoint = Tank_Water_Mass * Cp * (#{tank_temp_sensor.name} - #{tank_spt_sensor.name})")
-      combi_ctrl_program.addLine('Set WH_Energy_Demand = WH_Use + WH_Loss - WH_HeatToLowSetpoint')
-      combi_ctrl_program.addLine('Set WH_Energy_Heat = WH_Use + WH_Loss - WH_HeatToHighSetpoint')
-      combi_ctrl_program.addLine('If WH_Energy_Demand > 0')
-      combi_ctrl_program.addLine("Set #{pump_actuator.name} = WH_Energy_Heat / (Cp * DeltaT * 3600 * ZoneTimeStep)")
-      combi_ctrl_program.addLine('Else')
-      combi_ctrl_program.addLine("Set #{pump_actuator.name} = 0")
-      combi_ctrl_program.addLine('EndIf')
-
-      # ProgramCallingManagers
-      Model.add_ems_program_calling_manager(
-        model,
-        name: "#{combi_ctrl_program.name} manager",
-        calling_point: 'BeginZoneTimestepAfterInitHeatBalance',
-        ems_programs: [combi_ctrl_program]
-      )
+  def self.apply_combi_boiler_heater(model, water_heater, water_heating_system)
+    boiler = model.getBoilerHotWaters.find { |b| b.additionalProperties.getFeatureAsString('HPXML_ID').to_s == water_heating_system.related_hvac_idref }
+    if boiler.nil?
+      fail "RelatedHVACSystem '#{water_heating_system.related_hvac_idref}' for water heating system '#{water_heating_system.id}' must be a boiler."
     end
+
+    eff_curve = boiler.normalizedBoilerEfficiencyCurve.get.to_CurveBicubic
+    if eff_curve.empty? || (boiler.efficiencyCurveTemperatureEvaluationVariable.to_s != 'LeavingBoiler')
+      fail 'Unexpected boiler efficiency curve for combination boiler.'
+    end
+
+    eff_curve = eff_curve.get
+    spm = boiler.plantLoop.get.supplyOutletNode.setpointManagers.find { |s| s.to_SetpointManagerScheduled.is_initialized }
+    t = spm.to_SetpointManagerScheduled.get.schedule.to_ScheduleConstant.get.value
+    t = t.clamp(eff_curve.minimumValueofy, eff_curve.maximumValueofy)
+
+    plf_curve = Model.add_curve_cubic(
+      model,
+      name: "#{water_heater.name} part load factor",
+      coeff: [eff_curve.coefficient1Constant + eff_curve.coefficient4y * t + eff_curve.coefficient5yPOW2 * t**2 + eff_curve.coefficient8yPOW3 * t**3,
+              eff_curve.coefficient2x + eff_curve.coefficient6xTIMESY * t + eff_curve.coefficient10xTIMESYPOW2 * t**2,
+              eff_curve.coefficient3xPOW2 + eff_curve.coefficient9xPOW2TIMESY * t,
+              eff_curve.coefficient7xPOW3],
+      min_x: eff_curve.minimumValueofx,
+      max_x: eff_curve.maximumValueofx
+    )
+
+    water_heater.setHeaterFuelType(boiler.fuelType)
+    water_heater.setHeaterMaximumCapacity(boiler.nominalCapacity.get)
+    water_heater.setHeaterThermalEfficiency(boiler.nominalThermalEfficiency)
+    water_heater.setPartLoadFactorCurve(plf_curve)
   end
 
   # Adds an HPXML Solar Thermal System to the OpenStudio model.
@@ -1452,36 +1321,6 @@ module Waterheater
     tank.setNode12AdditionalLossCoefficient(node_ua[11])
   end
 
-  # Gets the combination boiler and plant loop OpenStudio objects associated with the HPXML water heating system.
-  #
-  # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param heating_source_id [String] ID of the HPXML water heating system
-  # @return [Array<OpenStudio::Model::BoilerHotWater, OpenStudio::Model::PlantLoop>] Boiler object, PlantLoop object
-  def self.get_combi_boiler_and_plant_loop(model, heating_source_id)
-    # Search for the right boiler OS object
-    boiler_hw = nil
-    plant_loop_hw = nil
-    model.getBoilerHotWaters.each do |bhw|
-      sys_id = bhw.additionalProperties.getFeatureAsString('HPXML_ID')
-      next unless sys_id.is_initialized && sys_id.get == heating_source_id
-
-      plant_loop = bhw.plantLoop.get
-      plant_loop_hw = plant_loop.clone(model).to_PlantLoop.get
-
-      # set pump power for water heating to zero
-      plant_loop_hw.supplyComponents.each do |comp|
-        if comp.to_BoilerHotWater.is_initialized
-          boiler_hw = comp.to_BoilerHotWater.get
-        end
-        next unless comp.to_PumpVariableSpeed.is_initialized
-
-        pump_hw = comp.to_PumpVariableSpeed.get
-        pump_hw.setRatedPowerConsumption(0.0)
-      end
-    end
-    return boiler_hw, plant_loop_hw
-  end
-
   # Adds a desuperheater for the given HPXML water heating system to the OpenStudio model.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
@@ -1656,6 +1495,8 @@ module Waterheater
   # @return [nil]
   def self.add_ec_adj_ems_program(model, hpxml_bldg, water_heater, water_heating_system, unit_multiplier)
     ec_adj = get_dist_energy_consumption_adjustment(hpxml_bldg, water_heating_system)
+    return if (ec_adj - 1.0).abs < Constants::Small # No adjustment
+
     sys_id = water_heating_system.id
 
     # Get output vars/meters associated with the water heater object
@@ -1923,6 +1764,7 @@ module Waterheater
   # @return [OpenStudio::Model::WaterHeaterMixed or OpenStudio::Model::WaterHeaterStratified] Water heater object
   def self.apply_water_heater(runner, model, name:, water_heating_system: nil, act_vol:, t_set_c: nil, loc_space:, loc_schedule: nil, tank_u: nil, tank_ua:, tank_eta_c: nil, is_dsh_storage: false, is_combi: false, schedules_file: nil, unavailable_periods: [], unit_multiplier: 1.0)
     # storage tank doesn't require water_heating_system class argument being passed
+    # combi boiler heater properties are subsequently set by apply_combi_boiler_heater
     if is_dsh_storage || is_combi
       fuel = nil
       cap = 0.0
@@ -2015,9 +1857,6 @@ module Waterheater
 
     if not water_heating_system.nil?
       water_heater.additionalProperties.setFeature('HPXML_ID', water_heating_system.id) # Used by reporting measure
-    end
-    if is_combi
-      water_heater.additionalProperties.setFeature('IsCombiBoiler', true) # Used by reporting measure
     end
 
     water_heater.setName(name)

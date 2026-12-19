@@ -53,10 +53,10 @@ Electric Resistance	ElectricResistance	1
 "Fireplace, 70% Efficiency"	Fireplace	0.7	
 "Fireplace, 80% Efficiency"	Fireplace	0.8	
 "Fireplace, 100% Efficiency"	Fireplace	1	
-"Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light"	Furnace	0.92	600
+"Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light"	Furnace	0.8	600
 "Detailed Example: Floor Furnace, 80% AFUE, 600 Btu/hr Pilot Light"	FloorFurnace	0.8	600
-"Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light"	Boiler	0.92	600
+"Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light"	Boiler	0.8	600
 			
 # Type: The type of system.			
 # Heating Efficiency: The rated heating efficiency.			
-"# Pilot Light: The fuel usage of the pilot light. Applies to Furnaces, Boilers, Stoves, and Fireplaces with non-electric fuel."			
+"# Pilot Light: The fuel usage of the pilot light. Applies to Furnaces, Boilers, Stoves, Fireplaces, and Space Heaters with non-electric fuel."			

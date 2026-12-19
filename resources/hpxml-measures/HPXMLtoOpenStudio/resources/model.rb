@@ -1034,7 +1034,8 @@ module Model
     return pcm
   end
 
-  # Adds an EnergyManagementSystemOutputVariable object to the OpenStudio model.
+  # Adds an EnergyManagementSystemOutputVariable object to the OpenStudio model. If there is
+  # already an identical existing object on the model, returns that instead.
   #
   # The EnergyManagementSystemOutputVariable object allows generating output for
   # an EMS variable; the object can be referenced by an OutputVariable object.
@@ -1048,6 +1049,18 @@ module Model
   # @param units [String] The units for the output variable in standard EnergyPlus units
   # @return [OpenStudio::Model::EnergyManagementSystemOutputVariable] The model object
   def self.add_ems_output_variable(model, name:, ems_variable_name:, type_of_data:, update_frequency:, ems_program_or_subroutine:, units:)
+    existing_ov = model.getEnergyManagementSystemOutputVariableByName(name)
+    if existing_ov.is_initialized
+      ov = existing_ov.get
+      if (ov.emsVariableName == ems_variable_name) &&
+         (ov.typeOfDataInVariable.downcase == type_of_data.downcase) &&
+         (ov.updateFrequency.downcase == update_frequency.downcase) &&
+         (ov.emsProgramOrSubroutineName == ems_program_or_subroutine.name.to_s) &&
+         (ov.units == units)
+        return ov # Duplicate of existing object (e.g., a reporting measure called multiple times)
+      end
+    end
+
     ov = OpenStudio::Model::EnergyManagementSystemOutputVariable.new(model, ems_variable_name)
     ov.setName(name)
     ov.setTypeOfDataInVariable(type_of_data)
@@ -1226,7 +1239,7 @@ module Model
     # Handle unique objects first: Grab one from the first model we find the
     # object on (may not be the first unit).
     unit_model_objects = []
-    unique_handles_to_skip = []
+    unique_handles_to_skip = Set.new
     uuid_regex = /\{(.*?)\}/
     unique_object_map.each do |idd_obj, osm_class|
       first_model_object_by_type = nil
@@ -1250,9 +1263,10 @@ module Model
       end
     end
 
+    shared_site_sensors = {}
     hpxml_osm_map.values.each_with_index do |unit_model, unit_number|
       Geometry.shift_surfaces(unit_model, unit_number)
-      prefix_object_names(unit_model, unit_number)
+      prefix_object_names(unit_model, unit_number, shared_site_sensors)
 
       # Handle remaining (non-unique) objects now
       unit_model.objects.each do |obj|
@@ -1285,6 +1299,7 @@ module Model
   # @param hpxml_osm_map [Hash] Map of HPXML::Building objects => OpenStudio Model objects for each dwelling unit
   # @return [nil]
   def self.create_adjacent_surfaces_for_whole_mf_building(merged_model_objects, hpxml_osm_map)
+    merged_spaces = merged_model_objects.select { |obj| obj.to_Space.is_initialized }
     merged_model_objects.each do |obj|
       next unless obj.to_Surface.is_initialized
 
@@ -1303,7 +1318,7 @@ module Model
       end
 
       unit_adjacent_space = unit_adjacent_zone.spaces[0]
-      adjacent_space = merged_model_objects.find { |s| s.to_Space.is_initialized && s.name.to_s == unit_adjacent_space.name.to_s }.to_Space.get
+      adjacent_space = merged_spaces.find { |s| s.name.to_s == unit_adjacent_space.name.to_s }.to_Space.get
 
       # Create/assign adjacent surface
       adjacent_surface = surface.createAdjacentSurface(adjacent_space)
@@ -1396,8 +1411,9 @@ module Model
   #
   # @param unit_model [OpenStudio::Model::Model] OpenStudio Model object (corresponding to one of multiple dwelling units)
   # @param unit_number [Integer] index number corresponding to an HPXML Building object
+  # @param shared_site_sensors [Hash] Map of site output variable names => EMS sensor names, shared across all dwelling units
   # @return [nil]
-  def self.prefix_object_names(unit_model, unit_number)
+  def self.prefix_object_names(unit_model, unit_number, shared_site_sensors)
     # FUTURE: Create objects with unique names up front so we don't have to do this
     # Although it may be challenging for objects that OpenStudio automatically creates/names.
 
@@ -1420,7 +1436,21 @@ module Model
     # EMS objects
     ems_map = {}
 
+    # Site sensors (e.g., outdoor drybulb temperature) are identical for every unit, so a single
+    # sensor is shared across all units.
+    ems_referenced_names = (unit_model.getEnergyManagementSystemOutputVariables + unit_model.getEnergyManagementSystemTrendVariables).map { |v| v.emsVariableName.to_s }
     unit_model.getEnergyManagementSystemSensors.each do |sensor|
+      if (sensor.keyName.downcase == 'environment') && (not ems_referenced_names.include? sensor.name.to_s)
+        site_var_name = sensor.outputVariableOrMeterName.upcase
+        if shared_site_sensors.key? site_var_name
+          ems_map[sensor.name.to_s] = shared_site_sensors[site_var_name]
+          sensor.remove
+          next
+        end
+
+        shared_site_sensors[site_var_name] = make_unit_variable_name(sensor.name, unit_number)
+      end
+
       ems_map[sensor.name.to_s] = make_unit_variable_name(sensor.name, unit_number)
       key, var = update_key_variable_group(sensor.keyName, sensor.outputVariableOrMeterName, unit_number)
       sensor.setKeyName(key)
@@ -1452,29 +1482,16 @@ module Model
       ems_map[subroutine.name.to_s] = make_unit_variable_name(subroutine.name, unit_number)
     end
 
+    unit_model.getEnergyManagementSystemTrendVariables.each do |trend_variable|
+      ems_map[trend_variable.name.to_s] = make_unit_variable_name(trend_variable.name, unit_number)
+    end
+
     # Variables in program lines don't get updated automatically
-    lhs_characters = [' ', ',', '(', ')', '+', '-', '*', '/', ';']
-    rhs_characters = [''] + lhs_characters
+    # EMS object names only include word characters (see ems_friendly_name), so look up each
+    # word that follows a delimiter.
+    name_regex = %r{(?<=[ ,()+\-*/;])\w+}
     (unit_model.getEnergyManagementSystemPrograms + unit_model.getEnergyManagementSystemSubroutines).each do |program|
-      new_lines = []
-      program.lines.each do |line|
-        ems_map.each do |old_name, new_name|
-          next unless line.include?(old_name)
-
-          # old_name between at least 1 character, with the exception of '' on left and ' ' on right
-          lhs_characters.each do |lhs|
-            next unless line.include?("#{lhs}#{old_name}")
-
-            rhs_characters.each do |rhs|
-              next unless line.include?("#{lhs}#{old_name}#{rhs}")
-              next if lhs == '' && ['', ' '].include?(rhs)
-
-              line.gsub!("#{lhs}#{old_name}#{rhs}", "#{lhs}#{new_name}#{rhs}")
-            end
-          end
-        end
-        new_lines << line
-      end
+      new_lines = program.lines.map { |line| line.gsub(name_regex) { |name| ems_map.fetch(name, name) } }
       program.setLines(new_lines)
     end
 
