@@ -5,10 +5,8 @@ require_relative '../../../../resources/hpxml-measures/HPXMLtoOpenStudio/resourc
 require_relative '../../../../resources/hpxml-measures/HPXMLtoOpenStudio/resources/constants'
 require 'openstudio'
 require 'pathname'
-require 'tmpdir'
 require 'oga'
 require 'json'
-require_relative 'hvac'
 
 Dir["#{File.dirname(__FILE__)}/../../../../resources/hpxml-measures/BuildResidentialScheduleFile/resources/*.rb"].each do |resource_file|
   require resource_file
@@ -63,56 +61,19 @@ class HVACScheduleGenerator
     return setpoint_sch.map { |i| i.map { |j| UnitConversions.convert(j, 'C', 'F') } }
   end
 
-  def get_heating_cooling_weekday_weekend_setpoints
-    hvac_control = @hpxml_bldg.hvac_controls[0]
-    hvac_season_days = get_heating_cooling_days(hvac_control)
-    onoff_thermostat_ddb = @hpxml.header.hvac_onoff_thermostat_deadband.to_f
-    ceiling_fan_hourly_operation = get_ceiling_fan_hourly_operation(hvac_control)
-    htg_weekday_setpoints, htg_weekend_setpoints = HVAC.get_hvac_setpoints(:htg, hvac_control, @sim_year, onoff_thermostat_ddb)
-    clg_weekday_setpoints, clg_weekend_setpoints = HVAC.get_hvac_setpoints(:clg, hvac_control, @sim_year, onoff_thermostat_ddb, ceiling_fan_hourly_operation)
-
-    htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints = HVAC.create_setpoint_schedules(@runner, htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints, @sim_year, hvac_season_days)
-    return [c2f(clg_weekday_setpoints), c2f(clg_weekend_setpoints), c2f(htg_weekday_setpoints), c2f(htg_weekend_setpoints)]
-  end
-
   # The setpoint schedules generated here are written to the detailed schedule file, which causes
-  # HPXMLtoOpenStudio to ignore the HPXML setpoints (and the ceiling fan cooling setpoint offset). So we
-  # apply the ceiling fan offset here, during the same hours that HPXMLtoOpenStudio would apply it (i.e.,
-  # when the ceiling fan schedule is non-zero).
-  def get_ceiling_fan_hourly_operation(hvac_control)
-    return if hvac_control.ceiling_fan_cooling_setpoint_temp_offset.nil?
-
+  # HPXMLtoOpenStudio to ignore the HPXML setpoints. So we get the same setpoints that HPXMLtoOpenStudio
+  # would otherwise use (e.g., incl. the ceiling fan cooling setpoint offset).
+  def get_heating_cooling_weekday_weekend_setpoints
     schedules_paths = @hpxml_bldg.header.schedules_filepaths.map do |schedules_path|
       Pathname.new(schedules_path).absolute? ? schedules_path : File.join(File.dirname(@hpxml_path), schedules_path)
     end
-    Dir.mktmpdir do |tmp_dir|
-      # SchedulesFile requires an output path, so use a temporary directory that is removed afterwards
-      schedules_file = SchedulesFile.new(schedules_paths: schedules_paths,
-                                         year: @sim_year,
-                                         unavailable_periods: @hpxml.header.unavailable_periods,
-                                         output_path: File.join(tmp_dir, 'schedules.csv'))
-
-      model = OpenStudio::Model::Model.new
-      model.getYearDescription.setCalendarYear(@sim_year)
-      ceiling_fan_sch, _ceiling_fan_design_level = HVAC.create_ceiling_fan_schedule(@runner, model, @weather, @hpxml_bldg, @hpxml.header, schedules_file)
-      return if ceiling_fan_sch.nil?
-
-      return Schedule.get_hourly_nonzero_values(model, ceiling_fan_sch, schedules_file)
-    end
-  end
-
-  def get_heating_cooling_days(hvac_control)
-    htg_start_month = hvac_control.seasons_heating_begin_month || 1
-    htg_start_day = hvac_control.seasons_heating_begin_day || 1
-    htg_end_month = hvac_control.seasons_heating_end_month || 12
-    htg_end_day = hvac_control.seasons_heating_end_day || 31
-    clg_start_month = hvac_control.seasons_cooling_begin_month || 1
-    clg_start_day = hvac_control.seasons_cooling_begin_day || 1
-    clg_end_month = hvac_control.seasons_cooling_end_month || 12
-    clg_end_day = hvac_control.seasons_cooling_end_day || 31
-    heating_days = Calendar.get_daily_season(@sim_year, htg_start_month, htg_start_day, htg_end_month, htg_end_day)
-    cooling_days = Calendar.get_daily_season(@sim_year, clg_start_month, clg_start_day, clg_end_month, clg_end_day)
-    return { clg: cooling_days, htg: heating_days }
+    schedules_file = SchedulesFile.new(schedules_paths: schedules_paths,
+                                       year: @sim_year,
+                                       unavailable_periods: @hpxml.header.unavailable_periods,
+                                       output_path: nil)
+    htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints = HVAC.get_setpoints(@runner, @weather, @hpxml_bldg, @hpxml.header, schedules_file)
+    return [c2f(clg_weekday_setpoints), c2f(clg_weekend_setpoints), c2f(htg_weekday_setpoints), c2f(htg_weekend_setpoints)]
   end
 
   def main(hpxml_path)

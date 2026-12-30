@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>res_stock_arguments_post_hpxml</name>
   <uid>db102ce5-ac96-4ef9-90d3-abbe53478716</uid>
-  <version_id>84c78b0c-1b1d-4d4d-a980-b098e149ff63</version_id>
-  <version_modified>2026-12-30T01:39:44Z</version_modified>
+  <version_id>4f51ff55-c4ea-47d5-ac5b-34d6752e6ee2</version_id>
+  <version_modified>2026-12-30T18:34:43Z</version_modified>
   <xml_checksum>2C38F48B</xml_checksum>
   <class_name>ResStockArgumentsPostHPXML</class_name>
   <display_name>ResStock Arguments Post-HPXML</display_name>
@@ -12568,13 +12568,7 @@
       <filename>hvac_flexibility/detailed_schedule_generator.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>041B664A</checksum>
-    </file>
-    <file>
-      <filename>hvac_flexibility/hvac.rb</filename>
-      <filetype>rb</filetype>
-      <usage_type>resource</usage_type>
-      <checksum>14119D48</checksum>
+      <checksum>7DA8B367</checksum>
     </file>
     <file>
       <filename>hvac_flexibility/setpoint_modifier.rb</filename>
