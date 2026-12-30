@@ -395,26 +395,61 @@ end
 
 # Collection of helper methods related to schedules.
 module Schedule
-  # Determine whether the schedule has a non-zero value during each hour of the year.
+  # Determine whether a schedule defined by weekday/weekend hourly fractions and daily/monthly multipliers (i.e., a
+  # MonthWeekdayWeekendSchedule that applies to the entire year) is non-zero during each hour of the year, accounting
+  # for unavailable periods. See SchedulesFile.get_hourly_nonzero_values for the equivalent method for detailed schedules.
   #
-  # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param schedule [OpenStudio::Model::ScheduleRuleset or OpenStudio::Model::ScheduleFile] the OpenStudio Schedule object
-  # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
+  # @param year [Integer] the calendar year
+  # @param weekday_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers, starting with 12-1 AM
+  # @param weekend_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers, starting with 12-1 AM
+  # @param daily_values [String or Array<Double>] a comma-separated string of 7 numbers or a 7-element array of numbers, starting with Sunday
+  # @param monthly_values [String or Array<Double>] a comma-separated string of 12 numbers or a 12-element array of numbers, starting with January
+  # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
   # @return [Array<Array<Boolean>>] 365-element (or 366 for a leap year) array of 24-element arrays, true when the schedule is non-zero during the hour
-  def self.get_hourly_nonzero_values(model, schedule, schedules_file)
-    year = model.getYearDescription.assumedYear
-    if schedule.to_ScheduleFile.is_initialized
-      # Detailed schedule values (with unavailable periods applied); non-zero if any timestep during the hour is non-zero
-      values = schedules_file.tmp_schedules[schedule.name.to_s]
-      steps_in_hour = values.size / Calendar.num_hours_in_year(year)
-      return values.each_slice(steps_in_hour).map { |hour_values| hour_values.any? { |v| v > 0 } }.each_slice(24).to_a
+  def self.get_hourly_nonzero_values(year, weekday_hourly_values, weekend_hourly_values, daily_values, monthly_values, unavailable_periods)
+    weekday_hourly_values = validate_values(weekday_hourly_values, 24, 'weekday')
+    weekend_hourly_values = validate_values(weekend_hourly_values, 24, 'weekend')
+    daily_values = validate_values(daily_values, 7, 'daily')
+    monthly_values = validate_values(monthly_values, 12, 'monthly')
+    unavailable_values = get_unavailable_periods_values(year, 1, unavailable_periods)
+
+    return (Date.new(year, 1, 1)..Date.new(year, 12, 31)).each_with_index.map do |date, d|
+      hourly_values = [0, 6].include?(date.wday) ? weekend_hourly_values : weekday_hourly_values
+      hourly_values.each_with_index.map do |hourly_value, h|
+        (hourly_value * daily_values[date.wday] * monthly_values[date.month - 1] > 0) && (unavailable_values[d * 24 + h] == 0)
+      end
+    end
+  end
+
+  # Get whether each timestep of the year falls within any of the unavailable periods.
+  #
+  # @param year [Integer] the calendar year
+  # @param steps_in_hour [Integer] the number of timesteps per hour
+  # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
+  # @return [Array<Double>] value for each timestep of the year, 1.0 during an unavailable period and 0 otherwise
+  def self.get_unavailable_periods_values(year, steps_in_hour, unavailable_periods)
+    steps_in_day = steps_in_hour * 24
+    values = Array.new(Calendar.num_days_in_year(year) * steps_in_day, 0)
+
+    unavailable_periods.each do |unavailable_period|
+      begin_day_num = Calendar.get_day_num_from_month_day(year, unavailable_period.begin_month, unavailable_period.begin_day)
+      end_day_num = Calendar.get_day_num_from_month_day(year, unavailable_period.end_month, unavailable_period.end_day)
+
+      begin_hour = 0
+      end_hour = 24
+
+      begin_hour = unavailable_period.begin_hour if not unavailable_period.begin_hour.nil?
+      end_hour = unavailable_period.end_hour if not unavailable_period.end_hour.nil?
+
+      if end_day_num >= begin_day_num
+        values.fill(1.0, (begin_day_num - 1) * steps_in_day + (begin_hour * steps_in_hour), (end_day_num - begin_day_num + 1) * steps_in_day - ((24 - end_hour + begin_hour) * steps_in_hour)) # Fill between begin/end days
+      else # Wrap around year
+        values.fill(1.0, (begin_day_num - 1) * steps_in_day + (begin_hour * steps_in_hour)) # Fill between begin day and end of year
+        values.fill(1.0, 0, (end_day_num - 1) * steps_in_day + (end_hour * steps_in_hour)) # Fill between begin of year and end day
+      end
     end
 
-    year_start_date = OpenStudio::Date::fromDayOfYear(1, year)
-    year_end_date = OpenStudio::Date::fromDayOfYear(Calendar.num_days_in_year(year), year)
-    return schedule.to_ScheduleRuleset.get.getDaySchedules(year_start_date, year_end_date).to_a.map do |day_schedule|
-      (0..23).map { |h| day_schedule.getValue(OpenStudio::Time.new(0, h + 1, 0, 0)) > 0 }
-    end
+    return values
   end
 
   # Get the total number of full load hours for this schedule.
@@ -1051,6 +1086,17 @@ class SchedulesFile
     return true
   end
 
+  # Determine whether the detailed schedule (with unavailable periods applied) is non-zero during each hour of the year.
+  # See Schedule.get_hourly_nonzero_values for the equivalent method for simple schedules.
+  #
+  # @param col_name [String] the column header of the detailed schedule
+  # @return [Array<Array<Boolean>>] 365-element (or 366 for a leap year) array of 24-element arrays, true when any timestep during the hour is non-zero
+  def get_hourly_nonzero_values(col_name:)
+    values = @tmp_schedules[col_name]
+    steps_in_hour = values.size / Calendar.num_hours_in_year(@year)
+    return values.each_slice(steps_in_hour).map { |hour_values| hour_values.any? { |v| v > 0 } }.each_slice(24).to_a
+  end
+
   # Get the column index from the schedules hash to be referenced by OpenStudio ScheduleFile objects.
   #
   # @param col_name [String] the column header of the detailed schedule
@@ -1270,30 +1316,13 @@ class SchedulesFile
   # @return [nil]
   def create_column_values_from_periods(col_name, unavailable_periods)
     n_steps = @tmp_schedules[@tmp_schedules.keys[0]].length
-    num_days_in_year = Calendar.num_days_in_year(@year)
-    steps_in_day = n_steps / num_days_in_year
-    steps_in_hour = steps_in_day / 24
+    steps_in_hour = n_steps / Calendar.num_hours_in_year(@year)
 
+    period_values = Schedule.get_unavailable_periods_values(@year, steps_in_hour, unavailable_periods)
     if @tmp_schedules[col_name].nil?
-      @tmp_schedules[col_name] = Array.new(n_steps, 0)
-    end
-
-    unavailable_periods.each do |unavailable_period|
-      begin_day_num = Calendar.get_day_num_from_month_day(@year, unavailable_period.begin_month, unavailable_period.begin_day)
-      end_day_num = Calendar.get_day_num_from_month_day(@year, unavailable_period.end_month, unavailable_period.end_day)
-
-      begin_hour = 0
-      end_hour = 24
-
-      begin_hour = unavailable_period.begin_hour if not unavailable_period.begin_hour.nil?
-      end_hour = unavailable_period.end_hour if not unavailable_period.end_hour.nil?
-
-      if end_day_num >= begin_day_num
-        @tmp_schedules[col_name].fill(1.0, (begin_day_num - 1) * steps_in_day + (begin_hour * steps_in_hour), (end_day_num - begin_day_num + 1) * steps_in_day - ((24 - end_hour + begin_hour) * steps_in_hour)) # Fill between begin/end days
-      else # Wrap around year
-        @tmp_schedules[col_name].fill(1.0, (begin_day_num - 1) * steps_in_day + (begin_hour * steps_in_hour)) # Fill between begin day and end of year
-        @tmp_schedules[col_name].fill(1.0, 0, (end_day_num - 1) * steps_in_day + (end_hour * steps_in_hour)) # Fill between begin of year and end day
-      end
+      @tmp_schedules[col_name] = period_values
+    else
+      @tmp_schedules[col_name] = @tmp_schedules[col_name].zip(period_values).map { |v, period_v| period_v == 1.0 ? 1.0 : v }
     end
   end
 
