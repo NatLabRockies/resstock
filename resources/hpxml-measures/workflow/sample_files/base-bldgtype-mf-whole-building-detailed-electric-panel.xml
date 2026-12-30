@@ -46,7 +46,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>0.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>1.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>
@@ -527,7 +527,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>0.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>1.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>
@@ -1008,7 +1008,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>10.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>11.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>
@@ -1394,7 +1394,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>10.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>11.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>
@@ -1780,7 +1780,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>20.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>21.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>
@@ -2214,7 +2214,7 @@
         </Site>
         <BuildingConstruction>
           <ResidentialFacilityType>apartment unit</ResidentialFacilityType>
-          <UnitHeightAboveGrade>20.0</UnitHeightAboveGrade>
+          <UnitHeightAboveGrade>21.75</UnitHeightAboveGrade>
           <NumberofConditionedFloors>1.0</NumberofConditionedFloors>
           <NumberofConditionedFloorsAboveGrade>1.0</NumberofConditionedFloorsAboveGrade>
           <AverageCeilingHeight>8.0</AverageCeilingHeight>

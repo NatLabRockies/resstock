@@ -763,7 +763,7 @@ class HPXMLtoOpenStudioWaterHeaterTest < Minitest::Test
       loop = plant_loop
     end
     pump = loop.supplyComponents.find { |comp| comp.to_PumpConstantSpeed.is_initialized }
-    assert_equal(pump_power, pump.to_PumpConstantSpeed.get.ratedPowerConsumption.get)
+    assert_in_delta(pump_power, pump.to_PumpConstantSpeed.get.ratedPowerConsumption.get, 0.00001) # Negligible non-zero power to avoid E+ warning
     assert_equal(collector_attached_to_tank, true)
   end
 

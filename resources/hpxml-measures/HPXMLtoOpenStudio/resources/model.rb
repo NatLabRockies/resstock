@@ -2,7 +2,10 @@
 
 # Collection of methods related to generic OpenStudio Model object operations.
 module Model
-  # Adds a SimpleGlazing object to the OpenStudio model.
+  Tolerance = 0.0001
+
+  # Adds a SimpleGlazing object to the OpenStudio model (or returns an existing
+  # one).
   #
   # The SimpleGlazing object models a window where only SHGC/U-factor are known.
   # It is an alternative to a layer-by-layer model.
@@ -14,11 +17,10 @@ module Model
   # @return [OpenStudio::Model::SimpleGlazing] The model object
   def self.add_simple_glazing(model, name:, ufactor:, shgc:)
     # Material already exists?
-    tolerance = 0.0001
     model.getSimpleGlazings.each do |mat|
       next unless mat.name.to_s.start_with? name
-      next if (mat.uFactor - ufactor).abs > tolerance
-      next if (mat.solarHeatGainCoefficient - shgc).abs > tolerance
+      next if (mat.uFactor - ufactor).abs > Tolerance
+      next if (mat.solarHeatGainCoefficient - shgc).abs > Tolerance
 
       return mat
     end
@@ -30,7 +32,8 @@ module Model
     return mat
   end
 
-  # Adds a StandardOpaqueMaterial object to the OpenStudio model.
+  # Adds a StandardOpaqueMaterial object to the OpenStudio model (or returns
+  # an existing one).
   #
   # The StandardOpaqueMaterial object models a construction material when
   # the four main thermal properties (thickness, conductivity, density, and
@@ -42,22 +45,21 @@ module Model
   # @param conductivity [Double] Thermal conductivity (W/m-K)
   # @param density [Double] Density (kg/m^3)
   # @param specific_heat [Double] Specific heat (J/kg-K)
-  # @param thermal_abs [Double] Thermal absorptance (emittance)
-  # @param solar_abs [Double] Solar absorptance
+  # @param thermal_abs [Double or nil] Thermal absorptance (emittance); nil uses the EnergyPlus default
+  # @param solar_abs [Double or nil] Solar absorptance; nil uses the EnergyPlus default
   # @param roughness [String] Roughness for convection (Rough, Smooth, etc.)
   # @return [OpenStudio::Model::StandardOpaqueMaterial] The model object
   def self.add_opaque_material(model, name:, thickness:, conductivity:, density:, specific_heat:, thermal_abs: nil, solar_abs: nil, roughness: 'Rough')
     # Material already exists?
-    tolerance = 0.0001
     model.getStandardOpaqueMaterials.each do |mat|
       next unless mat.name.to_s.start_with? name
       next if mat.roughness.downcase.to_s != roughness.downcase
-      next if (mat.thickness - thickness).abs > tolerance
-      next if (mat.conductivity - conductivity).abs > tolerance
-      next if (mat.density - density).abs > tolerance
-      next if (mat.specificHeat - specific_heat).abs > tolerance
-      next if (mat.thermalAbsorptance - thermal_abs.to_f).abs > tolerance
-      next if (mat.solarAbsorptance - solar_abs.to_f).abs > tolerance
+      next if (mat.thickness - thickness).abs > Tolerance
+      next if (mat.conductivity - conductivity).abs > Tolerance
+      next if (mat.density - density).abs > Tolerance
+      next if (mat.specificHeat - specific_heat).abs > Tolerance
+      next unless absorptance_matches?(mat.thermalAbsorptance, mat.isThermalAbsorptanceDefaulted, thermal_abs)
+      next unless absorptance_matches?(mat.solarAbsorptance, mat.isSolarAbsorptanceDefaulted, solar_abs)
 
       return mat
     end
@@ -80,7 +82,8 @@ module Model
     return mat
   end
 
-  # Adds a MasslessOpaqueMaterial object to the OpenStudio model.
+  # Adds a MasslessOpaqueMaterial object to the OpenStudio model (or returns
+  # an existing one).
   #
   # The MasslessOpaqueMaterial object models a construction material when
   # only the R-value is known.
@@ -88,19 +91,18 @@ module Model
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param name [String] Name for the OpenStudio object
   # @param rvalue [Double] Thermal resistance (m^2-K/W)
-  # @param thermal_abs [Double] Thermal absorptance (emittance)
-  # @param solar_abs [Double] Solar absorptance
+  # @param thermal_abs [Double or nil] Thermal absorptance (emittance); nil uses the EnergyPlus default
+  # @param solar_abs [Double or nil] Solar absorptance; nil uses the EnergyPlus default
   # @param roughness [String] Roughness for convection (Rough, Smooth, etc.)
   # @return [OpenStudio::Model::MasslessOpaqueMaterial] The model object
   def self.add_massless_material(model, name:, rvalue:, thermal_abs: nil, solar_abs: nil, roughness: 'Rough')
     # Material already exists?
-    tolerance = 0.0001
-    model.getStandardOpaqueMaterials.each do |mat|
+    model.getMasslessOpaqueMaterials.each do |mat|
       next unless mat.name.to_s.start_with? name
       next if mat.roughness.downcase.to_s != roughness.downcase
-      next if (mat.thermalResistance - rvalue).abs > tolerance
-      next if (mat.thermalAbsorptance - thermal_abs.to_f).abs > tolerance
-      next if (mat.solarAbsorptance - solar_abs.to_f).abs > tolerance
+      next if (mat.thermalResistance - rvalue).abs > Tolerance
+      next unless absorptance_matches?(mat.thermalAbsorptance.get, mat.isThermalAbsorptanceDefaulted, thermal_abs)
+      next unless absorptance_matches?(mat.solarAbsorptance.get, mat.isSolarAbsorptanceDefaulted, solar_abs)
 
       return mat
     end
@@ -118,6 +120,20 @@ module Model
     return mat
   end
 
+  # Checks whether an existing material's absorptance matches the requested absorptance.
+  # A nil requested absorptance (i.e., use the EnergyPlus default) only matches a defaulted
+  # existing absorptance.
+  #
+  # @param existing_value [Double] Absorptance of the existing material
+  # @param existing_defaulted [Boolean] Whether the existing material's absorptance is defaulted
+  # @param requested_value [Double or nil] Requested absorptance
+  # @return [Boolean] True if the absorptances match
+  def self.absorptance_matches?(existing_value, existing_defaulted, requested_value)
+    return existing_defaulted if requested_value.nil?
+
+    return (existing_value - requested_value).abs <= Tolerance
+  end
+
   # Adds a Construction object to the OpenStudio model.
   #
   # The Construction object is a set of materials, listed from outside to inside,
@@ -132,6 +148,97 @@ module Model
     constr.setName(name)
     constr.setLayers(layers)
     return constr
+  end
+
+  # Adds a FoundationKiva object to the OpenStudio model.
+  #
+  # The FoundationKiva object describes the two-dimensional foundation profile (foundation wall,
+  # insulation, etc.) that Kiva uses to calculate ground heat transfer for the surfaces that reference it.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param name [String] Name for the OpenStudio object
+  # @param wall_height_above_grade [Double] Distance from the exterior grade to the wall top (m)
+  # @param wall_depth_below_slab [Double] Distance from the slab bottom to the bottom of the foundation wall (m)
+  # @return [OpenStudio::Model::FoundationKiva] The model object
+  def self.add_foundation_kiva(model, name:, wall_height_above_grade:, wall_depth_below_slab:)
+    foundation = OpenStudio::Model::FoundationKiva.new(model)
+    foundation.setName(name)
+    foundation.setWallHeightAboveGrade(wall_height_above_grade)
+    foundation.setWallDepthBelowSlab(wall_depth_below_slab)
+    return foundation
+  end
+
+  # Adds interior horizontal insulation (e.g., under slab insulation) to the OpenStudio FoundationKiva object.
+  #
+  # Only one interior horizontal insulation can be defined; calling this again replaces it.
+  #
+  # @param foundation [OpenStudio::Model::FoundationKiva] OpenStudio FoundationKiva object
+  # @param material [OpenStudio::Model::StandardOpaqueMaterial] Insulation material
+  # @param depth [Double] Distance from the slab bottom to the top of the insulation (m)
+  # @param width [Double] Extent of the insulation as measured from the wall interior (m)
+  # @return [nil]
+  def self.add_foundation_kiva_interior_horizontal_insulation(foundation, material:, depth:, width:)
+    foundation.setInteriorHorizontalInsulationMaterial(material)
+    foundation.setInteriorHorizontalInsulationDepth(depth)
+    foundation.setInteriorHorizontalInsulationWidth(width)
+  end
+
+  # Adds exterior horizontal insulation to the OpenStudio FoundationKiva object.
+  #
+  # Only one exterior horizontal insulation can be defined; calling this again replaces it.
+  #
+  # @param foundation [OpenStudio::Model::FoundationKiva] OpenStudio FoundationKiva object
+  # @param material [OpenStudio::Model::StandardOpaqueMaterial] Insulation material
+  # @param depth [Double] Distance from the exterior grade to the top of the insulation (m)
+  # @param width [Double] Extent of the insulation as measured from the wall exterior (m)
+  # @return [nil]
+  def self.add_foundation_kiva_exterior_horizontal_insulation(foundation, material:, depth:, width:)
+    foundation.setExteriorHorizontalInsulationMaterial(material)
+    foundation.setExteriorHorizontalInsulationDepth(depth)
+    foundation.setExteriorHorizontalInsulationWidth(width)
+  end
+
+  # Adds interior vertical insulation, starting at the wall top, to the OpenStudio FoundationKiva object.
+  #
+  # Only one interior vertical insulation can be defined; calling this again replaces it. Use
+  # add_foundation_kiva_custom_block for insulation that does not start at the wall top.
+  #
+  # @param foundation [OpenStudio::Model::FoundationKiva] OpenStudio FoundationKiva object
+  # @param material [OpenStudio::Model::StandardOpaqueMaterial] Insulation material
+  # @param depth [Double] Extent of the insulation as measured from the wall top (m)
+  # @return [nil]
+  def self.add_foundation_kiva_interior_vertical_insulation(foundation, material:, depth:)
+    foundation.setInteriorVerticalInsulationMaterial(material)
+    foundation.setInteriorVerticalInsulationDepth(depth)
+  end
+
+  # Adds exterior vertical insulation, starting at the wall top, to the OpenStudio FoundationKiva object.
+  #
+  # Only one exterior vertical insulation can be defined; calling this again replaces it. Use
+  # add_foundation_kiva_custom_block for insulation that does not start at the wall top.
+  #
+  # @param foundation [OpenStudio::Model::FoundationKiva] OpenStudio FoundationKiva object
+  # @param material [OpenStudio::Model::StandardOpaqueMaterial] Insulation material
+  # @param depth [Double] Extent of the insulation as measured from the wall top (m)
+  # @return [nil]
+  def self.add_foundation_kiva_exterior_vertical_insulation(foundation, material:, depth:)
+    foundation.setExteriorVerticalInsulationMaterial(material)
+    foundation.setExteriorVerticalInsulationDepth(depth)
+  end
+
+  # Adds a custom block (e.g., insulation) to the OpenStudio FoundationKiva object.
+  #
+  # A custom block is a rectangular region of material in the two-dimensional foundation profile, whose
+  # width is the thickness of the material. Any number of custom blocks can be defined.
+  #
+  # @param foundation [OpenStudio::Model::FoundationKiva] OpenStudio FoundationKiva object
+  # @param material [OpenStudio::Model::StandardOpaqueMaterial] Block material
+  # @param depth [Double] Top-to-bottom dimension of the block (m)
+  # @param x_position [Double] Position outward (+) or inward (-) relative to the foundation wall interior (m)
+  # @param z_position [Double] Position downward (+) relative to the foundation wall top (m)
+  # @return [nil]
+  def self.add_foundation_kiva_custom_block(foundation, material:, depth:, x_position:, z_position:)
+    foundation.addCustomBlock(material, depth, x_position, z_position)
   end
 
   # Adds an InternalMass object to the OpenStudio model.
@@ -450,22 +557,22 @@ module Model
   # @param name [String] Name for the OpenStudio object
   # @param rated_power [Double] Design power consumption (W)
   # @param rated_flow_rate [Double] Design flow rate (m^3/s)
-  # @param rated_pump_head [Double] Design pump head (Pa)
-  # @param motor_efficiency [Double] Motor efficiency (frac)
   # @param control_type [String] Pump control type (EPlus::PumpControlTypeXXX)
   # @return [OpenStudio::Model::PumpConstantSpeed] The model object
-  def self.add_pump_constant_speed(model, name:, rated_power:, rated_flow_rate: nil, rated_pump_head: 90000, motor_efficiency: 0.3, control_type: EPlus::PumpControlTypeIntermittent)
+  def self.add_pump_constant_speed(model, name:, rated_power:, rated_flow_rate:, control_type: EPlus::PumpControlTypeIntermittent)
     pump = OpenStudio::Model::PumpConstantSpeed.new(model)
     pump.setName(name)
-    pump.setMotorEfficiency(motor_efficiency)
-    if not rated_power.nil?
-      pump.setRatedPowerConsumption(rated_power)
-    end
-    if not rated_pump_head.nil?
-      pump.setRatedPumpHead(rated_pump_head)
-    end
-    if not rated_flow_rate.nil?
-      pump.setRatedFlowRate(rated_flow_rate)
+    pump.setMotorEfficiency(0.3)
+    pump.setRatedPowerConsumption(rated_power)
+    pump.setRatedFlowRate(rated_flow_rate)
+    if rated_power > 0
+      pump.setRatedPumpHead(90000)
+    else
+      # Pump only exists because E+ requires one on each plant loop. Use a negligible (but non-zero) power, with a
+      # head consistent with a typical pump efficiency, to avoid the E+ zero-power warning.
+      pump_eff = 0.75 # Pump efficiency, excluding the motor
+      pump.setRatedPowerConsumption(1e-6)
+      pump.setRatedPumpHead(pump_eff * pump.motorEfficiency * pump.ratedPowerConsumption.get / pump.ratedFlowRate.get)
     end
     pump.setFractionofMotorInefficienciestoFluidStream(0.2)
     pump.setPumpControlType(control_type)
@@ -490,8 +597,11 @@ module Model
       flow_rate = pump_eff * rated_power / pump.ratedPumpHead
       pump.setRatedFlowRate([flow_rate, 0.00001].max)
     else
-      pump.setRatedPumpHead(1)
+      # Pump only exists because E+ requires one on each plant loop. Use a negligible (but non-zero) power, with a
+      # head consistent with the overall pump efficiency, to avoid the E+ zero-power warning.
       pump.setRatedFlowRate(0.01)
+      pump.setRatedPowerConsumption(1e-6)
+      pump.setRatedPumpHead(pump_eff * pump.ratedPowerConsumption.get / pump.ratedFlowRate.get)
     end
     pump.setFractionofMotorInefficienciestoFluidStream(0)
     pump.setCoefficient1ofthePartLoadPerformanceCurve(0)
@@ -1309,15 +1419,18 @@ module Model
       adjacent_unit_number = surface.additionalProperties.getFeatureAsInteger('adjacentUnitNumber').get
       adjacent_space_type = surface.additionalProperties.getFeatureAsString('adjacentSpaceType').get
       adjacent_hpxml_id = make_unit_variable_name(surface.additionalProperties.getFeatureAsString('adjacentHpxmlID').get, adjacent_unit_number)
-      adjacent_space_type = HPXML::LocationConditionedSpace if HPXML::conditioned_locations_this_unit.include?(adjacent_space_type)
 
       unit_model = hpxml_osm_map.values[adjacent_unit_number]
-      unit_adjacent_zone = unit_model.getThermalZones.find { |z| z.additionalProperties.getFeatureAsString('ObjectType').to_s == adjacent_space_type }
-      if unit_adjacent_zone.nil?
+      unit_spaces = unit_model.getSpaces.to_h { |s| [s.additionalProperties.getFeatureAsString('ObjectType').to_s, s] }
+      unit_adjacent_space = unit_spaces[adjacent_space_type]
+      if unit_adjacent_space.nil? && HPXML::conditioned_locations_this_unit.include?(adjacent_space_type)
+        # Conditioned basement modeled as the conditioned space (see Geometry.create_conditioned_spaces)
+        unit_adjacent_space = unit_spaces[HPXML::LocationConditionedSpace]
+      end
+      if unit_adjacent_space.nil?
         fail "Could not find adjacent space type ('#{adjacent_space_type}') in unit #{adjacent_unit_number}."
       end
 
-      unit_adjacent_space = unit_adjacent_zone.spaces[0]
       adjacent_space = merged_spaces.find { |s| s.name.to_s == unit_adjacent_space.name.to_s }.to_Space.get
 
       # Create/assign adjacent surface

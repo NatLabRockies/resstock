@@ -55,142 +55,6 @@ class ScheduleConstant
   end
 end
 
-# Annual schedule object defined by 12 24-hour values for weekdays and weekends.
-class HourlyByMonthSchedule
-  # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param sch_name [String] name that is assigned to the OpenStudio Schedule object
-  # @param weekday_month_by_hour_values [Array<Array<Double>>] a 12-element array of 24-element arrays of numbers
-  # @param weekend_month_by_hour_values [Array<Array<Double>>] a 12-element array of 24-element arrays of numbers
-  # @param schedule_type_limits_name [String] data type for the values contained in the schedule
-  # @param normalize_values [Boolean] whether to divide schedule values by the max value
-  # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
-  def initialize(model, sch_name, weekday_month_by_hour_values, weekend_month_by_hour_values,
-                 schedule_type_limits_name = nil, normalize_values = true, unavailable_periods: nil)
-    @weekday_month_by_hour_values = validate_values(weekday_month_by_hour_values, 12, 24)
-    @weekend_month_by_hour_values = validate_values(weekend_month_by_hour_values, 12, 24)
-    if normalize_values
-      @maxval = calc_max_val()
-    else
-      @maxval = 1.0
-    end
-    @schedule = create_schedule(model, sch_name, schedule_type_limits_name, unavailable_periods)
-  end
-
-  attr_accessor(:schedule, :maxval)
-
-  private
-
-  # Ensure that defined schedule value arrays are the correct lengths.
-  #
-  # @param vals [Array<Array<Double>>] a num_outer_values-element array of num_inner_values-element arrays of numbers
-  # @param num_outer_values [Integer] expected number of values in the outer array
-  # @param num_inner_values [Integer] expected number of values in the inner arrays
-  # @return [Array<Array<Double>>] a num_outer_values-element array of num_inner_values-element arrays of numbers
-  def validate_values(vals, num_outer_values, num_inner_values)
-    err_msg = "A #{num_outer_values}-element array with #{num_inner_values}-element arrays of numbers must be entered for the schedule."
-    if not vals.is_a?(Array)
-      fail err_msg
-    end
-
-    begin
-      if vals.length != num_outer_values
-        fail err_msg
-      end
-
-      vals.each do |val|
-        if not val.is_a?(Array)
-          fail err_msg
-        end
-        if val.length != num_inner_values
-          fail err_msg
-        end
-      end
-    rescue
-      fail err_msg
-    end
-    return vals
-  end
-
-  # Get the max weekday/weekend schedule value.
-  #
-  # @return [Double] the max hourly schedule value
-  def calc_max_val()
-    maxval = [@weekday_month_by_hour_values.flatten.max, @weekend_month_by_hour_values.flatten.max].max
-    if maxval == 0.0
-      maxval = 1.0 # Prevent divide by zero
-    end
-    return maxval
-  end
-
-  # Create the ruleset OpenStudio Schedule object.
-  #
-  # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param sch_name [String] name that is assigned to the OpenStudio Schedule object
-  # @param schedule_type_limits_name [String] data type for the values contained in the schedule
-  # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
-  # @return [OpenStudio::Model::Ruleset] the OpenStudio Schedule object with rules
-  def create_schedule(model, sch_name, schedule_type_limits_name, unavailable_periods)
-    year = model.getYearDescription.assumedYear
-    day_startm = Calendar.day_start_months(year)
-    day_endm = Calendar.day_end_months(year)
-
-    schedule = Model.add_schedule_ruleset(
-      model,
-      name: sch_name,
-      limits: schedule_type_limits_name
-    )
-
-    prev_wkdy_vals, prev_wkdy_rule = nil, nil
-    prev_wknd_vals, prev_wknd_rule = nil, nil
-    for m in 0..11
-      date_s = OpenStudio::Date::fromDayOfYear(day_startm[m], year)
-      date_e = OpenStudio::Date::fromDayOfYear(day_endm[m], year)
-
-      wkdy_vals, wknd_vals = [], []
-      for h in 0..23
-        wkdy_vals[h] = (@weekday_month_by_hour_values[m][h]) / @maxval
-        wknd_vals[h] = (@weekend_month_by_hour_values[m][h]) / @maxval
-      end
-
-      if (wkdy_vals == prev_wkdy_vals) && (wknd_vals == prev_wknd_vals)
-        # Extend end date of current rule(s)
-        prev_wkdy_rule.setEndDate(date_e) unless prev_wkdy_rule.nil?
-        prev_wknd_rule.setEndDate(date_e) unless prev_wknd_rule.nil?
-      elsif wkdy_vals == wknd_vals
-        alld_rule = Model.add_schedule_ruleset_rule(
-          schedule,
-          start_date: date_s,
-          end_date: date_e,
-          hourly_values: wkdy_vals
-        )
-        prev_wkdy_rule, prev_wknd_rule = alld_rule, nil
-      else
-        wkdy_rule = Model.add_schedule_ruleset_rule(
-          schedule,
-          start_date: date_s,
-          end_date: date_e,
-          apply_to_days: [0, 1, 1, 1, 1, 1, 0],
-          hourly_values: wkdy_vals
-        )
-        wknd_rule = Model.add_schedule_ruleset_rule(
-          schedule,
-          start_date: date_s,
-          end_date: date_e,
-          apply_to_days: [1, 0, 0, 0, 0, 0, 1],
-          hourly_values: wknd_vals
-        )
-        prev_wkdy_rule, prev_wknd_rule = wkdy_rule, wknd_rule
-      end
-
-      prev_wkdy_vals, prev_wknd_vals = wkdy_vals, wknd_vals
-    end
-
-    Schedule.set_unavailable_periods(model, schedule, sch_name, unavailable_periods)
-
-    return schedule
-  end
-end
-
 # Annual schedule object defined by 365 24-hour values for weekdays and weekends.
 class HourlyByDaySchedule
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -203,8 +67,9 @@ class HourlyByDaySchedule
   def initialize(model, sch_name, weekday_day_by_hour_values, weekend_day_by_hour_values,
                  schedule_type_limits_name = nil, normalize_values = true, unavailable_periods: nil)
     num_days = Calendar.num_days_in_year(model.getYearDescription.assumedYear)
-    @weekday_day_by_hour_values = validate_values(weekday_day_by_hour_values, num_days, 24)
-    @weekend_day_by_hour_values = validate_values(weekend_day_by_hour_values, num_days, 24)
+    allow_negative = (schedule_type_limits_name == EPlus::ScheduleTypeLimitsTemperature)
+    @weekday_day_by_hour_values = validate_values(weekday_day_by_hour_values, num_days, 24, "#{sch_name} weekday", allow_negative)
+    @weekend_day_by_hour_values = validate_values(weekend_day_by_hour_values, num_days, 24, "#{sch_name} weekend", allow_negative)
     if normalize_values
       @maxval = calc_max_val()
     else
@@ -222,30 +87,15 @@ class HourlyByDaySchedule
   # @param vals [Array<Array<Double>>] a num_outer_values-element array of num_inner_values-element arrays of numbers
   # @param num_outer_values [Integer] expected number of values in the outer array
   # @param num_inner_values [Integer] expected number of values in the inner arrays
+  # @param sch_name [String] name used in error messages
+  # @param allow_negative [Boolean] whether negative values are allowed (e.g., for temperatures in deg-C)
   # @return [Array<Array<Double>>] a num_outer_values-element array of num_inner_values-element arrays of numbers
-  def validate_values(vals, num_outer_values, num_inner_values)
-    err_msg = "A #{num_outer_values}-element array with #{num_inner_values}-element arrays of numbers must be entered for the schedule."
-    if not vals.is_a?(Array)
-      fail err_msg
+  def validate_values(vals, num_outer_values, num_inner_values, sch_name, allow_negative)
+    if (not vals.is_a?(Array)) || (vals.length != num_outer_values)
+      fail "A #{num_outer_values}-element array of arrays must be entered for the #{sch_name} schedule."
     end
 
-    begin
-      if vals.length != num_outer_values
-        fail err_msg
-      end
-
-      vals.each do |val|
-        if not val.is_a?(Array)
-          fail err_msg
-        end
-        if val.length != num_inner_values
-          fail err_msg
-        end
-      end
-    rescue
-      fail err_msg
-    end
-    return vals
+    return vals.map { |day_vals| Schedule.validate_values(day_vals, num_inner_values, sch_name, allow_negative: allow_negative) }
   end
 
   # Get the max weekday/weekend schedule value.
@@ -331,9 +181,10 @@ end
 class MonthWeekdayWeekendSchedule
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param sch_name [String] name that is assigned to the OpenStudio Schedule object
-  # @param weekday_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers
-  # @param weekend_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers
-  # @param monthly_values [String or Array<Double>] a comma-separated string of 12 numbers or a 12-element array of numbers
+  # @param weekday_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers, starting with 12-1 AM
+  # @param weekend_hourly_values [String or Array<Double>] a comma-separated string of 24 numbers or a 24-element array of numbers, starting with 12-1 AM
+  # @param daily_values [String or Array<Double>] a comma-separated string of 7 numbers or a 7-element array of numbers, starting with Sunday
+  # @param monthly_values [String or Array<Double>] a comma-separated string of 12 numbers or a 12-element array of numbers, starting with January
   # @param schedule_type_limits_name [String] data type for the values contained in the schedule
   # @param normalize_values [Boolean] whether to divide schedule values by the max value
   # @param begin_month [Integer] the begin month of the year
@@ -341,16 +192,20 @@ class MonthWeekdayWeekendSchedule
   # @param end_month [Integer] the end month of the year
   # @param end_day [Integer] the end day of the end month
   # @param unavailable_periods [HPXML::UnavailablePeriods] Object that defines periods for, e.g., power outages or vacancies
-  def initialize(model, sch_name, weekday_hourly_values, weekend_hourly_values, monthly_values,
+  def initialize(model, sch_name, weekday_hourly_values, weekend_hourly_values, daily_values, monthly_values,
                  schedule_type_limits_name = nil, normalize_values = true, begin_month = 1,
                  begin_day = 1, end_month = 12, end_day = 31, unavailable_periods: nil)
     @weekday_hourly_values = Schedule.validate_values(weekday_hourly_values, 24, 'weekday')
     @weekend_hourly_values = Schedule.validate_values(weekend_hourly_values, 24, 'weekend')
+    @daily_values = Schedule.validate_values(daily_values, 7, 'daily')
     @monthly_values = Schedule.validate_values(monthly_values, 12, 'monthly')
     if normalize_values
       @weekday_hourly_values = normalize_sum_to_one(@weekday_hourly_values)
       @weekend_hourly_values = normalize_sum_to_one(@weekend_hourly_values)
-      @monthly_values = normalize_avg_to_one(@monthly_values)
+      # Daily/monthly multipliers that don't average to 1 will scale the annual energy use. Multipliers that average to
+      # within 0.1% of 1 (e.g., due to rounding) are normalized so that they only affect the timing of energy use.
+      @daily_values = normalize_avg_to_one(@daily_values) if (@daily_values.sum / @daily_values.size - 1.0).abs <= 0.001
+      @monthly_values = normalize_avg_to_one(@monthly_values) if (@monthly_values.sum / @monthly_values.size - 1.0).abs <= 0.001
       @maxval = calc_max_val()
       @schadjust = calc_sch_adjust()
     else
@@ -389,6 +244,16 @@ class MonthWeekdayWeekendSchedule
     return UnitConversions.convert(water_gpm, 'gal/min', 'm^3/s')
   end
 
+  # Calculate the factor by which the daily/monthly multipliers scale annual use, assuming the schedule
+  # applies to the entire year. Returns 1.0 when the multipliers only affect the timing of use.
+  #
+  # @param year [Integer] the calendar year
+  # @return [Double] the annual usage multiplier
+  def calc_annual_usage_multiplier(year)
+    days = (Date.new(year, 1, 1)..Date.new(year, 12, 31))
+    return days.sum { |d| @daily_values[d.wday] * @monthly_values[d.month - 1] } / days.count
+  end
+
   private
 
   # Divide each value in the array by the sum of all values in the array.
@@ -417,15 +282,19 @@ class MonthWeekdayWeekendSchedule
     return values.map { |val| val / avg }
   end
 
-  # Get the max weekday/weekend schedule value.
+  # Get the hourly fractions (weekday or weekend) for the given day of the week.
+  #
+  # @param dow [Integer] day of the week (0=Sun, 1=Mon, ..., 6=Sat)
+  # @return [Array<Double>] 24 hourly fractions
+  def hourly_values_for_day_of_week(dow)
+    return [0, 6].include?(dow) ? @weekend_hourly_values : @weekday_hourly_values
+  end
+
+  # Get the max hourly schedule value across all days of the week and months.
   #
   # @return [Double] the max hourly schedule value
   def calc_max_val()
-    if @weekday_hourly_values.max > @weekend_hourly_values.max
-      maxval = @monthly_values.max * @weekday_hourly_values.max
-    else
-      maxval = @monthly_values.max * @weekend_hourly_values.max
-    end
+    maxval = @monthly_values.max * (0..6).map { |dow| @daily_values[dow] * hourly_values_for_day_of_week(dow).max }.max
     if maxval == 0.0
       maxval = 1.0 # Prevent divide by zero
     end
@@ -478,9 +347,6 @@ class MonthWeekdayWeekendSchedule
       limits: schedule_type_limits_name
     )
 
-    prev_wkdy_vals, prev_wkdy_rule = nil, nil
-    prev_wknd_vals, prev_wknd_rule = nil, nil
-
     periods = []
     if begin_month <= end_month # contiguous period
       periods << [begin_month - 1, end_month - 1]
@@ -490,47 +356,34 @@ class MonthWeekdayWeekendSchedule
     end
 
     periods.each do |period|
+      # Reset for each period so that a rule is never extended across the gap between non-contiguous periods
+      prev_day_vals, prev_rules = nil, []
       for m in period[0]..period[1]
         date_s = OpenStudio::Date::fromDayOfYear(day_startm[m], year)
         date_e = OpenStudio::Date::fromDayOfYear(day_endm[m], year)
 
-        wkdy_vals, wknd_vals = [], []
-        for h in 0..23
-          wkdy_vals[h] = (@monthly_values[m] * @weekday_hourly_values[h]) / @maxval
-          wknd_vals[h] = (@monthly_values[m] * @weekend_hourly_values[h]) / @maxval
+        # Hourly schedule values for each day of the week (0=Sun, 1=Mon, ..., 6=Sat)
+        day_vals = (0..6).map do |dow|
+          hourly_values_for_day_of_week(dow).map { |v| (@daily_values[dow] * @monthly_values[m] * v) / @maxval }
         end
 
-        if (wkdy_vals == prev_wkdy_vals) && (wknd_vals == prev_wknd_vals)
+        if day_vals == prev_day_vals
           # Extend end date of current rule(s)
-          prev_wkdy_rule.setEndDate(date_e) unless prev_wkdy_rule.nil?
-          prev_wknd_rule.setEndDate(date_e) unless prev_wknd_rule.nil?
-        elsif wkdy_vals == wknd_vals
-          alld_rule = Model.add_schedule_ruleset_rule(
-            schedule,
-            start_date: date_s,
-            end_date: date_e,
-            hourly_values: wkdy_vals
-          )
-          prev_wkdy_rule, prev_wknd_rule = alld_rule, nil
-        else
-          wkdy_rule = Model.add_schedule_ruleset_rule(
-            schedule,
-            start_date: date_s,
-            end_date: date_e,
-            apply_to_days: [0, 1, 1, 1, 1, 1, 0],
-            hourly_values: wkdy_vals
-          )
-          wknd_rule = Model.add_schedule_ruleset_rule(
-            schedule,
-            start_date: date_s,
-            end_date: date_e,
-            apply_to_days: [1, 0, 0, 0, 0, 0, 1],
-            hourly_values: wknd_vals
-          )
-          prev_wkdy_rule, prev_wknd_rule = wkdy_rule, wknd_rule
+          prev_rules.each { |rule| rule.setEndDate(date_e) }
+          next
         end
 
-        prev_wkdy_vals, prev_wknd_vals = wkdy_vals, wknd_vals
+        # Create a rule for each unique set of hourly values, applied to the days of the week that share them
+        prev_rules = day_vals.values_at(1, 2, 3, 4, 5, 6, 0).uniq.map do |hourly_values|
+          Model.add_schedule_ruleset_rule(
+            schedule,
+            start_date: date_s,
+            end_date: date_e,
+            apply_to_days: day_vals.map { |vals| vals == hourly_values ? 1 : 0 },
+            hourly_values: hourly_values
+          )
+        end
+        prev_day_vals = day_vals
       end
     end
 
@@ -542,6 +395,28 @@ end
 
 # Collection of helper methods related to schedules.
 module Schedule
+  # Determine whether the schedule has a non-zero value during each hour of the year.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param schedule [OpenStudio::Model::ScheduleRuleset or OpenStudio::Model::ScheduleFile] the OpenStudio Schedule object
+  # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
+  # @return [Array<Array<Boolean>>] 365-element (or 366 for a leap year) array of 24-element arrays, true when the schedule is non-zero during the hour
+  def self.get_hourly_nonzero_values(model, schedule, schedules_file)
+    year = model.getYearDescription.assumedYear
+    if schedule.to_ScheduleFile.is_initialized
+      # Detailed schedule values (with unavailable periods applied); non-zero if any timestep during the hour is non-zero
+      values = schedules_file.tmp_schedules[schedule.name.to_s]
+      steps_in_hour = values.size / Calendar.num_hours_in_year(year)
+      return values.each_slice(steps_in_hour).map { |hour_values| hour_values.any? { |v| v > 0 } }.each_slice(24).to_a
+    end
+
+    year_start_date = OpenStudio::Date::fromDayOfYear(1, year)
+    year_end_date = OpenStudio::Date::fromDayOfYear(Calendar.num_days_in_year(year), year)
+    return schedule.to_ScheduleRuleset.get.getDaySchedules(year_start_date, year_end_date).to_a.map do |day_schedule|
+      (0..23).map { |h| day_schedule.getValue(OpenStudio::Time.new(0, h + 1, 0, 0)) > 0 }
+    end
+  end
+
   # Get the total number of full load hours for this schedule.
   #
   # @param modelYear [Integer] the calendar year
@@ -844,9 +719,10 @@ module Schedule
   # @param values [Array<Double> or Array<String> or String] a num_values-element array of numbers or a comma-separated string of numbers
   # @param num_values [Integer] expected number of values in the outer array
   # @param sch_name [String] name that is assigned to the OpenStudio Schedule object
+  # @param allow_negative [Boolean] whether negative values are allowed
   # @return [Array<Double>] a num_values-element array of numbers
-  def self.validate_values(values, num_values, sch_name)
-    err_msg = "A comma-separated string of #{num_values} numbers must be entered for the #{sch_name} schedule."
+  def self.validate_values(values, num_values, sch_name, allow_negative: false)
+    err_msg = "A comma-separated string of #{num_values} #{allow_negative ? '' : 'non-negative '}numbers must be entered for the #{sch_name} schedule."
 
     # Check whether string is a valid float.
     #
@@ -885,6 +761,10 @@ module Schedule
     else
       fail err_msg
     end
+    if (not allow_negative) && floats.any? { |v| v < 0 }
+      fail err_msg
+    end
+
     return floats
   end
 
@@ -943,19 +823,19 @@ module Schedule
   # Splits a comma separated schedule string into charging (positive) and discharging (negative) schedules
   #
   # @param schedule_str [String] schedule with values separated by commas
-  # @return [Array<String, String>] 24 hourly comma-separated charging and discharging schedules
+  # @return [Array<Array<Double>, Array<Double>>] 24 hourly charging and discharging schedules
   def self.split_signed_charging_schedule(schedule_str)
     charge_schedule, discharge_schedule = [], []
     schedule_str.split(',').map(&:strip).map(&:to_f).each do |frac|
       if frac >= 0
-        charge_schedule << frac.to_s
-        discharge_schedule << 0
+        charge_schedule << frac
+        discharge_schedule << 0.0
       elsif frac < 0
-        charge_schedule << 0
-        discharge_schedule << (-frac).to_s
+        charge_schedule << 0.0
+        discharge_schedule << -frac
       end
     end
-    return charge_schedule.join(', '), discharge_schedule.join(', ')
+    return charge_schedule, discharge_schedule
   end
 end
 
@@ -1324,6 +1204,20 @@ class SchedulesFile
     design_level = calc_design_level_from_annual_kwh(col_name: col_name, annual_kwh: annual_kwh)
 
     return design_level
+  end
+
+  # The number of days in the year with at least one non-zero value in the detailed schedule.
+  #
+  # @param col_name [String] the column header of the detailed schedule
+  # @return [Integer] number of days with non-zero values
+  def num_days_with_nonzero_values(col_name:)
+    if @schedules[col_name].nil?
+      return
+    end
+
+    steps_in_day = @schedules[col_name].length / Calendar.num_days_in_year(@year)
+
+    return @schedules[col_name].each_slice(steps_in_day).count { |day_values| day_values.any? { |v| v > 0 } }
   end
 
   # Similar to the calc_design_level_from_annual_kwh, but use daily_kwh instead of annual_kwh to calculate the design level.

@@ -49,7 +49,7 @@ module Airflow
     # Create cooling season schedule sensor (applies only to natural ventilation, not HVAC equipment).
     # Uses BAHSP cooling season, not user-specified cooling season (which may be, e.g., year-round).
     _, default_cooling_months = HVAC.get_building_america_hvac_seasons(weather, hpxml_bldg.latitude)
-    clg_season_sch = MonthWeekdayWeekendSchedule.new(model, 'cooling season schedule', Array.new(24, 1), Array.new(24, 1), default_cooling_months, EPlus::ScheduleTypeLimitsFraction)
+    clg_season_sch = MonthWeekdayWeekendSchedule.new(model, 'cooling season schedule', Array.new(24, 1), Array.new(24, 1), Array.new(7, 1), default_cooling_months, EPlus::ScheduleTypeLimitsFraction)
     clg_season_sensor = Model.add_ems_sensor(
       model,
       name: 'cool_season_s',
@@ -132,6 +132,12 @@ module Airflow
     infil_volume = default_infil_volume if infil_volume.nil?
     infil_height = measurement.infiltration_height
     infil_height = default_infil_height if infil_height.nil?
+    if measurement.additional_properties.respond_to? :infil_bottom_z
+      infil_bottom_z = measurement.additional_properties.infil_bottom_z
+    else
+      infil_bottom_z = Defaults.get_infiltration_bottom_z(hpxml_bldg, nil)
+    end
+    infil_top_z = infil_bottom_z + infil_height # Height above grade of the top of the pressure boundary
     infil_avg_ceil_height = infil_volume / cfa # Per ANSI/RESNET/ICC 380
 
     sla, ach50, nach = nil
@@ -174,6 +180,7 @@ module Airflow
              nach: nach,
              volume: infil_volume,
              height: infil_height,
+             top_z: infil_top_z,
              avg_ceil_height: infil_avg_ceil_height,
              a_ext: a_ext }
   end
@@ -412,18 +419,18 @@ module Airflow
       comp_type_and_control: EPlus::EMSActuatorElectricEquipmentPower
     )
 
-    # Assume located in attic floor if attic zone exists; otherwise assume it's through roof/wall.
-    whf_zone = nil
+    # Assume located in attic floor if attic space exists; otherwise assume it's through roof/wall.
+    whf_space = nil
     if not spaces[HPXML::LocationAtticVented].nil?
-      whf_zone = spaces[HPXML::LocationAtticVented].thermalZone.get
+      whf_space = spaces[HPXML::LocationAtticVented]
     elsif not spaces[HPXML::LocationAtticUnvented].nil?
-      whf_zone = spaces[HPXML::LocationAtticUnvented].thermalZone.get
+      whf_space = spaces[HPXML::LocationAtticUnvented]
     end
-    if not whf_zone.nil?
-      # Air from conditioned space to WHF zone (attic)
-      zone_mixing = OpenStudio::Model::ZoneMixing.new(whf_zone)
+    if not whf_space.nil?
+      # Air from conditioned space to WHF space (attic)
+      zone_mixing = OpenStudio::Model::ZoneMixing.new(whf_space)
       zone_mixing.setName("#{Constants::ObjectTypeWholeHouseFan} mix")
-      zone_mixing.setSourceZone(conditioned_zone)
+      zone_mixing.setSourceSpace(conditioned_space)
 
       cond_to_zone_flow_rate_actuator = Model.add_ems_actuator(
         name: "#{zone_mixing.name} act",
@@ -441,7 +448,7 @@ module Airflow
     max_flow_rate = max_rate * infil_values[:volume] / UnitConversions.convert(1.0, 'hr', 'min')
     neutral_level = 0.5
     hor_lk_frac = 0.0
-    c_w, c_s = calc_wind_stack_coeffs(hpxml_bldg, hor_lk_frac, neutral_level, HPXML::LocationConditionedSpace, infil_values[:height])
+    c_w, c_s = calc_wind_stack_coeffs(hpxml_bldg, hor_lk_frac, neutral_level, HPXML::LocationConditionedSpace, infil_values)
     max_oa_hr = 0.0115 # From ANSI/RESNET/ICC 301-2025 Section 404.1.8
 
     clg_avail_sensor = model.getEnergyManagementSystemSensors.find { |s| s.additionalProperties.getFeatureAsString('ObjectType').to_s == Constants::ObjectTypeSensorScheduleCoolingAvailability }
@@ -480,7 +487,7 @@ module Airflow
     vent_program.addLine("Set ClgSsnAvail = #{clg_season_sensor.name}")
     vent_program.addLine('Set Qnv = 0') # Init
     vent_program.addLine('Set Qwhf = 0') # Init
-    vent_program.addLine("Set #{cond_to_zone_flow_rate_actuator.name} = 0") unless whf_zone.nil? # Init
+    vent_program.addLine("Set #{cond_to_zone_flow_rate_actuator.name} = 0") unless whf_space.nil? # Init
     vent_program.addLine("Set #{whf_elec_actuator.name} = 0") # Init
     infil_constraints = 'If ((Wout < MaxHR) && (Tin > Tout) && (Tin > Tnvsp) && (ClgSsnAvail > 0))'
     if not clg_avail_sensor.nil?
@@ -499,7 +506,7 @@ module Airflow
     vent_program.addLine('  Set Adj = (@Max Adj 0)')
     vent_program.addLine('  If (WHF_Flow > 0)') # If available, prioritize whole house fan
     vent_program.addLine('    Set Qwhf = WHF_Flow*Adj')
-    vent_program.addLine("    Set #{cond_to_zone_flow_rate_actuator.name} = WHF_Flow*Adj") unless whf_zone.nil?
+    vent_program.addLine("    Set #{cond_to_zone_flow_rate_actuator.name} = WHF_Flow*Adj") unless whf_space.nil?
     vent_program.addLine('    Set WHF_W = 0')
     if hpxml_bldg.building_occupancy.number_of_residents != 0 # If operational calculation w/ zero occupants, zero out whole house fan
       vent_fans[:whf].each do |vent_whf|
@@ -1233,14 +1240,15 @@ module Airflow
     # Two objects are required to model the air exchange between the duct zone and the conditioned space since
     # ZoneMixing objects can not account for direction of air flow (both are controlled by EMS)
 
-    # List of: [Var name, object name, destination zone, source zone]
+    # List of: [Var name, object name, destination space, source space]
     mix_act_infos = []
 
     if duct_location.is_a? OpenStudio::Model::ThermalZone
+      duct_space = duct_location.spaces[0]
       # Accounts for leaks from the duct zone to the conditioned zone
-      mix_act_infos << ['dz_to_cond_flow_rate', 'ZoneMixDZToCond', conditioned_zone, duct_location]
+      mix_act_infos << ['dz_to_cond_flow_rate', 'ZoneMixDZToCond', conditioned_space, duct_space]
       # Accounts for leaks from the conditioned zone to the duct zone
-      mix_act_infos << ['cond_to_dz_flow_rate', 'ZoneMixCondToDZ', duct_location, conditioned_zone]
+      mix_act_infos << ['cond_to_dz_flow_rate', 'ZoneMixCondToDZ', duct_space, conditioned_space]
     end
 
     [false, true].each do |is_cfis|
@@ -1254,8 +1262,8 @@ module Airflow
       mix_act_infos.each do |act_info|
         var_name = "#{prefix}#{act_info[0]}"
         object_name = "#{object_name_idx} #{prefix}#{act_info[1]}"
-        dest_zone = act_info[2]
-        source_zone = act_info[3]
+        dest_space = act_info[2]
+        source_space = act_info[3]
 
         if not is_cfis
           duct_vars[var_name] = Model.add_ems_global_var(
@@ -1263,9 +1271,9 @@ module Airflow
             var_name: object_name
           )
         end
-        zone_mixing = OpenStudio::Model::ZoneMixing.new(dest_zone)
+        zone_mixing = OpenStudio::Model::ZoneMixing.new(dest_space)
         zone_mixing.setName("#{object_name} mix")
-        zone_mixing.setSourceZone(source_zone)
+        zone_mixing.setSourceSpace(source_space)
         zone_mixing.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeDuctLoad)
 
         duct_actuators[var_name] = Model.add_ems_actuator(
@@ -1755,7 +1763,7 @@ module Airflow
       end
       remaining_hrs -= 1
     end
-    obj_sch = HourlyByMonthSchedule.new(model, "#{obj_name} schedule", [daily_sch] * 12, [daily_sch] * 12, EPlus::ScheduleTypeLimitsFraction, false, unavailable_periods: unavailable_periods)
+    obj_sch = MonthWeekdayWeekendSchedule.new(model, "#{obj_name} schedule", daily_sch, daily_sch, [1] * 7, [1] * 12, EPlus::ScheduleTypeLimitsFraction, false, unavailable_periods: unavailable_periods)
     obj_sch_sensor = Model.add_ems_sensor(
       model,
       name: "#{obj_name} sch s",
@@ -1794,16 +1802,16 @@ module Airflow
     # Full load hours are calculated before unavailable periods are applied so that vacancies and power outages
     # reduce the annual exhaust rather than inflate the flow rate
     obj_sch = nil
+    usage_multiplier = vented_dryer.usage_multiplier
     if not schedules_file.nil?
       obj_sch_name = SchedulesFile::Columns[:ClothesDryer].name
       obj_sch = schedules_file.create_schedule_file(model, col_name: obj_sch_name)
       full_load_hrs = schedules_file.annual_equivalent_full_load_hrs(col_name: obj_sch_name)
     end
     if obj_sch.nil?
-      cd_weekday_sch = vented_dryer.weekday_fractions
-      cd_weekend_sch = vented_dryer.weekend_fractions
-      cd_monthly_sch = vented_dryer.monthly_multipliers
-      obj_sch = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', cd_weekday_sch, cd_weekend_sch, cd_monthly_sch, EPlus::ScheduleTypeLimitsFraction)
+      obj_sch = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', vented_dryer.weekday_fractions, vented_dryer.weekend_fractions, vented_dryer.daily_multipliers, vented_dryer.monthly_multipliers, EPlus::ScheduleTypeLimitsFraction)
+      # Daily/monthly multipliers that don't average to 1 scale the dryer use (and therefore the exhaust)
+      usage_multiplier *= obj_sch.calc_annual_usage_multiplier(hpxml_header.sim_calendar_year)
       obj_sch = obj_sch.schedule
       obj_sch_name = obj_sch.name.to_s
       full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml_header.sim_calendar_year, obj_sch)
@@ -1819,8 +1827,8 @@ module Airflow
 
     return obj_sch_sensor, 0 if full_load_hrs == 0
 
-    # Assume standard dryer exhaust runs 1 hr/day per BA HSP
-    cfm_mult = Calendar.num_days_in_year(hpxml_header.sim_calendar_year) * vented_dryer.usage_multiplier / full_load_hrs
+    # Assume standard dryer exhaust runs 1 hr/day per BA HSP, scaled by usage
+    cfm_mult = Calendar.num_days_in_year(hpxml_header.sim_calendar_year) * usage_multiplier / full_load_hrs
 
     return obj_sch_sensor, cfm_mult
   end
@@ -2774,7 +2782,7 @@ module Airflow
       infil_program.addLine("Set s_m = #{site_ap.ashrae_terrain_thickness}")
       infil_program.addLine("Set s_s = #{site_ap.ashrae_site_terrain_thickness}")
       infil_program.addLine("Set z_m = #{UnitConversions.convert(site_ap.height, 'ft', 'm')}")
-      infil_program.addLine("Set z_s = #{UnitConversions.convert(infil_values[:height] + [hpxml_bldg.building_construction.unit_height_above_grade, 0].max, 'ft', 'm')}")
+      infil_program.addLine("Set z_s = #{UnitConversions.convert(infil_values[:top_z], 'ft', 'm')}")
       infil_program.addLine('Set f_t = (((s_m/z_m)^p_m)*((z_s/s_s)^p_s))')
       infil_program.addLine("Set Tdiff = #{t_in_sensor.name}-#{t_out_sensor.name}")
       infil_program.addLine('Set dT = @Abs Tdiff')
@@ -2800,26 +2808,24 @@ module Airflow
   # @param hor_lk_frac [Double] Fraction of leakage that is in the floor and ceiling
   # @param neutral_level [Double] Fraction of space height at which the indoor-outdoor pressure difference due to stack effect is zero
   # @param location [String] The location of interest (HPXML::LocationXXX)
-  # @param space_height [Double] Height of the space (ft)
+  # @param infil_values [Hash] Map with various infiltration key-value pairs (required for HPXML::LocationConditionedSpace)
   # @return [Array<Double, Double>] Wind and stack coefficients
-  def self.calc_wind_stack_coeffs(hpxml_bldg, hor_lk_frac, neutral_level, location, space_height = nil)
+  def self.calc_wind_stack_coeffs(hpxml_bldg, hor_lk_frac, neutral_level, location, infil_values = nil)
     site_ap = hpxml_bldg.site.additional_properties
-    if space_height.nil?
-      space_height = Geometry.calculate_zone_height(hpxml_bldg, location)
-    end
 
-    # Get distance above ground for the space
-    walls_top = hpxml_bldg.building_construction.additional_properties.walls_height_above_grade
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
-    if [HPXML::LocationConditionedSpace, HPXML::LocationGarage].include? location
-      space_height_ag = foundation_top
-    elsif [HPXML::LocationAtticVented].include? location
-      space_height_ag = walls_top
+    # Get height of the space and height above grade of the top of the space
+    if location == HPXML::LocationConditionedSpace
+      # Same as the infiltration model
+      space_height = infil_values[:height]
+      space_top_z = infil_values[:top_z]
+    elsif location == HPXML::LocationAtticVented
+      space_height = Geometry.calculate_zone_height(hpxml_bldg, location)
+      space_top_z = hpxml_bldg.additional_properties.walls_top_z + space_height
     else
       fail "Unexpected location: #{location}"
     end
 
-    f_t_SG = site_ap.site_terrain_multiplier * ((space_height + space_height_ag) / 32.8)**site_ap.site_terrain_exponent / (site_ap.terrain_multiplier * (site_ap.height / 32.8)**site_ap.terrain_exponent)
+    f_t_SG = site_ap.site_terrain_multiplier * (space_top_z / 32.8)**site_ap.site_terrain_exponent / (site_ap.terrain_multiplier * (site_ap.height / 32.8)**site_ap.terrain_exponent)
     f_s_SG = 2.0 / 3.0 * (1 + hor_lk_frac / 2.0) * (2.0 * neutral_level * (1.0 - neutral_level))**0.5 / (neutral_level**0.5 + (1.0 - neutral_level)**0.5)
     f_w_SG = site_ap.s_g_shielding_coef * (1.0 - hor_lk_frac)**(1.0 / 3.0) * f_t_SG
     c_s_SG = f_s_SG**2.0 * Gravity * space_height / UnitConversions.convert(AssumedInsideTemp, 'F', 'R')

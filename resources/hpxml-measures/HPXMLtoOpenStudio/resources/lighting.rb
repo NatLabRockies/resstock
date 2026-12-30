@@ -91,23 +91,27 @@ module Lighting
       end
       if interior_sch.nil?
         interior_unavailable_periods = Schedule.get_unavailable_periods(runner, interior_col_name, hpxml_header.unavailable_periods)
-        interior_sch = MonthWeekdayWeekendSchedule.new(model, interior_obj_name + ' schedule', lighting.interior_weekday_fractions, lighting.interior_weekend_fractions, lighting.interior_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: interior_unavailable_periods)
+        interior_sch = MonthWeekdayWeekendSchedule.new(model, interior_obj_name + ' schedule', lighting.interior_weekday_fractions, lighting.interior_weekend_fractions, lighting.interior_daily_multipliers, lighting.interior_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: interior_unavailable_periods)
         design_level = interior_sch.calc_design_level_from_daily_kwh(int_kwh / 365.0)
         interior_sch = interior_sch.schedule
       else
         runner.registerWarning("Both '#{interior_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !lighting.interior_weekday_fractions.nil?
         runner.registerWarning("Both '#{interior_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !lighting.interior_weekend_fractions.nil?
+        runner.registerWarning("Both '#{interior_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !lighting.interior_daily_multipliers.nil?
         runner.registerWarning("Both '#{interior_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !lighting.interior_monthly_multipliers.nil?
       end
 
-      Model.add_lights(
-        model,
-        name: interior_obj_name,
-        end_use: interior_obj_name,
-        space: spaces[HPXML::LocationConditionedSpace],
-        design_level: design_level,
-        schedule: interior_sch
-      )
+      # Distributed across the conditioned spaces by floor area
+      Geometry.get_conditioned_space_fractions(spaces, interior_obj_name).each do |space, frac, obj_name|
+        Model.add_lights(
+          model,
+          name: obj_name,
+          end_use: interior_obj_name,
+          space: space,
+          design_level: design_level * frac,
+          schedule: interior_sch
+        )
+      end
     end
 
     # Add lighting to garage space
@@ -123,12 +127,13 @@ module Lighting
       end
       if garage_sch.nil?
         garage_unavailable_periods = Schedule.get_unavailable_periods(runner, garage_col_name, hpxml_header.unavailable_periods)
-        garage_sch = MonthWeekdayWeekendSchedule.new(model, garage_obj_name + ' schedule', lighting.garage_weekday_fractions, lighting.garage_weekend_fractions, lighting.garage_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: garage_unavailable_periods)
+        garage_sch = MonthWeekdayWeekendSchedule.new(model, garage_obj_name + ' schedule', lighting.garage_weekday_fractions, lighting.garage_weekend_fractions, lighting.garage_daily_multipliers, lighting.garage_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: garage_unavailable_periods)
         design_level = garage_sch.calc_design_level_from_daily_kwh(grg_kwh / 365.0)
         garage_sch = garage_sch.schedule
       else
         runner.registerWarning("Both '#{garage_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !lighting.garage_weekday_fractions.nil?
         runner.registerWarning("Both '#{garage_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !lighting.garage_weekend_fractions.nil?
+        runner.registerWarning("Both '#{garage_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !lighting.garage_daily_multipliers.nil?
         runner.registerWarning("Both '#{garage_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !lighting.garage_monthly_multipliers.nil?
       end
 
@@ -155,12 +160,13 @@ module Lighting
       end
       if exterior_sch.nil?
         exterior_unavailable_periods = Schedule.get_unavailable_periods(runner, exterior_col_name, hpxml_header.unavailable_periods)
-        exterior_sch = MonthWeekdayWeekendSchedule.new(model, exterior_obj_name + ' schedule', lighting.exterior_weekday_fractions, lighting.exterior_weekend_fractions, lighting.exterior_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: exterior_unavailable_periods)
+        exterior_sch = MonthWeekdayWeekendSchedule.new(model, exterior_obj_name + ' schedule', lighting.exterior_weekday_fractions, lighting.exterior_weekend_fractions, lighting.exterior_daily_multipliers, lighting.exterior_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: exterior_unavailable_periods)
         design_level = exterior_sch.calc_design_level_from_daily_kwh(ext_kwh / 365.0)
         exterior_sch = exterior_sch.schedule
       else
         runner.registerWarning("Both '#{exterior_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !lighting.exterior_weekday_fractions.nil?
         runner.registerWarning("Both '#{exterior_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !lighting.exterior_weekend_fractions.nil?
+        runner.registerWarning("Both '#{exterior_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !lighting.exterior_daily_multipliers.nil?
         runner.registerWarning("Both '#{exterior_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !lighting.exterior_monthly_multipliers.nil?
       end
 
@@ -181,26 +187,32 @@ module Lighting
     end
 
     # Add exterior holiday lighting
-    if not lighting.holiday_kwh_per_day.nil?
+    if (not lighting.holiday_kwh_per_day.nil?) && (lighting.holiday_kwh_per_day > 0)
 
       # Create schedule
-      exterior_holiday_sch = nil
-      exterior_holiday_col_name = SchedulesFile::Columns[:LightingExteriorHoliday].name
-      exterior_holiday_obj_name = Constants::ObjectTypeLightingExteriorHoliday
-      exterior_holiday_kwh_per_day = lighting.holiday_kwh_per_day
+      holiday_sch = nil
+      holiday_col_name = SchedulesFile::Columns[:LightingExteriorHoliday].name
+      holiday_obj_name = Constants::ObjectTypeLightingExteriorHoliday
+      holiday_kwh_per_day = lighting.holiday_kwh_per_day
       if not schedules_file.nil?
-        design_level = schedules_file.calc_design_level_from_daily_kwh(col_name: exterior_holiday_col_name, daily_kwh: exterior_holiday_kwh_per_day)
-        exterior_holiday_sch = schedules_file.create_schedule_file(model, col_name: exterior_holiday_col_name)
+        # The daily kWh only applies to the days the schedule is on, not every day of the year
+        num_holiday_days = schedules_file.num_days_with_nonzero_values(col_name: holiday_col_name)
+        if not num_holiday_days.nil?
+          design_level = schedules_file.calc_design_level_from_annual_kwh(col_name: holiday_col_name, annual_kwh: holiday_kwh_per_day * num_holiday_days)
+        end
+        holiday_sch = schedules_file.create_schedule_file(model, col_name: holiday_col_name)
       end
-      if exterior_holiday_sch.nil?
-        exterior_holiday_unavailable_periods = Schedule.get_unavailable_periods(runner, exterior_holiday_col_name, hpxml_header.unavailable_periods)
-        exterior_holiday_sch = MonthWeekdayWeekendSchedule.new(model, exterior_holiday_obj_name + ' schedule', lighting.holiday_weekday_fractions, lighting.holiday_weekend_fractions, lighting.exterior_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, true, lighting.holiday_period_begin_month, lighting.holiday_period_begin_day, lighting.holiday_period_end_month, lighting.holiday_period_end_day, unavailable_periods: exterior_holiday_unavailable_periods)
-        design_level = exterior_holiday_sch.calc_design_level_from_daily_kwh(exterior_holiday_kwh_per_day)
-        exterior_holiday_sch = exterior_holiday_sch.schedule
+      if holiday_sch.nil?
+        holiday_unavailable_periods = Schedule.get_unavailable_periods(runner, holiday_col_name, hpxml_header.unavailable_periods)
+        holiday_sch = MonthWeekdayWeekendSchedule.new(model, holiday_obj_name + ' schedule', lighting.holiday_weekday_fractions, lighting.holiday_weekend_fractions, lighting.holiday_daily_multipliers, lighting.holiday_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, true, lighting.holiday_period_begin_month, lighting.holiday_period_begin_day, lighting.holiday_period_end_month, lighting.holiday_period_end_day, unavailable_periods: holiday_unavailable_periods)
+        design_level = holiday_sch.calc_design_level_from_daily_kwh(holiday_kwh_per_day)
+        holiday_sch = holiday_sch.schedule
       else
-        runner.registerWarning("Both '#{exterior_holiday_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !lighting.holiday_weekday_fractions.nil?
-        runner.registerWarning("Both '#{exterior_holiday_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !lighting.holiday_weekend_fractions.nil?
-        runner.registerWarning("Both '#{exterior_holiday_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !lighting.exterior_monthly_multipliers.nil?
+        runner.registerWarning("Both '#{holiday_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !lighting.holiday_weekday_fractions.nil?
+        runner.registerWarning("Both '#{holiday_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !lighting.holiday_weekend_fractions.nil?
+        runner.registerWarning("Both '#{holiday_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !lighting.holiday_daily_multipliers.nil?
+        runner.registerWarning("Both '#{holiday_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !lighting.holiday_monthly_multipliers.nil?
+        runner.registerWarning("Both '#{holiday_col_name}' schedule file and period provided; the latter will be ignored.") if !lighting.holiday_period_begin_month.nil? || !lighting.holiday_period_end_month.nil?
       end
 
       # Note: We use ElectricEquipment instead of ExteriorLights so we can
@@ -208,14 +220,14 @@ module Lighting
       # See https://github.com/NatLabRockies/OpenStudio-HPXML/pull/2163
       Model.add_electric_equipment(
         model,
-        name: exterior_holiday_obj_name,
-        end_use: exterior_holiday_obj_name,
+        name: holiday_obj_name,
+        end_use: holiday_obj_name,
         space: spaces[HPXML::LocationConditionedSpace],
         design_level: design_level,
         frac_radiant: 0,
         frac_latent: 0,
         frac_lost: 1,
-        schedule: exterior_holiday_sch
+        schedule: holiday_sch
       )
     end
   end

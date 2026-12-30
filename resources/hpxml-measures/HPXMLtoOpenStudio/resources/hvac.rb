@@ -94,7 +94,7 @@ module HVAC
   # @return [nil]
   def self.apply_cooling_system(runner, model, weather, spaces, hpxml_bldg, hpxml_header, schedules_file, airloop_map,
                                 hvac_season_days, hvac_unavailable_periods, hvac_remaining_load_fracs)
-    conditioned_zone = spaces[HPXML::LocationConditionedSpace].thermalZone.get
+    conditioned_space = spaces[HPXML::LocationConditionedSpace]
 
     get_hpxml_hvac_systems(hpxml_bldg).each do |hvac_system|
       next if hvac_system[:cooling].nil?
@@ -102,8 +102,6 @@ module HVAC
 
       cooling_system = hvac_system[:cooling]
       heating_system = hvac_system[:heating]
-
-      check_distribution_system(cooling_system, cooling_system.cooling_system_type)
 
       hvac_sequential_load_fracs = {}
 
@@ -127,9 +125,9 @@ module HVAC
       when HPXML::HVACTypeCentralAirConditioner, HPXML::HVACTypeRoomAirConditioner,
            HPXML::HVACTypeMiniSplitAirConditioner, HPXML::HVACTypePTAC
         airloop_map[sys_id] = apply_air_source_hvac_systems(runner, model, weather, hpxml_bldg, hpxml_header, cooling_system, heating_system,
-                                                            hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods, schedules_file)
+                                                            hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods, schedules_file)
       when HPXML::HVACTypeEvaporativeCooler
-        airloop_map[sys_id] = apply_evaporative_cooler(model, hpxml_bldg, cooling_system, hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+        airloop_map[sys_id] = apply_evaporative_cooler(model, hpxml_bldg, cooling_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       end
     end
   end
@@ -150,7 +148,8 @@ module HVAC
   # @return [OpenStudio::Model::ModelObject] Heat pump separate backup heating system equipment object
   def self.apply_heating_system(runner, model, weather, spaces, hpxml_bldg, hpxml_header, schedules_file, airloop_map,
                                 hvac_season_days, hvac_unavailable_periods, hvac_remaining_load_fracs)
-    conditioned_zone = spaces[HPXML::LocationConditionedSpace].thermalZone.get
+    conditioned_space = spaces[HPXML::LocationConditionedSpace]
+    conditioned_zone = conditioned_space.thermalZone.get
     hp_backup_obj = nil
 
     get_hpxml_hvac_systems(hpxml_bldg).each do |hvac_system|
@@ -159,8 +158,6 @@ module HVAC
 
       cooling_system = hvac_system[:cooling]
       heating_system = hvac_system[:heating]
-
-      check_distribution_system(heating_system, heating_system.heating_system_type)
 
       if (heating_system.heating_system_type == HPXML::HVACTypeFurnace) && (not cooling_system.nil?)
         next # Already processed combined AC+furnace
@@ -173,9 +170,6 @@ module HVAC
         # Heating system will be last in the EquipmentList and should meet entirety of
         # remaining load during the heating season.
         hvac_sequential_load_fracs[:htg] = hvac_season_days[:htg].map(&:to_f)
-        if not heating_system.fraction_heat_load_served.nil?
-          fail 'Heat pump backup system cannot have a fraction heat load served specified.'
-        end
       else
         hvac_sequential_load_fracs[:htg] = calc_sequential_load_fractions(heating_system.fraction_heat_load_served, hvac_remaining_load_fracs[:htg], hvac_season_days[:htg])
         hvac_remaining_load_fracs[:htg] -= heating_system.fraction_heat_load_served
@@ -185,14 +179,14 @@ module HVAC
       case heating_system.heating_system_type
       when HPXML::HVACTypeFurnace
         airloop_map[sys_id] = apply_air_source_hvac_systems(runner, model, weather, hpxml_bldg, hpxml_header, nil, heating_system,
-                                                            hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods, schedules_file)
+                                                            hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods, schedules_file)
       when HPXML::HVACTypeBoiler
-        airloop_map[sys_id] = apply_boiler(runner, model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+        airloop_map[sys_id] = apply_boiler(runner, model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       when HPXML::HVACTypeElectricResistance
-        apply_electric_baseboard(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+        apply_electric_baseboard(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       when HPXML::HVACTypeStove, HPXML::HVACTypeSpaceHeater, HPXML::HVACTypeWallFurnace,
            HPXML::HVACTypeFloorFurnace, HPXML::HVACTypeFireplace
-        apply_unit_heater(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+        apply_unit_heater(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       end
 
       next unless heating_system.is_heat_pump_backup_system
@@ -220,15 +214,14 @@ module HVAC
   # @return [nil]
   def self.apply_heat_pump(runner, model, weather, spaces, hpxml_bldg, hpxml_header, schedules_file, airloop_map,
                            hvac_season_days, hvac_unavailable_periods, hvac_remaining_load_fracs, hp_backup_obj)
-    conditioned_zone = spaces[HPXML::LocationConditionedSpace].thermalZone.get
+    conditioned_space = spaces[HPXML::LocationConditionedSpace]
+    conditioned_zone = conditioned_space.thermalZone.get
 
     get_hpxml_hvac_systems(hpxml_bldg).each do |hvac_system|
       next if hvac_system[:cooling].nil?
       next unless hvac_system[:cooling].is_a? HPXML::HeatPump
 
       heat_pump = hvac_system[:cooling]
-
-      check_distribution_system(heat_pump, heat_pump.heat_pump_type)
 
       hvac_sequential_load_fracs = {}
 
@@ -243,14 +236,14 @@ module HVAC
       sys_id = heat_pump.id
       case heat_pump.heat_pump_type
       when HPXML::HVACTypeHeatPumpWaterLoopToAir
-        airloop_map[sys_id] = apply_water_loop_to_air_heat_pump(model, hpxml_bldg, heat_pump, hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+        airloop_map[sys_id] = apply_water_loop_to_air_heat_pump(model, hpxml_bldg, heat_pump, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       when HPXML::HVACTypeHeatPumpAirToAir, HPXML::HVACTypeHeatPumpMiniSplit,
            HPXML::HVACTypeHeatPumpPTHP, HPXML::HVACTypeHeatPumpRoom
         airloop_map[sys_id] = apply_air_source_hvac_systems(runner, model, weather, hpxml_bldg, hpxml_header, heat_pump, heat_pump,
-                                                            hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods, schedules_file)
+                                                            hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods, schedules_file)
       when HPXML::HVACTypeHeatPumpGroundToAir
         airloop_map[sys_id] = apply_ground_source_heat_pump(runner, model, weather, hpxml_bldg, hpxml_header, heat_pump,
-                                                            hvac_sequential_load_fracs, conditioned_zone, hvac_unavailable_periods)
+                                                            hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
       end
 
       next if heat_pump.backup_system.nil?
@@ -273,12 +266,14 @@ module HVAC
   # @param cooling_system [HPXML::CoolingSystem or HPXML::HeatPump] The HPXML cooling system or heat pump of interest
   # @param heating_system [HPXML::HeatingSystem or HPXML::HeatPump] The HPXML heating system or heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
   # @return [OpenStudio::Model::AirLoopHVAC] The newly created air loop hvac object
   def self.apply_air_source_hvac_systems(runner, model, weather, hpxml_bldg, hpxml_header, cooling_system, heating_system,
-                                         hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods, schedules_file)
+                                         hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods, schedules_file)
+    control_zone = conditioned_space.thermalZone.get
+
     if not cooling_system.nil?
       clg_ap = cooling_system.additional_properties
     end
@@ -481,15 +476,15 @@ module HVAC
 
     add_variable_speed_power_ems_program(runner, model, air_loop_unitary, heating_system, cooling_system, htg_supp_coil, clg_coil, htg_coil, schedules_file)
 
-    add_latent_degradation_ems_program(model, hpxml_header, cooling_system, air_loop_unitary, clg_coil, fan, control_zone.spaces[0], hpxml_bldg.building_construction.number_of_units)
+    add_latent_degradation_ems_program(model, hpxml_header, cooling_system, air_loop_unitary, clg_coil, fan, conditioned_space, hpxml_bldg.building_construction.number_of_units)
 
     # Defrost, pan heater, crankcase heater
     if not cooling_system.nil?
       if is_heatpump
-        ems_program = apply_defrost_ems_program(model, htg_coil, control_zone.spaces[0], cooling_system, hpxml_bldg.building_construction.number_of_units)
-        apply_pan_heater_ems_program(model, ems_program, htg_coil, control_zone.spaces[0], cooling_system, htg_ap.hp_min_temp)
+        ems_program = apply_defrost_ems_program(model, htg_coil, conditioned_space, cooling_system, hpxml_bldg.building_construction.number_of_units)
+        apply_pan_heater_ems_program(model, ems_program, htg_coil, conditioned_space, cooling_system, htg_ap.hp_min_temp)
       end
-      apply_crankcase_heater_ems_program(model, htg_coil, clg_coil, control_zone.spaces[0], cooling_system, air_loop_unitary)
+      apply_crankcase_heater_ems_program(model, htg_coil, clg_coil, conditioned_space, cooling_system, air_loop_unitary)
     end
 
     add_dse_ems_program(:clg, model, hpxml_bldg, cooling_system, obj_name)
@@ -504,10 +499,12 @@ module HVAC
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param cooling_system [HPXML::CoolingSystem or HPXML::HeatPump] The HPXML cooling system or heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [OpenStudio::Model::AirLoopHVAC] The newly created air loop hvac object
-  def self.apply_evaporative_cooler(model, hpxml_bldg, cooling_system, hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
+  def self.apply_evaporative_cooler(model, hpxml_bldg, cooling_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     obj_name = Constants::ObjectTypeEvaporativeCooler
 
     clg_ap = cooling_system.additional_properties
@@ -594,18 +591,12 @@ module HVAC
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @param heat_pump [HPXML::HeatPump] The HPXML heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [OpenStudio::Model::AirLoopHVAC] The newly created air loop hvac object
   def self.apply_ground_source_heat_pump(runner, model, weather, hpxml_bldg, hpxml_header, heat_pump,
-                                         hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
-
-    unit_multiplier = hpxml_bldg.building_construction.number_of_units
-    if unit_multiplier > 1
-      # FUTURE: Figure out how to allow this. If we allow it, update docs and hpxml_translator_test.rb too.
-      # https://github.com/NatLabRockies/OpenStudio-HPXML/issues/1499
-      fail 'NumberofUnits greater than 1 is not supported for ground-to-air heat pumps.'
-    end
+                                         hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
 
     obj_name = Constants::ObjectTypeGroundSourceHeatPump
 
@@ -622,10 +613,6 @@ module HVAC
       gl_ap.fluid_type = EPlus::FluidWater
       runner.registerWarning("Specified #{gl_ap.fluid_type} fluid type and 0 fraction of glycol, so assuming #{EPlus::FluidWater} fluid type.")
     end
-
-    # Apply unit multiplier
-    geothermal_loop.loop_flow *= unit_multiplier
-    geothermal_loop.num_bore_holes *= unit_multiplier
 
     # Water flow for this heat pump's coils. When several heat pumps share the geothermal
     # loop, each gets a share of the loop flow in proportion to its capacity.
@@ -667,10 +654,10 @@ module HVAC
       clg_coil.setRatioofInitialMoistureEvaporationRateandSteadyStateLatentCapacity(1.5)
       clg_coil.setRatedAirFlowRate(clg_air_flow_rated)
       clg_coil.setRatedWaterFlowRate(hp_loop_vfr)
-      # RatedEnteringWaterTemperature is not impacting results, only used in E+ sizing
-      # clg_coil.setRatedEnteringWaterTemperature(UnitConversions.convert(77, 'F', 'C'))
-      clg_coil.setRatedEnteringAirDryBulbTemperature(UnitConversions.convert(80, 'F', 'C'))
-      clg_coil.setRatedEnteringAirWetBulbTemperature(UnitConversions.convert(67, 'F', 'C'))
+      # Rated entering temperatures must match the curve fit reference point (see defaults.rb); E+ checks that curves = 1.0 there
+      clg_coil.setRatedEnteringWaterTemperature(25.0)
+      clg_coil.setRatedEnteringAirDryBulbTemperature(27.0)
+      clg_coil.setRatedEnteringAirWetBulbTemperature(19.0)
       clg_gross_capacity, = convert_ground_source_net_to_gross_capacity_cop(heat_pump, :clg, heat_pump.cooling_capacity)
       clg_coil.setRatedTotalCoolingCapacity(UnitConversions.convert(clg_gross_capacity, 'Btu/hr', 'W'))
       clg_coil.setRatedSensibleCoolingCapacity(UnitConversions.convert(clg_gross_capacity * hp_ap.cool_rated_shr_gross, 'Btu/hr', 'W'))
@@ -697,9 +684,9 @@ module HVAC
       htg_coil.setRatedHeatingCoefficientofPerformance(hp_ap.heat_rated_cops[0])
       htg_coil.setRatedAirFlowRate(htg_air_flow_rated)
       htg_coil.setRatedWaterFlowRate(hp_loop_vfr)
-      # RatedEnteringWaterTemperature is not impacting results, only used in E+ sizing
-      # htg_coil.setRatedEnteringWaterTemperature(UnitConversions.convert(32, 'F', 'C'))
-      htg_coil.setRatedEnteringAirDryBulbTemperature(UnitConversions.convert(70, 'F', 'C'))
+      # Rated entering temperatures must match the curve fit reference point (see defaults.rb); E+ checks that curves = 1.0 there
+      htg_coil.setRatedEnteringWaterTemperature(0.0)
+      htg_coil.setRatedEnteringAirDryBulbTemperature(20.0)
       htg_gross_capacity, = convert_ground_source_net_to_gross_capacity_cop(heat_pump, :htg, heat_pump.heating_capacity)
       htg_coil.setRatedHeatingCapacity(UnitConversions.convert(htg_gross_capacity, 'Btu/hr', 'W'))
     elsif [HPXML::GroundToAirHeatPumpModelTypeExperimental].include? hpxml_header.ground_to_air_heat_pump_model_type
@@ -1036,10 +1023,12 @@ module HVAC
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param heat_pump [HPXML::HeatPump] The HPXML heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [OpenStudio::Model::AirLoopHVAC] The newly created air loop hvac object
-  def self.apply_water_loop_to_air_heat_pump(model, hpxml_bldg, heat_pump, hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
+  def self.apply_water_loop_to_air_heat_pump(model, hpxml_bldg, heat_pump, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     if heat_pump.fraction_cool_load_served > 0
       # WLHPs connected to chillers or cooling towers should have already been converted to
       # central air conditioners
@@ -1058,12 +1047,14 @@ module HVAC
     constant_biquadratic = Model.add_curve_biquadratic(
       model,
       name: 'ConstantBiquadratic',
-      coeff: [1, 0, 0, 0, 0, 0]
+      coeff: [1, 0, 0, 0, 0, 0],
+      min_x: -100, max_x: 100, min_y: -100, max_y: 100
     )
     constant_quadratic = Model.add_curve_quadratic(
       model,
       name: 'ConstantQuadratic',
-      coeff: [1, 0, 0]
+      coeff: [1, 0, 0],
+      min_x: 0, max_x: 2
     )
     htg_coil = OpenStudio::Model::CoilHeatingDXSingleSpeed.new(model, model.alwaysOnDiscreteSchedule, constant_biquadratic, constant_quadratic, constant_biquadratic, constant_quadratic, constant_quadratic)
     htg_coil.setName(obj_name + ' htg coil')
@@ -1071,7 +1062,7 @@ module HVAC
     htg_coil.setDefrostTimePeriodFraction(0.00001) # Disable defrost; avoid E+ warning w/ value of zero
     htg_coil.setMinimumOutdoorDryBulbTemperatureforCompressorOperation(-40)
     htg_coil.setRatedTotalHeatingCapacity(UnitConversions.convert(heat_pump.heating_capacity, 'Btu/hr', 'W'))
-    htg_coil.setRatedAirFlowRate(htg_cfm)
+    htg_coil.setRatedAirFlowRate(UnitConversions.convert(htg_cfm, 'cfm', 'm^3/s'))
     htg_coil.additionalProperties.setFeature('HPXML_ID', heat_pump.id) # Used by reporting measure
 
     # Supplemental Heating Coil
@@ -1144,10 +1135,12 @@ module HVAC
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param heating_system [HPXML::HeatingSystem or HPXML::HeatPump] The HPXML heating system or heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [OpenStudio::Model::ZoneHVACFourPipeFanCoil or OpenStudio::Model::ZoneHVACBaseboardConvectiveWater] The newly created zone hvac object
-  def self.apply_boiler(runner, model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
+  def self.apply_boiler(runner, model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     obj_name = Constants::ObjectTypeBoiler
     is_condensing = false # FUTURE: Expose as input; default based on AFUE
     oat_reset_enabled = false
@@ -1223,7 +1216,7 @@ module HVAC
     boiler.setNormalizedBoilerEfficiencyCurve(boiler_eff_curve)
     boiler.setMinimumPartLoadRatio(0.0)
     boiler.setMaximumPartLoadRatio(1.0)
-    boiler.setBoilerFlowMode('LeavingSetpointModulated')
+    boiler.setBoilerFlowMode('NotModulated') # Boiler heats the flow provided by the pump
     boiler.setOptimumPartLoadRatio(1.0)
     boiler.setWaterOutletUpperTemperatureLimit(99.9)
     boiler.setOnCycleParasiticElectricLoad(0)
@@ -1288,7 +1281,7 @@ module HVAC
       # Cooling Coil (always off)
       clg_coil = OpenStudio::Model::CoilCoolingWater.new(model, model.alwaysOffDiscreteSchedule)
       clg_coil.setName(obj_name + ' clg coil')
-      clg_coil.setDesignWaterFlowRate(0.0022)
+      clg_coil.setDesignWaterFlowRate(0.0) # Zero ensures the dummy cooling coil doesn't inflate the hot water loop sizing
       clg_coil.setDesignAirFlowRate(1.45)
       clg_coil.setDesignInletWaterTemperature(6.1)
       clg_coil.setDesignInletAirTemperature(25.0)
@@ -1347,10 +1340,12 @@ module HVAC
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param heating_system [HPXML::HeatingSystem or HPXML::HeatPump] The HPXML heating system or heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [nil]
-  def self.apply_electric_baseboard(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
+  def self.apply_electric_baseboard(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     obj_name = Constants::ObjectTypeElectricBaseboard
 
     # Baseboard
@@ -1373,10 +1368,12 @@ module HVAC
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param heating_system [HPXML::HeatingSystem or HPXML::HeatPump] The HPXML heating system or heat pump of interest
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [nil]
-  def self.apply_unit_heater(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, control_zone, hvac_unavailable_periods)
+  def self.apply_unit_heater(model, hpxml_bldg, heating_system, hvac_sequential_load_fracs, conditioned_space, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     obj_name = Constants::ObjectTypeUnitHeater
 
     htg_ap = heating_system.additional_properties
@@ -1427,7 +1424,7 @@ module HVAC
   # @return [nil]
   def self.apply_ideal_air_systems(model, weather, spaces, hpxml_bldg, hpxml_header, hvac_season_days,
                                    hvac_unavailable_periods, hvac_remaining_load_fracs)
-    conditioned_zone = spaces[HPXML::LocationConditionedSpace].thermalZone.get
+    conditioned_space = spaces[HPXML::LocationConditionedSpace]
 
     if hpxml_header.apply_ashrae140_assumptions && (hpxml_bldg.total_fraction_heat_load_served + hpxml_bldg.total_fraction_cool_load_served == 0.0)
       cooling_load_frac = 1.0
@@ -1443,7 +1440,7 @@ module HVAC
       end
       hvac_sequential_load_fracs = { htg: [heating_load_frac],
                                      clg: [cooling_load_frac] }
-      apply_ideal_air_system(model, conditioned_zone, hvac_sequential_load_fracs, hvac_unavailable_periods)
+      apply_ideal_air_system(model, conditioned_space, hvac_sequential_load_fracs, hvac_unavailable_periods)
       return
     end
 
@@ -1464,18 +1461,20 @@ module HVAC
     end
 
     if (hvac_sequential_load_fracs[:htg].sum > 0.0) || (hvac_sequential_load_fracs[:clg].sum > 0.0)
-      apply_ideal_air_system(model, conditioned_zone, hvac_sequential_load_fracs, hvac_unavailable_periods)
+      apply_ideal_air_system(model, conditioned_space, hvac_sequential_load_fracs, hvac_unavailable_periods)
     end
   end
 
   # Adds the ideal air system to the OpenStudio model.
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param control_zone [OpenStudio::Model::ThermalZone] Conditioned space thermal zone
+  # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @param hvac_sequential_load_fracs [Hash] Map of htg/clg => Array of daily fractions of remaining heating/cooling load to be met by the HVAC system
   # @param hvac_unavailable_periods [Hash] Map of htg/clg => HPXML::UnavailablePeriods for heating/cooling
   # @return [nil]
-  def self.apply_ideal_air_system(model, control_zone, hvac_sequential_load_fracs, hvac_unavailable_periods)
+  def self.apply_ideal_air_system(model, conditioned_space, hvac_sequential_load_fracs, hvac_unavailable_periods)
+    control_zone = conditioned_space.thermalZone.get
+
     obj_name = Constants::ObjectTypeIdealAirSystem
 
     # Ideal Air System
@@ -1520,16 +1519,6 @@ module HVAC
     unit_multiplier = hpxml_bldg.building_construction.number_of_units
 
     dehumidifier_id = dehumidifiers[0].id # Syncs with the ReportSimulationOutput measure, which only looks at first dehumidifier ID
-
-    if dehumidifiers.map { |d| d.rh_setpoint }.uniq.size > 1
-      fail 'All dehumidifiers must have the same setpoint but multiple setpoints were specified.'
-    end
-
-    if unit_multiplier > 1
-      # FUTURE: Figure out how to allow this. If we allow it, update docs and hpxml_translator_test.rb too.
-      # https://github.com/NatLabRockies/OpenStudio-HPXML/issues/1499
-      fail 'NumberofUnits greater than 1 is not supported for dehumidifiers.'
-    end
 
     # Dehumidifier coefficients
     # Generic model coefficients from Winkler, Christensen, and Tomerlin (2011)
@@ -1607,22 +1596,27 @@ module HVAC
     dehumidifier.addToThermalZone(control_zone)
     dehumidifier.additionalProperties.setFeature('HPXML_ID', dehumidifier_id) # Used by reporting measure
 
-    if total_fraction_served < 1.0
-      add_dehumidifier_load_adjustment_ems_program(model, dehumidifier, total_fraction_served, conditioned_space)
+    # FUTURE: Remove the unit_multiplier condition when https://github.com/NatLabRockies/EnergyPlus/pull/12041
+    # is available, so that the EMS program is only added when total_fraction_served < 1.
+    if (total_fraction_served < 1.0) || (unit_multiplier > 1)
+      add_dehumidifier_load_adjustment_ems_program(model, dehumidifier, total_fraction_served, unit_multiplier, conditioned_space)
     end
   end
 
-  # Adds an HPXML Ceiling Fan to the OpenStudio model.
+  # Creates the schedule and design level for an HPXML Ceiling Fan. This is separate from adding the ceiling fan
+  # (see apply_ceiling_fans) because the schedule is needed by the setpoints (for the ceiling fan setpoint offset),
+  # which are applied before the geometry, while the ceiling fan is distributed across the conditioned spaces by
+  # floor area, which isn't known until after the geometry. The design level is calculated here because it depends
+  # on the schedule object (e.g., MonthWeekdayWeekendSchedule), which isn't available later.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
   # @param weather [WeatherFile] Weather object containing EPW information
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
-  # @return [nil]
-  def self.apply_ceiling_fans(runner, model, spaces, weather, hpxml_bldg, hpxml_header, schedules_file)
+  # @return [Array<OpenStudio::Model::ScheduleRuleset or OpenStudio::Model::ScheduleFile, Double>] The ceiling fan schedule and design level (W), or nil if no ceiling fan energy use
+  def self.create_ceiling_fan_schedule(runner, model, weather, hpxml_bldg, hpxml_header, schedules_file)
     if hpxml_bldg.building_occupancy.number_of_residents == 0
       # Operational calculation w/ zero occupants, zero out energy use
       return
@@ -1647,47 +1641,65 @@ module HVAC
     ceiling_fan_sch = nil
     ceiling_fan_col_name = SchedulesFile::Columns[:CeilingFan].name
     if not schedules_file.nil?
-      # Only scale annual kWh here if the schedule file is used; otherwise it's scaled below by the monthly multipliers
+      # Only scale annual kWh here if the schedule file is used; otherwise it's scaled by the monthly multipliers in MonthWeekdayWeekendSchedule
       ceiling_fan_annual_kwh = annual_kwh * Defaults.get_ceiling_fan_months(weather).map(&:to_f).sum(0.0) / 12.0
       ceiling_fan_design_level = schedules_file.calc_design_level_from_annual_kwh(col_name: ceiling_fan_col_name, annual_kwh: ceiling_fan_annual_kwh)
+      return if ceiling_fan_design_level == 0 # No energy use (e.g., no ceiling fan months), so no ceiling fan or setpoint offset
+
       ceiling_fan_sch = schedules_file.create_schedule_file(model, col_name: ceiling_fan_col_name)
     end
     if ceiling_fan_sch.nil?
       ceiling_fan_unavailable_periods = Schedule.get_unavailable_periods(runner, ceiling_fan_col_name, hpxml_header.unavailable_periods)
-      annual_kwh *= ceiling_fan.monthly_multipliers.split(',').map(&:to_f).sum(0.0) / 12.0
-      ceiling_fan_sch_obj = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', ceiling_fan.weekday_fractions, ceiling_fan.weekend_fractions, ceiling_fan.monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: ceiling_fan_unavailable_periods)
+      ceiling_fan_sch_obj = MonthWeekdayWeekendSchedule.new(model, obj_name + ' schedule', ceiling_fan.weekday_fractions, ceiling_fan.weekend_fractions, ceiling_fan.daily_multipliers, ceiling_fan.monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: ceiling_fan_unavailable_periods)
       ceiling_fan_design_level = ceiling_fan_sch_obj.calc_design_level_from_daily_kwh(annual_kwh / 365.0)
       ceiling_fan_sch = ceiling_fan_sch_obj.schedule
     else
       runner.registerWarning("Both '#{ceiling_fan_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !ceiling_fan.weekday_fractions.nil?
       runner.registerWarning("Both '#{ceiling_fan_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !ceiling_fan.weekend_fractions.nil?
+      runner.registerWarning("Both '#{ceiling_fan_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !ceiling_fan.daily_multipliers.nil?
       runner.registerWarning("Both '#{ceiling_fan_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !ceiling_fan.monthly_multipliers.nil?
     end
 
-    Model.add_electric_equipment(
-      model,
-      name: obj_name,
-      end_use: obj_name,
-      space: spaces[HPXML::LocationConditionedSpace],
-      design_level: ceiling_fan_design_level,
-      frac_radiant: 0.558,
-      frac_latent: 0,
-      frac_lost: 0,
-      schedule: ceiling_fan_sch
-    )
+    return ceiling_fan_sch, ceiling_fan_design_level
+  end
+
+  # Adds an HPXML Ceiling Fan to the OpenStudio model, distributed across the conditioned spaces by floor area.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param ceiling_fan_sch [OpenStudio::Model::ScheduleRuleset or OpenStudio::Model::ScheduleFile or nil] The ceiling fan schedule, or nil if no ceiling fan energy use (see create_ceiling_fan_schedule)
+  # @param ceiling_fan_design_level [Double or nil] The ceiling fan design level (W), or nil if no ceiling fan energy use
+  # @return [nil]
+  def self.apply_ceiling_fans(model, spaces, ceiling_fan_sch, ceiling_fan_design_level)
+    return if ceiling_fan_sch.nil?
+
+    obj_name = Constants::ObjectTypeCeilingFan
+    Geometry.get_conditioned_space_fractions(spaces, obj_name).each do |space, frac, space_obj_name|
+      Model.add_electric_equipment(
+        model,
+        name: space_obj_name,
+        end_use: obj_name,
+        space: space,
+        design_level: ceiling_fan_design_level * frac,
+        frac_radiant: 0.558,
+        frac_latent: 0,
+        frac_lost: 0,
+        schedule: ceiling_fan_sch
+      )
+    end
   end
 
   # Adds an HPXML HVAC Control to the OpenStudio model.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
-  # @param weather [WeatherFile] Weather object containing EPW information
   # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
+  # @param ceiling_fan_sch [OpenStudio::Model::ScheduleRuleset or OpenStudio::Model::ScheduleFile or nil] The ceiling fan schedule, or nil if no ceiling fan energy use
   # @return [Hash] Map of htg/clg => Array of 365 days with 1s during the heating/cooling season and 0s otherwise
-  def self.apply_setpoints(runner, model, weather, spaces, hpxml_bldg, hpxml_header, schedules_file)
+  def self.apply_setpoints(runner, model, spaces, hpxml_bldg, hpxml_header, schedules_file, ceiling_fan_sch)
     return {} if hpxml_bldg.hvac_controls.size == 0
 
     hvac_control = hpxml_bldg.hvac_controls[0]
@@ -1713,13 +1725,16 @@ module HVAC
 
     # permit mixing detailed schedules with simple schedules
     if heating_sch.nil?
-      htg_wd_setpoints, htg_we_setpoints = get_hvac_setpoints(:htg, hpxml_bldg, hvac_control, year, onoff_thermostat_ddb, weather)
+      htg_wd_setpoints, htg_we_setpoints = get_hvac_setpoints(:htg, hvac_control, year, onoff_thermostat_ddb)
     else
       runner.registerWarning("Both '#{SchedulesFile::Columns[:HeatingSetpoint].name}' schedule file and heating setpoint temperature provided; the latter will be ignored.") if !hvac_control.heating_setpoint_temp.nil?
     end
 
     if cooling_sch.nil?
-      clg_wd_setpoints, clg_we_setpoints = get_hvac_setpoints(:clg, hpxml_bldg, hvac_control, year, onoff_thermostat_ddb, weather)
+      if (not ceiling_fan_sch.nil?) && (not hvac_control.ceiling_fan_cooling_setpoint_temp_offset.nil?)
+        ceiling_fan_hourly_operation = Schedule.get_hourly_nonzero_values(model, ceiling_fan_sch, schedules_file)
+      end
+      clg_wd_setpoints, clg_we_setpoints = get_hvac_setpoints(:clg, hvac_control, year, onoff_thermostat_ddb, ceiling_fan_hourly_operation)
     else
       runner.registerWarning("Both '#{SchedulesFile::Columns[:CoolingSetpoint].name}' schedule file and cooling setpoint temperature provided; the latter will be ignored.") if !hvac_control.cooling_setpoint_temp.nil?
     end
@@ -1774,12 +1789,12 @@ module HVAC
     end
 
     if heating_sch.nil?
-      heating_setpoint = HourlyByDaySchedule.new(model, 'heating setpoint', htg_wd_setpoints, htg_we_setpoints, nil, false)
+      heating_setpoint = HourlyByDaySchedule.new(model, 'heating setpoint', htg_wd_setpoints, htg_we_setpoints, EPlus::ScheduleTypeLimitsTemperature, false)
       heating_sch = heating_setpoint.schedule
     end
 
     if cooling_sch.nil?
-      cooling_setpoint = HourlyByDaySchedule.new(model, 'cooling setpoint', clg_wd_setpoints, clg_we_setpoints, nil, false)
+      cooling_setpoint = HourlyByDaySchedule.new(model, 'cooling setpoint', clg_wd_setpoints, clg_we_setpoints, EPlus::ScheduleTypeLimitsTemperature, false)
       cooling_sch = cooling_setpoint.schedule
     end
 
@@ -1797,13 +1812,12 @@ module HVAC
   # Returns heating or cooling setpoint arrays for weekdays and weekends.
   #
   # @param mode [Symbol] Heating (:htg) or cooling (:clg)
-  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param hvac_control [HPXML::HVACControl] The HPXML HVAC control of interest
   # @param year [Integer] the calendar year
   # @param offset_db [Double] On-off thermostat deadband (F)
-  # @param weather [WeatherFile] Weather object containing EPW information
+  # @param ceiling_fan_hourly_operation [Array<Array<Boolean>> or nil] 365-element array of 24-element arrays, true when the ceiling fan has non-zero energy use
   # @return [Array<Array<Double>>, Array<Array<Double>>] 365-element heating setpoints arrays for weekdays and weekends, with 24-hour setpoint values for each day (C)
-  def self.get_hvac_setpoints(mode, hpxml_bldg, hvac_control, year, offset_db, weather)
+  def self.get_hvac_setpoints(mode, hvac_control, year, offset_db, ceiling_fan_hourly_operation = nil)
     if mode == :htg
       wd_setpoints = hvac_control.weekday_heating_setpoints
       we_setpoints = hvac_control.weekend_heating_setpoints
@@ -1840,16 +1854,14 @@ module HVAC
       we_setpoints = [we_setpoints.split(',').map { |i| Float(i) }] * num_days
     end
 
-    # Apply cooling setpoint offset due to ceiling fan?
-    has_ceiling_fan = (hpxml_bldg.ceiling_fans.size > 0)
-    clg_ceiling_fan_offset = hvac_control.ceiling_fan_cooling_setpoint_temp_offset
-    if mode == :clg && has_ceiling_fan && (not clg_ceiling_fan_offset.nil?) && hpxml_bldg.building_occupancy.number_of_residents != 0 # If operational calculation w/ zero occupants, exclude ceiling fan setpoint adjustment
-      months = Defaults.get_ceiling_fan_months(weather)
-      Calendar.months_to_days(year, months).each_with_index do |operation, d|
-        next if operation != 1
+    # Apply cooling setpoint offset during hours the ceiling fan has non-zero energy use?
+    if mode == :clg && (not ceiling_fan_hourly_operation.nil?)
+      clg_ceiling_fan_offset = hvac_control.ceiling_fan_cooling_setpoint_temp_offset
+      ceiling_fan_hourly_operation.each_with_index do |hourly_operation, d|
+        next if hourly_operation.none?
 
-        wd_setpoints[d] = [wd_setpoints[d], Array.new(24, clg_ceiling_fan_offset)].transpose.map { |i| i.sum }
-        we_setpoints[d] = [we_setpoints[d], Array.new(24, clg_ceiling_fan_offset)].transpose.map { |i| i.sum }
+        wd_setpoints[d] = wd_setpoints[d].zip(hourly_operation).map { |sp, is_on| is_on ? sp + clg_ceiling_fan_offset : sp }
+        we_setpoints[d] = we_setpoints[d].zip(hourly_operation).map { |sp, is_on| is_on ? sp + clg_ceiling_fan_offset : sp }
       end
     end
 
@@ -2332,15 +2344,23 @@ module HVAC
     end
   end
 
-  # Adjusts the HVAC load to the space when a dehumidifier serves less than 100% dehumidification load, since
-  # the EnergyPlus dehumidifier object can only model 100% dehumidification.
+  # Adjusts the dehumidifier sensible heat gain to the conditioned space for two situations:
+  #
+  # 1. When the dehumidifier serves less than 100% of the dehumidification load, since the EnergyPlus
+  #    dehumidifier object can only model 100% dehumidification.
+  # 2. When the dwelling unit has a unit multiplier (i.e., NumberofUnits > 1). The EnergyPlus dehumidifier
+  #    is sized for all N units, but its sensible heat is added directly to the zone air heat balance (via
+  #    SysDepZoneLoads) without being divided by the zone multiplier, so the zone would otherwise receive N
+  #    times the heat it should. FUTURE: This E+ bug is fixed by https://github.com/NatLabRockies/EnergyPlus/pull/12041;
+  #    when it is available, this situation no longer applies (see the EMS program below for the required change).
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param dehumidifier [OpenStudio::Model::ZoneHVACDehumidifierDX] The dehumidifier model object
   # @param fraction_served [Double] Fraction of dehumidification load served
+  # @param unit_multiplier [Integer] Number of similar dwelling units
   # @param conditioned_space [OpenStudio::Model::Space] Conditioned space model object
   # @return [nil]
-  def self.add_dehumidifier_load_adjustment_ems_program(model, dehumidifier, fraction_served, conditioned_space)
+  def self.add_dehumidifier_load_adjustment_ems_program(model, dehumidifier, fraction_served, unit_multiplier, conditioned_space)
     # sensor
     dehumidifier_sens_htg = Model.add_ems_sensor(
       model,
@@ -2378,7 +2398,13 @@ module HVAC
       name: "#{dehumidifier.name} load adj program"
     )
     program.addLine("If #{dehumidifier_sens_htg.name} > 0")
-    program.addLine("  Set #{dehumidifier_load_adj_act.name} = - (#{dehumidifier_sens_htg.name} - #{dehumidifier_power.name}) * (1 - #{fraction_served})")
+    # Sensible heat gain for all N units, w/ the latent portion (i.e., sensible heat minus electricity) reduced by the fraction served
+    program.addLine("  Set sens_htg_desired = #{dehumidifier_sens_htg.name} - (#{dehumidifier_sens_htg.name} - #{dehumidifier_power.name}) * (1 - #{fraction_served})")
+    # The OtherEquipment applies to a single unit, while EnergyPlus applies the full N-unit dehumidifier sensible heat to the single unit
+    # FUTURE: When https://github.com/NatLabRockies/EnergyPlus/pull/12041 is available, E+ will apply only 1/N of the dehumidifier
+    # sensible heat to the single unit, so this should change to (sens_htg_desired - sens_htg) / N. Note that this is not simply a
+    # revert to the original formula (which assumed N=1); the unit_multiplier argument is still needed.
+    program.addLine("  Set #{dehumidifier_load_adj_act.name} = sens_htg_desired / #{unit_multiplier} - #{dehumidifier_sens_htg.name}")
     program.addLine('Else')
     program.addLine("  Set #{dehumidifier_load_adj_act.name} = 0")
     program.addLine('EndIf')
@@ -4577,6 +4603,7 @@ module HVAC
       fuel_type: HPXML::FuelTypeElectricity
     )
     fan_power_oe.additionalProperties.setFeature('HPXML_ID', cooling_system.id) # Used by reporting measure
+    fan_power_oe.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeLatentDegradationSensibleLoad) # Used by total/component loads
 
     latent_heat_oe = Model.add_other_equipment(
       model,
@@ -4597,6 +4624,7 @@ module HVAC
       frac_lost: 0,
       schedule: model.alwaysOnDiscreteSchedule
     )
+    sens_cool_oe.additionalProperties.setFeature('ObjectType', Constants::ObjectTypeLatentDegradationSensibleLoad) # Used by total/component loads
 
     # Actuators
     fan_power_act = Model.add_ems_actuator(
@@ -5771,6 +5799,14 @@ module HVAC
       hp_sys.cooling_detailed_performance_data.each do |dp|
         dp.capacity *= unit_multiplier unless dp.capacity.nil?
       end
+      hp_sys.shared_loop_watts *= unit_multiplier unless hp_sys.shared_loop_watts.nil?
+    end
+    hpxml_bldg.geothermal_loops.each do |geothermal_loop|
+      # Scale the loop flow and number of boreholes so that the per-borehole flow and heat
+      # transfer (and therefore the loop temperatures) are unchanged. This is done per loop,
+      # rather than per heat pump, since multiple heat pumps can be attached to the same loop.
+      geothermal_loop.loop_flow *= unit_multiplier
+      geothermal_loop.num_bore_holes *= unit_multiplier
     end
   end
 
@@ -5950,44 +5986,6 @@ module HVAC
   # @return [Double] EER value (Btu/Wh)
   def self.calc_eer_from_ceer(cooling_system)
     return cooling_system.cooling_efficiency_ceer * 1.01
-  end
-
-  # Check provided HVAC system and distribution types against what is allowed.
-  #
-  # @param hvac_system [HPXML::HeatingSystem or HPXML::CoolingSystem or HPXML::HeatPump] The HPXML HVAC system of interest
-  # @param system_type [String] the HVAC system type of interest
-  # @return [nil]
-  def self.check_distribution_system(hvac_system, system_type)
-    hvac_distribution = hvac_system.distribution_system
-    return if hvac_distribution.nil?
-
-    hvac_distribution_type_map = {
-      HPXML::HVACTypeFurnace => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeBoiler => [HPXML::HVACDistributionTypeHydronic, HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeCentralAirConditioner => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeEvaporativeCooler => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeMiniSplitAirConditioner => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeRoomAirConditioner => [HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypePTAC => [HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpAirToAir => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpMiniSplit => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpGroundToAir => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpWaterLoopToAir => [HPXML::HVACDistributionTypeAir, HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpPTHP => [HPXML::HVACDistributionTypeDSE],
-      HPXML::HVACTypeHeatPumpRoom => [HPXML::HVACDistributionTypeDSE],
-    }
-
-    if not hvac_distribution_type_map[system_type].include? hvac_distribution.distribution_system_type
-      fail "Incorrect HVAC distribution system type for HVAC type: '#{system_type}'. Should be one of: #{hvac_distribution_type_map[system_type]}"
-    end
-
-    # Also check that DSE=1 if PTAC/PTHP/RoomAC/RoomHP, since it is only used to attach a CFIS system
-    if is_room_dx_hvac_system(hvac_system)
-      if ((not hvac_distribution.annual_cooling_dse.nil?) && (hvac_distribution.annual_cooling_dse != 1)) ||
-         ((not hvac_distribution.annual_heating_dse.nil?) && (hvac_distribution.annual_heating_dse != 1))
-        fail "HVAC type '#{system_type}' must have a heating and/or cooling DSE of 1."
-      end
-    end
   end
 
   # Returns whether the HVAC system is a DX system that serves a room (e.g., room/window air conditioner
