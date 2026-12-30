@@ -48,6 +48,7 @@ module Constants
   ObjectTypeHPDefrostHeatLoad = 'ashp defrost heat load'
   ObjectTypeIdealAirSystem = 'ideal air system'
   ObjectTypeInfiltration = 'infil'
+  ObjectTypeLatentDegradationSensibleLoad = 'latent degradation sensible load'
   ObjectTypeLightingExterior = 'ext lighting'
   ObjectTypeLightingExteriorHoliday = 'ext holiday lighting'
   ObjectTypeLightingGarage = 'grg lighting'

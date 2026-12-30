@@ -12,12 +12,13 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     @root_path = File.absolute_path(File.join(File.dirname(__FILE__), '..', '..'))
     @sample_files_path = File.join(@root_path, 'workflow', 'sample_files')
     @tmp_hpxml_path = File.join(File.dirname(__FILE__), 'tmp.xml')
+    @tmp_csv_path = File.join(File.dirname(__FILE__), 'tmp.csv')
     @schema_validator = XMLValidator.get_xml_validator(File.join(File.dirname(__FILE__), '..', 'resources', 'hpxml_schema', 'HPXML.xsd'))
     @schematron_validator = XMLValidator.get_xml_validator(File.join(File.dirname(__FILE__), '..', 'resources', 'hpxml_schematron', 'EPvalidator.sch'))
   end
 
   def teardown
-    cleanup_output_files([@tmp_hpxml_path])
+    cleanup_output_files([@tmp_hpxml_path, @tmp_csv_path])
   end
 
   def _get_table_lookup_factor(curve, t1, t2)
@@ -2298,6 +2299,44 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     assert_in_epsilon(cooling_setpoint_temp + ceiling_fan_cooling_setpoint_temp_offset, UnitConversions.convert(values[0], 'C', 'F'), 0.01)
   end
 
+  def test_ceiling_fan_setpoint_offset_hourly
+    # Offset only applies during hours the ceiling fan has non-zero energy use, per its fractions, multipliers, and unavailable periods
+    args_hash = {}
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    hpxml, hpxml_bldg = _create_hpxml('base-lighting-ceiling-fans.xml')
+    ceiling_fan = hpxml_bldg.ceiling_fans[0]
+    ceiling_fan.weekday_fractions = ([0.0] * 7 + [0.1] * 17).join(', ')
+    ceiling_fan.weekend_fractions = ([0.0] * 9 + [0.1] * 15).join(', ')
+    ceiling_fan.monthly_multipliers = ([0.0] + [1.0] * 11).join(', ') # Differs from the weather-based ceiling fan months
+    hpxml.header.unavailable_periods.add(column_name: 'Vacancy', begin_month: 8, begin_day: 1, begin_hour: 0, end_month: 8, end_day: 31, end_hour: 24, natvent_availability: HPXML::ScheduleUnavailable)
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    hvac_control = hpxml_bldg.hvac_controls[0]
+    sp = hvac_control.cooling_setpoint_temp
+    sp_fan = sp + hvac_control.ceiling_fan_cooling_setpoint_temp_offset
+    _check_cooling_setpoints(model, 1, 17, [sp] * 24) # Wednesday in January, zero monthly multiplier
+    _check_cooling_setpoints(model, 3, 14, [sp] * 7 + [sp_fan] * 17) # Wednesday in March
+    _check_cooling_setpoints(model, 3, 17, [sp] * 9 + [sp_fan] * 15) # Saturday in March
+    _check_cooling_setpoints(model, 8, 15, [sp] * 24) # Wednesday in August, vacancy
+
+    # Offset only applies during hours the ceiling fan has non-zero energy use, per its detailed schedule
+    values = Array.new(8760, 0.0)
+    for d in 181..211 # July
+      for h in 12..17
+        values[d * 24 + h] = 1.0
+      end
+    end
+    File.write(@tmp_csv_path, ([SchedulesFile::Columns[:CeilingFan].name] + values).join("\n"))
+    hpxml, hpxml_bldg = _create_hpxml('base-lighting-ceiling-fans.xml')
+    hpxml_bldg.header.schedules_filepaths = [@tmp_csv_path]
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+    _check_cooling_setpoints(model, 6, 13, [sp] * 24) # Wednesday in June, zero schedule values
+    _check_cooling_setpoints(model, 7, 18, [sp] * 12 + [sp_fan] * 6 + [sp] * 6) # Wednesday in July
+  end
+
   def test_operational_0_occupants
     args_hash = {}
     args_hash['hpxml_path'] = @tmp_hpxml_path
@@ -2323,6 +2362,17 @@ class HPXMLtoOpenStudioHVACTest < Minitest::Test
     values = day_schedule.values
     assert_equal(1, values.size)
     assert_in_epsilon(cooling_setpoint_temp, UnitConversions.convert(values[0], 'C', 'F'), 0.01)
+  end
+
+  def _check_cooling_setpoints(model, month, day, expected_hourly_setpoints)
+    thermostat = model.getThermostatSetpointDualSetpoints[0]
+    cooling_schedule = thermostat.coolingSetpointTemperatureSchedule.get.to_ScheduleRuleset.get
+    date = OpenStudio::Date.new(OpenStudio::MonthOfYear.new(month), day, model.yearDescription.get.assumedYear)
+    day_schedule = cooling_schedule.getDaySchedules(date, date)[0]
+    actual_hourly_setpoints = (0..23).map { |h| UnitConversions.convert(day_schedule.getValue(OpenStudio::Time.new(0, h, 30, 0)), 'C', 'F') }
+    expected_hourly_setpoints.zip(actual_hourly_setpoints).each do |expected, actual|
+      assert_in_epsilon(expected, actual, 0.001)
+    end
   end
 
   def _test_measure(args_hash)

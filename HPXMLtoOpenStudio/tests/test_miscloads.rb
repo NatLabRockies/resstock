@@ -114,6 +114,59 @@ class HPXMLtoOpenStudioMiscLoadsTest < Minitest::Test
     end
   end
 
+  def test_monthly_multipliers
+    # Monthly multipliers that don't average to 1 scale the annual energy use
+    args_hash = {}
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    hpxml, hpxml_bldg = _create_hpxml('base.xml')
+    hpxml_bldg.plug_loads.each do |plug_load|
+      plug_load.monthly_multipliers = ([0.5] * 12).join(', ')
+    end
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+    kwh_yr, _therm_yr = get_kwh_therm_per_year(model, Constants::ObjectTypeMiscPlugLoads)
+    assert_in_delta(2457 * 0.5, kwh_yr, 1.0)
+    kwh_yr, _therm_yr = get_kwh_therm_per_year(model, Constants::ObjectTypeMiscTelevision)
+    assert_in_delta(620 * 0.5, kwh_yr, 1.0)
+  end
+
+  def test_daily_multipliers
+    args_hash = {}
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    year = 2007 # Starts on a Monday
+
+    # Daily multipliers that average to 1 only affect the timing of energy use
+    hpxml, hpxml_bldg = _create_hpxml('base.xml')
+    hpxml_bldg.plug_loads.each do |plug_load|
+      plug_load.daily_multipliers = '0.5, 1, 1, 1, 1, 1, 1.5'
+    end
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+    kwh_yr, _therm_yr = get_kwh_therm_per_year(model, Constants::ObjectTypeMiscPlugLoads)
+    assert_in_delta(2457, kwh_yr, 2.0)
+    sch = model.getElectricEquipments.find { |ee| ee.name.to_s.include?(Constants::ObjectTypeMiscPlugLoads) }.schedule.get.to_ScheduleRuleset.get
+    day_schs = sch.getDaySchedules(OpenStudio::Date.new(OpenStudio::MonthOfYear.new(1), 7, year), OpenStudio::Date.new(OpenStudio::MonthOfYear.new(1), 13, year)).to_a # Sun-Sat
+    daily_sums = day_schs.map { |day_sch| (1..24).map { |h| day_sch.getValue(OpenStudio::Time.new(0, h, 0, 0)) }.sum }
+    assert_in_delta(0.5, daily_sums[0] / daily_sums[1], 0.001) # Sunday
+    assert_in_delta(1.0, daily_sums[5] / daily_sums[1], 0.001) # Friday
+    assert_in_delta(1.5, daily_sums[6] / daily_sums[1], 0.001) # Saturday
+
+    # Daily multipliers that don't average to 1 scale the annual energy use
+    hpxml_bldg.plug_loads.each do |plug_load|
+      plug_load.daily_multipliers = '0, 1, 1, 1, 1, 1, 0'
+    end
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+    num_weekdays = (1..365).count { |d| (1..5).include? OpenStudio::Date::fromDayOfYear(d, year).dayOfWeek.value }
+    kwh_yr, _therm_yr = get_kwh_therm_per_year(model, Constants::ObjectTypeMiscPlugLoads)
+    assert_in_delta(2457 * num_weekdays / 365.0, kwh_yr, 2.0)
+    kwh_yr, _therm_yr = get_kwh_therm_per_year(model, Constants::ObjectTypeMiscTelevision)
+    assert_in_delta(620 * num_weekdays / 365.0, kwh_yr, 1.0)
+  end
+
   def test_large_uncommon_loads
     args_hash = {}
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-misc-loads-large-uncommon.xml'))

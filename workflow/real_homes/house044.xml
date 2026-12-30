@@ -308,7 +308,7 @@
             <FloorType>
               <WoodFrame/>
             </FloorType>
-            <Area>27.0</Area>
+            <Area>270.0</Area>
             <Insulation>
               <SystemIdentifier id='Floor4Insulation'/>
               <AssemblyEffectiveRValue>2.25</AssemblyEffectiveRValue>
@@ -339,8 +339,8 @@
           <Slab>
             <SystemIdentifier id='Slab2'/>
             <InteriorAdjacentTo>garage</InteriorAdjacentTo>
-            <Area>27.0</Area>
-            <ExposedPerimeter>20.78</ExposedPerimeter>
+            <Area>270.0</Area>
+            <ExposedPerimeter>35.0</ExposedPerimeter>
             <PerimeterInsulation>
               <SystemIdentifier id='Slab2PerimeterInsulation'/>
               <Layer>

@@ -797,7 +797,7 @@
     "geometry_unit_conditioned_floor_area": "4050",
     "geometry_window_areas_or_wwrs": "216, 216, 144, 144",
     "hvac_heating_system_capacity": "50 kBtu/hr",
-    "hvac_cooling_system_capacity": "3.0 tons"
+    "hvac_cooling_system_capacity": "3.5 tons"
   },
   "sample_files/base-enclosure-2stories-garage.xml": {
     "parent_hpxml": "sample_files/base-enclosure-2stories.xml",
@@ -898,7 +898,8 @@
   "sample_files/base-enclosure-skylights.xml": {
     "parent_hpxml": "sample_files/base.xml",
     "enclosure_skylight": "Double, Low-E, Metal, Med Gain",
-    "geometry_skylight_areas": "15, 15, 0, 0"
+    "geometry_skylight_areas": "15, 15, 0, 0",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-enclosure-skylights-cathedral.xml": {
     "parent_hpxml": "sample_files/base-atticroof-cathedral.xml",
@@ -939,7 +940,8 @@
   },
   "sample_files/base-enclosure-windows-interior-shading-blinds.xml": {
     "parent_hpxml": "sample_files/base.xml",
-    "enclosure_window_interior_shading": "Blinds, Dark"
+    "enclosure_window_interior_shading": "Blinds, Dark",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-enclosure-windows-interior-shading-coefficients.xml": {
     "parent_hpxml": "sample_files/base.xml",
@@ -954,7 +956,8 @@
     "geometry_window_areas_or_wwrs": "0, 0, 0, 0"
   },
   "sample_files/base-enclosure-windows-physical-properties.xml": {
-    "parent_hpxml": "sample_files/base.xml"
+    "parent_hpxml": "sample_files/base.xml",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-enclosure-windows-shading-factors.xml": {
     "parent_hpxml": "sample_files/base.xml"
@@ -1819,7 +1822,8 @@
     "hvac_control_heating_weekday_setpoint": "76",
     "hvac_control_heating_weekend_setpoint": "76",
     "hvac_control_cooling_weekday_setpoint": "75",
-    "hvac_control_cooling_weekend_setpoint": "75"
+    "hvac_control_cooling_weekend_setpoint": "75",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-hvac-setpoints.xml": {
     "parent_hpxml": "sample_files/base.xml",
@@ -1836,7 +1840,8 @@
     "hvac_control_cooling_weekend_setpoint": "78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78, 78"
   },
   "sample_files/base-hvac-setpoints-daily-setbacks.xml": {
-    "parent_hpxml": "sample_files/base.xml"
+    "parent_hpxml": "sample_files/base.xml",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-hvac-space-heater-gas-only.xml": {
     "parent_hpxml": "sample_files/base.xml",
@@ -1883,6 +1888,10 @@
   },
   "sample_files/base-lighting-holiday.xml": {
     "parent_hpxml": "sample_files/base.xml"
+  },
+  "sample_files/base-lighting-holiday-detailed-schedules.xml": {
+    "parent_hpxml": "sample_files/base.xml",
+    "schedules_paths": "../../HPXMLtoOpenStudio/resources/schedule_files/occupancy-non-stochastic.csv"
   },
   "sample_files/base-lighting-kwh-per-year.xml": {
     "parent_hpxml": "sample_files/base.xml"
@@ -1973,7 +1982,8 @@
   },
   "sample_files/base-mechvent-cfis-15-mins.xml": {
     "parent_hpxml": "sample_files/base-mechvent-cfis.xml",
-    "simulation_control_timestep": "15"
+    "simulation_control_timestep": "15",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-mechvent-cfis-airflow-fraction-zero.xml": {
     "parent_hpxml": "sample_files/base-mechvent-cfis.xml"
@@ -2002,7 +2012,8 @@
   },
   "sample_files/base-mechvent-cfis-supplemental-fan-exhaust-15-mins.xml": {
     "parent_hpxml": "sample_files/base-mechvent-cfis-supplemental-fan-exhaust.xml",
-    "simulation_control_timestep": "15"
+    "simulation_control_timestep": "15",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-mechvent-cfis-supplemental-fan-exhaust-synchronized.xml": {
     "parent_hpxml": "sample_files/base-mechvent-cfis-supplemental-fan-exhaust.xml"
@@ -2138,7 +2149,8 @@
     "misc_gas_lighting": "Detailed Example: Natural Gas, 28 therm/yr",
     "misc_fireplace": "Detailed Example: Wood, 55 therm/yr",
     "misc_pool": "Detailed Example: 2700 kWh/yr Pump, 500 therms/yr Natural Gas Heater",
-    "misc_permanent_spa": "Detailed Example: 1000 kWh/yr Pump, 1300 kWh/yr Electric Resistance Heater"
+    "misc_permanent_spa": "Detailed Example: 1000 kWh/yr Pump, 1300 kWh/yr Electric Resistance Heater",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-misc-loads-large-uncommon2.xml": {
     "parent_hpxml": "sample_files/base-misc-loads-large-uncommon.xml",
@@ -2352,7 +2364,8 @@
   },
   "sample_files/base-schedules-detailed-setpoints-daily-setbacks.xml": {
     "parent_hpxml": "sample_files/base-schedules-detailed-setpoints.xml",
-    "schedules_paths": "../../HPXMLtoOpenStudio/resources/schedule_files/setpoints-daily-setbacks.csv"
+    "schedules_paths": "../../HPXMLtoOpenStudio/resources/schedule_files/setpoints-daily-setbacks.csv",
+    "hvac_cooling_system_capacity": "2.5 tons"
   },
   "sample_files/base-simcontrol-calendar-year-custom.xml": {
     "parent_hpxml": "sample_files/base.xml"

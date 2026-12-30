@@ -301,19 +301,23 @@ class BuildResidentialScheduleFile < OpenStudio::Measure::ModelMeasure
       when SchedulesFile::Columns[:Occupants].name
         hpxml_bldg.building_occupancy.weekday_fractions = nil
         hpxml_bldg.building_occupancy.weekend_fractions = nil
+        hpxml_bldg.building_occupancy.daily_multipliers = nil
         hpxml_bldg.building_occupancy.monthly_multipliers = nil
       when SchedulesFile::Columns[:LightingInterior].name
         hpxml_bldg.lighting.interior_weekday_fractions = nil
         hpxml_bldg.lighting.interior_weekend_fractions = nil
+        hpxml_bldg.lighting.interior_daily_multipliers = nil
         hpxml_bldg.lighting.interior_monthly_multipliers = nil
       when SchedulesFile::Columns[:LightingGarage].name
         hpxml_bldg.lighting.garage_weekday_fractions = nil
         hpxml_bldg.lighting.garage_weekend_fractions = nil
+        hpxml_bldg.lighting.garage_daily_multipliers = nil
         hpxml_bldg.lighting.garage_monthly_multipliers = nil
       when SchedulesFile::Columns[:CookingRange].name
         hpxml_bldg.cooking_ranges.each do |cooking_range|
           cooking_range.weekday_fractions = nil
           cooking_range.weekend_fractions = nil
+          cooking_range.daily_multipliers = nil
           cooking_range.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:Dishwasher].name,
@@ -321,6 +325,7 @@ class BuildResidentialScheduleFile < OpenStudio::Measure::ModelMeasure
         hpxml_bldg.dishwashers.each do |dishwasher|
           dishwasher.weekday_fractions = nil
           dishwasher.weekend_fractions = nil
+          dishwasher.daily_multipliers = nil
           dishwasher.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:ClothesWasher].name,
@@ -328,40 +333,47 @@ class BuildResidentialScheduleFile < OpenStudio::Measure::ModelMeasure
         hpxml_bldg.clothes_washers.each do |clothes_washer|
           clothes_washer.weekday_fractions = nil
           clothes_washer.weekend_fractions = nil
+          clothes_washer.daily_multipliers = nil
           clothes_washer.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:ClothesDryer].name
         hpxml_bldg.clothes_dryers.each do |clothes_dryer|
           clothes_dryer.weekday_fractions = nil
           clothes_dryer.weekend_fractions = nil
+          clothes_dryer.daily_multipliers = nil
           clothes_dryer.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:CeilingFan].name
         hpxml_bldg.ceiling_fans.each do |ceiling_fan|
           ceiling_fan.weekday_fractions = nil
           ceiling_fan.weekend_fractions = nil
+          ceiling_fan.daily_multipliers = nil
           ceiling_fan.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:HotWaterFixtures].name
         hpxml_bldg.water_heating.water_fixtures_weekday_fractions = nil
         hpxml_bldg.water_heating.water_fixtures_weekend_fractions = nil
+        hpxml_bldg.water_heating.water_fixtures_daily_multipliers = nil
         hpxml_bldg.water_heating.water_fixtures_monthly_multipliers = nil
       when SchedulesFile::Columns[:PlugLoadsOther].name
         hpxml_bldg.plug_loads.select { |pl| pl.plug_load_type == HPXML::PlugLoadTypeOther }.each do |plug_load|
           plug_load.weekday_fractions = nil
           plug_load.weekend_fractions = nil
+          plug_load.daily_multipliers = nil
           plug_load.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:PlugLoadsTV].name
         hpxml_bldg.plug_loads.select { |pl| pl.plug_load_type == HPXML::PlugLoadTypeTelevision }.each do |plug_load|
           plug_load.weekday_fractions = nil
           plug_load.weekend_fractions = nil
+          plug_load.daily_multipliers = nil
           plug_load.monthly_multipliers = nil
         end
       when SchedulesFile::Columns[:ElectricVehicle].name
         hpxml_bldg.vehicles.select { |v| v.vehicle_type == HPXML::VehicleTypeBEV }.each do |vehicle|
           vehicle.ev_weekday_fractions = nil
           vehicle.ev_weekend_fractions = nil
+          vehicle.ev_daily_multipliers = nil
           vehicle.ev_monthly_multipliers = nil
         end
       else

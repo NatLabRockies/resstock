@@ -339,8 +339,9 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
 
     # Conditioned space and setpoints
     spaces = {} # Map of HPXML locations => OpenStudio Space objects
-    Geometry.create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg)
-    hvac_season_days = HVAC.apply_setpoints(runner, model, weather, spaces, hpxml_bldg, hpxml.header, schedules_file)
+    Geometry.create_conditioned_spaces(model, spaces, hpxml_bldg)
+    ceiling_fan_sch, ceiling_fan_design_level = HVAC.create_ceiling_fan_schedule(runner, model, weather, hpxml_bldg, hpxml.header, schedules_file) # Before setpoints, for ceiling fan setpoint offset
+    hvac_season_days = HVAC.apply_setpoints(runner, model, spaces, hpxml_bldg, hpxml.header, schedules_file, ceiling_fan_sch)
     create_global_ems_sensors(model, spaces, hpxml_bldg)
 
     # Geometry & Enclosure
@@ -349,10 +350,11 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     Geometry.apply_rim_joists(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_floors(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_foundation_walls_slabs(runner, model, spaces, weather, hpxml_bldg, hpxml.header, schedules_file)
+    Geometry.apply_interzonal_foundation_walls(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_windows(runner, model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_doors(model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_skylights(runner, model, spaces, hpxml_bldg, hpxml.header)
-    Geometry.apply_conditioned_floor_area(model, spaces, hpxml_bldg)
+    Geometry.apply_conditioned_floor_area(model, spaces, hpxml_bldg, hpxml.header)
     Geometry.apply_thermal_mass(model, spaces, hpxml_bldg, hpxml.header)
     Geometry.set_zone_volumes(spaces, hpxml_bldg, hpxml.header)
     Geometry.explode_surfaces(model, hpxml_bldg)
@@ -360,7 +362,7 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     # HVAC
     airloop_map = HVAC.apply_hvac_systems(runner, model, weather, spaces, hpxml_bldg, hpxml.header, schedules_file, hvac_season_days)
     HVAC.apply_dehumidifiers(runner, model, spaces, hpxml_bldg, hpxml.header)
-    HVAC.apply_ceiling_fans(runner, model, spaces, weather, hpxml_bldg, hpxml.header, schedules_file)
+    HVAC.apply_ceiling_fans(model, spaces, ceiling_fan_sch, ceiling_fan_design_level)
 
     # Hot Water & Appliances
     Waterheater.apply_dhw_appliances(runner, model, weather, spaces, hpxml_bldg, hpxml.header, schedules_file)
@@ -408,8 +410,8 @@ class HPXMLToOpenStudio < OpenStudio::Measure::ModelMeasure
     # Store the fraction of windows operable before we collapse surfaces
     hpxml_bldg.additional_properties.initial_frac_windows_operable = hpxml_bldg.fraction_of_windows_operable()
 
-    # Calculate foundation/walls top before we collapse surfaces (which may average foundation wall depths)
-    Geometry.apply_foundation_and_walls_top(hpxml_bldg, hpxml_header)
+    # Calculate above-grade floor/walls top before we collapse surfaces (which may average foundation wall depths)
+    Geometry.apply_above_grade_floor_and_walls_top(hpxml_bldg, hpxml_header)
 
     # Make adjustments for modeling purposes
     hpxml_bldg.collapse_enclosure_surfaces() # Speeds up simulation

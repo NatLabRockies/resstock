@@ -991,7 +991,7 @@ class ReportSimulationOutput < OpenStudio::Measure::ReportingMeasure
     get_hpxml_system_ids.each do |sys_id|
       @end_uses.each do |eu_key, end_use|
         annual_output = end_use.annual_output_by_system[sys_id].to_f
-        next if annual_output <= 0
+        next if annual_output <= 1e-6
 
         system_use_output = BaseOutput.new
         @system_uses[[sys_id, eu_key]] = system_use_output

@@ -403,6 +403,7 @@
             <extension>
               <RecirculationPumpWeekdayScheduleFractions>0.012, 0.006, 0.004, 0.005, 0.010, 0.034, 0.078, 0.086, 0.080, 0.067, 0.056, 0.047, 0.040, 0.035, 0.033, 0.031, 0.038, 0.051, 0.060, 0.060, 0.055, 0.048, 0.038, 0.026</RecirculationPumpWeekdayScheduleFractions>
               <RecirculationPumpWeekendScheduleFractions>0.012, 0.006, 0.004, 0.005, 0.010, 0.034, 0.078, 0.086, 0.080, 0.067, 0.056, 0.047, 0.040, 0.035, 0.033, 0.031, 0.038, 0.051, 0.060, 0.060, 0.055, 0.048, 0.038, 0.026</RecirculationPumpWeekendScheduleFractions>
+              <RecirculationPumpDailyScheduleMultipliers>1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0</RecirculationPumpDailyScheduleMultipliers>
               <RecirculationPumpMonthlyScheduleMultipliers>1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0</RecirculationPumpMonthlyScheduleMultipliers>
             </extension>
           </HotWaterDistribution>
