@@ -3,8 +3,8 @@
   <schema_version>3.1</schema_version>
   <name>res_stock_arguments_post_hpxml</name>
   <uid>db102ce5-ac96-4ef9-90d3-abbe53478716</uid>
-  <version_id>25eb3210-d38b-48f2-8670-57fde85b3842</version_id>
-  <version_modified>2026-07-08T22:26:35Z</version_modified>
+  <version_id>84c78b0c-1b1d-4d4d-a980-b098e149ff63</version_id>
+  <version_modified>2026-12-30T01:39:44Z</version_modified>
   <xml_checksum>2C38F48B</xml_checksum>
   <class_name>ResStockArgumentsPostHPXML</class_name>
   <display_name>ResStock Arguments Post-HPXML</display_name>
@@ -99,7 +99,7 @@
     <argument>
       <name>location_site_type</name>
       <display_name>Location: Site Type</display_name>
-      <description>The terrain/shielding of the home, for the infiltration model. Defaults to 'Suburban, Normal' for single-family detached and manufactured home and 'Suburban, Well-Shielded' for single-family attached and apartment units.</description>
+      <description>The terrain/shielding of the home, for the infiltration model.</description>
       <type>Choice</type>
       <required>false</required>
       <model_dependent>false</model_dependent>
@@ -513,7 +513,7 @@
     <argument>
       <name>geometry_unit_num_bathrooms</name>
       <display_name>Geometry: Unit Number of Bathrooms</display_name>
-      <description>The number of bathrooms in the unit. Defaults to NumberofBedrooms/2 + 0.5.</description>
+      <description>The number of bathrooms in the unit.</description>
       <type>Choice</type>
       <required>false</required>
       <model_dependent>false</model_dependent>
@@ -840,10 +840,6 @@
           <display_name>Crawlspace, Unvented</display_name>
         </choice>
         <choice>
-          <value>Crawlspace, Conditioned</value>
-          <display_name>Crawlspace, Conditioned</display_name>
-        </choice>
-        <choice>
           <value>Basement, Unconditioned</value>
           <display_name>Basement, Unconditioned</display_name>
         </choice>
@@ -878,14 +874,6 @@
         <choice>
           <value>Detailed Example: Crawlspace, Vented, Above-Grade</value>
           <display_name>Detailed Example: Crawlspace, Vented, Above-Grade</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Basement, Conditioned</value>
-          <display_name>ASHRAE 140 Tests: Basement, Conditioned</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Basement, Unconditioned</value>
-          <display_name>ASHRAE 140 Tests: Basement, Unconditioned</display_name>
         </choice>
       </choices>
     </argument>
@@ -1276,18 +1264,6 @@
           <value>Wood Frame, IECC U-0.028</value>
           <display_name>Wood Frame, IECC U-0.028</display_name>
         </choice>
-        <choice>
-          <value>HERS DSE Tests: Wood Frame, R-11</value>
-          <display_name>HERS DSE Tests: Wood Frame, R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Frame, Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Wood Frame, Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Frame, R-11</value>
-          <display_name>ASHRAE 140 Tests: Wood Frame, R-11</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1350,6 +1326,10 @@
         <choice>
           <value>Wood Frame, IECC U-0.033</value>
           <display_name>Wood Frame, IECC U-0.033</display_name>
+        </choice>
+        <choice>
+          <value>Wood Frame, IECC U-0.028</value>
+          <display_name>Wood Frame, IECC U-0.028</display_name>
         </choice>
       </choices>
     </argument>
@@ -1464,14 +1444,6 @@
         <choice>
           <value>Exterior, R-20</value>
           <display_name>Exterior, R-20</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-11</value>
-          <display_name>ASHRAE 140 Tests: R-11</display_name>
         </choice>
       </choices>
     </argument>
@@ -1678,18 +1650,6 @@
           <value>IECC U-0.024</value>
           <display_name>IECC U-0.024</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-11</value>
-          <display_name>ASHRAE 140 Tests: R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-19</value>
-          <display_name>ASHRAE 140 Tests: R-19</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-19 + R-38</value>
-          <display_name>ASHRAE 140 Tests: R-19 + R-38</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1745,10 +1705,6 @@
           <value>IECC U-0.024</value>
           <display_name>IECC U-0.024</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Uninsulated</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -1781,6 +1737,10 @@
           <display_name>Asphalt/Fiberglass Shingles, Light</display_name>
         </choice>
         <choice>
+          <value>Asphalt/Fiberglass Shingles, White</value>
+          <display_name>Asphalt/Fiberglass Shingles, White</display_name>
+        </choice>
+        <choice>
           <value>Asphalt/Fiberglass Shingles, Reflective</value>
           <display_name>Asphalt/Fiberglass Shingles, Reflective</display_name>
         </choice>
@@ -1803,6 +1763,10 @@
         <choice>
           <value>Tile/Slate, Light</value>
           <display_name>Tile/Slate, Light</display_name>
+        </choice>
+        <choice>
+          <value>Tile/Slate, White</value>
+          <display_name>Tile/Slate, White</display_name>
         </choice>
         <choice>
           <value>Tile/Slate, Reflective</value>
@@ -1829,6 +1793,10 @@
           <display_name>Metal, Light</display_name>
         </choice>
         <choice>
+          <value>Metal, White</value>
+          <display_name>Metal, White</display_name>
+        </choice>
+        <choice>
           <value>Metal, Reflective</value>
           <display_name>Metal, Reflective</display_name>
         </choice>
@@ -1851,6 +1819,10 @@
         <choice>
           <value>Wood Shingles/Shakes, Light</value>
           <display_name>Wood Shingles/Shakes, Light</display_name>
+        </choice>
+        <choice>
+          <value>Wood Shingles/Shakes, White</value>
+          <display_name>Wood Shingles/Shakes, White</display_name>
         </choice>
         <choice>
           <value>Wood Shingles/Shakes, Reflective</value>
@@ -1877,6 +1849,10 @@
           <display_name>Shingles, Light</display_name>
         </choice>
         <choice>
+          <value>Shingles, White</value>
+          <display_name>Shingles, White</display_name>
+        </choice>
+        <choice>
           <value>Shingles, Reflective</value>
           <display_name>Shingles, Reflective</display_name>
         </choice>
@@ -1899,6 +1875,10 @@
         <choice>
           <value>Synthetic Sheeting, Light</value>
           <display_name>Synthetic Sheeting, Light</display_name>
+        </choice>
+        <choice>
+          <value>Synthetic Sheeting, White</value>
+          <display_name>Synthetic Sheeting, White</display_name>
         </choice>
         <choice>
           <value>Synthetic Sheeting, Reflective</value>
@@ -1925,6 +1905,10 @@
           <display_name>EPS Sheathing, Light</display_name>
         </choice>
         <choice>
+          <value>EPS Sheathing, White</value>
+          <display_name>EPS Sheathing, White</display_name>
+        </choice>
+        <choice>
           <value>EPS Sheathing, Reflective</value>
           <display_name>EPS Sheathing, Reflective</display_name>
         </choice>
@@ -1949,24 +1933,12 @@
           <display_name>Concrete, Light</display_name>
         </choice>
         <choice>
+          <value>Concrete, White</value>
+          <display_name>Concrete, White</display_name>
+        </choice>
+        <choice>
           <value>Concrete, Reflective</value>
           <display_name>Concrete, Reflective</display_name>
-        </choice>
-        <choice>
-          <value>Cool Roof</value>
-          <display_name>Cool Roof</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Low Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Low Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Typical Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Typical Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
       </choices>
     </argument>
@@ -2202,18 +2174,6 @@
           <value>Wood Stud, IECC U-0.045</value>
           <display_name>Wood Stud, IECC U-0.045</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, Uninsulated</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, Uninsulated</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, R-11</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, R-11</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Wood Stud, R-18</value>
-          <display_name>ASHRAE 140 Tests: Wood Stud, R-18</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -2269,10 +2229,6 @@
           <value>R-21</value>
           <display_name>R-21</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: R-7.2</value>
-          <display_name>ASHRAE 140 Tests: R-7.2</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -2309,6 +2265,10 @@
           <display_name>Vinyl, Light</display_name>
         </choice>
         <choice>
+          <value>Vinyl, White</value>
+          <display_name>Vinyl, White</display_name>
+        </choice>
+        <choice>
           <value>Vinyl, Reflective</value>
           <display_name>Vinyl, Reflective</display_name>
         </choice>
@@ -2331,6 +2291,10 @@
         <choice>
           <value>Wood, Light</value>
           <display_name>Wood, Light</display_name>
+        </choice>
+        <choice>
+          <value>Wood, White</value>
+          <display_name>Wood, White</display_name>
         </choice>
         <choice>
           <value>Wood, Reflective</value>
@@ -2357,6 +2321,10 @@
           <display_name>Brick, Light</display_name>
         </choice>
         <choice>
+          <value>Brick, White</value>
+          <display_name>Brick, White</display_name>
+        </choice>
+        <choice>
           <value>Brick, Reflective</value>
           <display_name>Brick, Reflective</display_name>
         </choice>
@@ -2379,6 +2347,10 @@
         <choice>
           <value>Stucco, Light</value>
           <display_name>Stucco, Light</display_name>
+        </choice>
+        <choice>
+          <value>Stucco, White</value>
+          <display_name>Stucco, White</display_name>
         </choice>
         <choice>
           <value>Stucco, Reflective</value>
@@ -2405,6 +2377,10 @@
           <display_name>Synthetic Stucco, Light</display_name>
         </choice>
         <choice>
+          <value>Synthetic Stucco, White</value>
+          <display_name>Synthetic Stucco, White</display_name>
+        </choice>
+        <choice>
           <value>Synthetic Stucco, Reflective</value>
           <display_name>Synthetic Stucco, Reflective</display_name>
         </choice>
@@ -2427,6 +2403,10 @@
         <choice>
           <value>Fiber-Cement, Light</value>
           <display_name>Fiber-Cement, Light</display_name>
+        </choice>
+        <choice>
+          <value>Fiber-Cement, White</value>
+          <display_name>Fiber-Cement, White</display_name>
         </choice>
         <choice>
           <value>Fiber-Cement, Reflective</value>
@@ -2453,6 +2433,10 @@
           <display_name>Composition Shingle, Light</display_name>
         </choice>
         <choice>
+          <value>Composition Shingle, White</value>
+          <display_name>Composition Shingle, White</display_name>
+        </choice>
+        <choice>
           <value>Composition Shingle, Reflective</value>
           <display_name>Composition Shingle, Reflective</display_name>
         </choice>
@@ -2475,6 +2459,10 @@
         <choice>
           <value>Aluminum, Light</value>
           <display_name>Aluminum, Light</display_name>
+        </choice>
+        <choice>
+          <value>Aluminum, White</value>
+          <display_name>Aluminum, White</display_name>
         </choice>
         <choice>
           <value>Aluminum, Reflective</value>
@@ -2501,6 +2489,10 @@
           <display_name>Stone, Light</display_name>
         </choice>
         <choice>
+          <value>Stone, White</value>
+          <display_name>Stone, White</display_name>
+        </choice>
+        <choice>
           <value>Stone, Reflective</value>
           <display_name>Stone, Reflective</display_name>
         </choice>
@@ -2523,6 +2515,10 @@
         <choice>
           <value>Asbestos, Light</value>
           <display_name>Asbestos, Light</display_name>
+        </choice>
+        <choice>
+          <value>Asbestos, White</value>
+          <display_name>Asbestos, White</display_name>
         </choice>
         <choice>
           <value>Asbestos, Reflective</value>
@@ -2549,20 +2545,12 @@
           <display_name>Masonite, Light</display_name>
         </choice>
         <choice>
+          <value>Masonite, White</value>
+          <display_name>Masonite, White</display_name>
+        </choice>
+        <choice>
           <value>Masonite, Reflective</value>
           <display_name>Masonite, Reflective</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Low Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Low Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Typical Solar Absorptance</value>
-          <display_name>ASHRAE 140 Tests: Typical Solar Absorptance</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
       </choices>
     </argument>
@@ -2750,14 +2738,6 @@
         <choice>
           <value>EnergyStar, Southern</value>
           <display_name>EnergyStar, Southern</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Single, Clear</value>
-          <display_name>ASHRAE 140 Tests: Single, Clear</display_name>
-        </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Double, Low-E</value>
-          <display_name>ASHRAE 140 Tests: Double, Low-E</display_name>
         </choice>
       </choices>
     </argument>
@@ -3177,10 +3157,6 @@
           <value>Detailed Example: 1.5ft, Back/Left/Right Windows, 2ft Offset, 4ft Window Height</value>
           <display_name>Detailed Example: 1.5ft, Back/Left/Right Windows, 2ft Offset, 4ft Window Height</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: 2.5ft, Front Windows</value>
-          <display_name>ASHRAE 140 Tests: 2.5ft, Front Windows</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -3351,10 +3327,6 @@
           <value>Detailed Example: Insulated Fiberglass/Steel, R-4.4</value>
           <display_name>Detailed Example: Insulated Fiberglass/Steel, R-4.4</display_name>
         </choice>
-        <choice>
-          <value>ASHRAE 140 Tests: Solid Wood</value>
-          <display_name>ASHRAE 140 Tests: Solid Wood</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -3517,10 +3489,6 @@
         <choice>
           <value>1.5 nACH</value>
           <display_name>1.5 nACH</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 3.57 ACH50</value>
@@ -3786,16 +3754,16 @@
           <display_name>Fireplace, 100% Efficiency</display_name>
         </choice>
         <choice>
-          <value>Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light</value>
-          <display_name>Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light</display_name>
+          <value>Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light</value>
+          <display_name>Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
         <choice>
           <value>Detailed Example: Floor Furnace, 80% AFUE, 600 Btu/hr Pilot Light</value>
           <display_name>Detailed Example: Floor Furnace, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
         <choice>
-          <value>Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light</value>
-          <display_name>Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light</display_name>
+          <value>Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light</value>
+          <display_name>Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
       </choices>
     </argument>
@@ -4730,10 +4698,6 @@
           <value>Detailed Example: Ductless Mini-Split HP, SEER2 19.0, HSPF2 9.0, Normalized Detailed Performance</value>
           <display_name>Detailed Example: Ductless Mini-Split HP, SEER2 19.0, HSPF2 9.0, Normalized Detailed Performance</display_name>
         </choice>
-        <choice>
-          <value>HERS HVAC Tests: Central HP, SEER2 12.4, HSPF2 8.4</value>
-          <display_name>HERS HVAC Tests: Central HP, SEER2 12.4, HSPF2 8.4</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -5643,16 +5607,16 @@
           <display_name>Fireplace, 100% Efficiency</display_name>
         </choice>
         <choice>
-          <value>Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light</value>
-          <display_name>Detailed Example: Central Furnace, 92% AFUE, 600 Btu/hr Pilot Light</display_name>
+          <value>Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light</value>
+          <display_name>Detailed Example: Central Furnace, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
         <choice>
           <value>Detailed Example: Floor Furnace, 80% AFUE, 600 Btu/hr Pilot Light</value>
           <display_name>Detailed Example: Floor Furnace, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
         <choice>
-          <value>Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light</value>
-          <display_name>Detailed Example: Boiler, 92% AFUE, 600 Btu/hr Pilot Light</display_name>
+          <value>Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light</value>
+          <display_name>Detailed Example: Boiler, 80% AFUE, 600 Btu/hr Pilot Light</display_name>
         </choice>
       </choices>
     </argument>
@@ -6264,10 +6228,6 @@
           <value>Detailed Example: 400 CFM50 (75% Supply), R-6</value>
           <display_name>Detailed Example: 400 CFM50 (75% Supply), R-6</display_name>
         </choice>
-        <choice>
-          <value>HERS DSE Tests: 250 CFM25, R-6</value>
-          <display_name>HERS DSE Tests: 250 CFM25, R-6</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -6813,14 +6773,6 @@
           <value>Detailed Example: Natural Gas, Tankless, EF 0.95</value>
           <display_name>Detailed Example: Natural Gas, Tankless, EF 0.95</display_name>
         </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.56</value>
-          <display_name>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.56</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.62</value>
-          <display_name>HERS Hot Water Tests: Natural Gas, Tank, 40 gal, EF 0.62</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -6922,14 +6874,6 @@
         <choice>
           <value>Insulated, Recirc, Manual Demand Control</value>
           <display_name>Insulated, Recirc, Manual Demand Control</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Insulated, Recirc, Uncontrolled</value>
-          <display_name>HERS Hot Water Tests: Insulated, Recirc, Uncontrolled</display_name>
-        </choice>
-        <choice>
-          <value>HERS Hot Water Tests: Insulated, Recirc, Manual Demand Control</value>
-          <display_name>HERS Hot Water Tests: Insulated, Recirc, Manual Demand Control</display_name>
         </choice>
       </choices>
     </argument>
@@ -7093,10 +7037,6 @@
           <value>55% Efficient, Preheats Hot and Cold, 1 Shower</value>
           <display_name>55% Efficient, Preheats Hot and Cold, 1 Shower</display_name>
         </choice>
-        <choice>
-          <value>HERS Hot Water Tests: 54% Efficient, Preheats Hot and Cold, All Showers</value>
-          <display_name>HERS Hot Water Tests: 54% Efficient, Preheats Hot and Cold, All Showers</display_name>
-        </choice>
       </choices>
     </argument>
     <argument>
@@ -7125,8 +7065,8 @@
           <display_name>Direct, Flat Plate, 40 sqft</display_name>
         </choice>
         <choice>
-          <value>Direct. Flat Plate, 64 sqft</value>
-          <display_name>Direct. Flat Plate, 64 sqft</display_name>
+          <value>Direct, Flat Plate, 64 sqft</value>
+          <display_name>Direct, Flat Plate, 64 sqft</display_name>
         </choice>
         <choice>
           <value>Direct, Integrated Collector Storage, 40 sqft</value>
@@ -8274,6 +8214,18 @@
           <value>Detailed Example: 20.0 kWh, 6 kW, Outside, 80% Efficiency</value>
           <display_name>Detailed Example: 20.0 kWh, 6 kW, Outside, 80% Efficiency</display_name>
         </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Heated Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Heated Space</display_name>
+        </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Multifamily Buffer Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Multifamily Buffer Space</display_name>
+        </choice>
+        <choice>
+          <value>Detailed Example: 20.0 kWh, 6 kW, Other Non-Freezing Space</value>
+          <display_name>Detailed Example: 20.0 kWh, 6 kW, Other Non-Freezing Space</display_name>
+        </choice>
       </choices>
     </argument>
     <argument>
@@ -8836,10 +8788,6 @@
           <display_name>CEE Tier II, 2018, 200% Usage</display_name>
         </choice>
         <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
-        </choice>
-        <choice>
           <value>Detailed Example: MEF 1.65</value>
           <display_name>Detailed Example: MEF 1.65</display_name>
         </choice>
@@ -8991,14 +8939,6 @@
           <display_name>Propane, Standard, 200% Usage</display_name>
         </choice>
         <choice>
-          <value>HERS Reference: Electricity</value>
-          <display_name>HERS Reference: Electricity</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: Natural Gas</value>
-          <display_name>HERS Reference: Natural Gas</display_name>
-        </choice>
-        <choice>
           <value>Detailed Example: Electricity, EF 4.29</value>
           <display_name>Detailed Example: Electricity, EF 4.29</display_name>
         </choice>
@@ -9088,10 +9028,6 @@
         <choice>
           <value>EnergyStar, Compact, 200% Usage</value>
           <display_name>EnergyStar, Compact, 200% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: EF 0.7, Compact</value>
@@ -9255,18 +9191,6 @@
         <choice>
           <value>348 kWh/yr, 110% Usage</value>
           <display_name>348 kWh/yr, 110% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 2-Bedroom Home</value>
-          <display_name>HERS Reference: 2-Bedroom Home</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 3-Bedroom Home</value>
-          <display_name>HERS Reference: 3-Bedroom Home</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference: 4-Bedroom Home</value>
-          <display_name>HERS Reference: 4-Bedroom Home</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 650 kWh/yr, Conditioned Basement</value>
@@ -10025,10 +9949,6 @@
         <choice>
           <value>100% CFL, 200% Usage</value>
           <display_name>100% CFL, 200% Usage</display_name>
-        </choice>
-        <choice>
-          <value>HERS Reference</value>
-          <display_name>HERS Reference</display_name>
         </choice>
         <choice>
           <value>Detailed Example: 40% CFL, 10% LFL, 25% LED</value>
@@ -11020,10 +10940,6 @@
           <display_name>Heat Pump Backup Staging, 10 kW</display_name>
         </choice>
         <choice>
-          <value>Experimental Ground-to-Air Heat Pump Model</value>
-          <display_name>Experimental Ground-to-Air Heat Pump Model</display_name>
-        </choice>
-        <choice>
           <value>HVAC Allow Increased Fixed Capacities</value>
           <display_name>HVAC Allow Increased Fixed Capacities</display_name>
         </choice>
@@ -11089,10 +11005,6 @@
         <choice>
           <value>Heat Pump Backup Staging, 10 kW</value>
           <display_name>Heat Pump Backup Staging, 10 kW</display_name>
-        </choice>
-        <choice>
-          <value>Experimental Ground-to-Air Heat Pump Model</value>
-          <display_name>Experimental Ground-to-Air Heat Pump Model</display_name>
         </choice>
         <choice>
           <value>HVAC Allow Increased Fixed Capacities</value>
@@ -12656,7 +12568,7 @@
       <filename>hvac_flexibility/detailed_schedule_generator.rb</filename>
       <filetype>rb</filetype>
       <usage_type>resource</usage_type>
-      <checksum>4BE45F44</checksum>
+      <checksum>041B664A</checksum>
     </file>
     <file>
       <filename>hvac_flexibility/hvac.rb</filename>
@@ -12674,7 +12586,7 @@
       <filename>measure.txt</filename>
       <filetype>txt</filetype>
       <usage_type>resource</usage_type>
-      <checksum>30E35BE3</checksum>
+      <checksum>92CCCA20</checksum>
     </file>
     <file>
       <filename>test_hvac_load_flexibility.rb</filename>
