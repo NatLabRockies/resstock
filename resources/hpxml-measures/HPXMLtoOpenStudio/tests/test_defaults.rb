@@ -9,6 +9,7 @@ require_relative 'util.rb'
 
 class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
   ConstantDaySchedule = '0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1'
+  ConstantWeekSchedule = '1, 1, 1, 1, 1, 1, 1'
   ConstantMonthSchedule = '1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1'
 
   def setup
@@ -247,10 +248,6 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     # Test inputs not overridden by defaults
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-air-to-air-heat-pump-1-speed.xml')
     hpxml_bldg.dst_observed = false
-    hpxml_bldg.dst_begin_month = 3
-    hpxml_bldg.dst_begin_day = 3
-    hpxml_bldg.dst_end_month = 10
-    hpxml_bldg.dst_end_day = 10
     hpxml_bldg.state_code = 'CA'
     hpxml_bldg.city = 'CityName'
     hpxml_bldg.time_zone_utc_offset = -8
@@ -319,7 +316,20 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     _test_default_building_values(default_hpxml_bldg, true, 3, 12, 11, 5, 'CO', 'Denver Intl Ap', -7, 5413.4, 39.83, -104.65, 3, HPXML::HeatPumpSizingHERS, false,
                                   5, 1, 10, 31, 6.8, 91.76, HPXML::ManualJDailyTempRangeHigh, 70.0, 75.0, 0.45, -28.8, 2400.0, 0.0, 4, HPXML::HeatPumpBackupSizingEmergency, HPXML::ManualJInfiltrationMethodBlowerDoor, 4)
 
-    # Test defaults w/ StateCode (defaulted based on EPW)
+    # Test defaults w/ explicit StateCode (no DST)
+    hpxml_bldg.state_code = 'PR'
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(false, default_hpxml_bldg.dst_observed)
+
+    # Test defaults w/ explicit StateCode (DST)
+    hpxml_bldg.state_code = 'CO'
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(true, default_hpxml_bldg.dst_observed)
+
+    # Test defaults w/ StateCode defaulted based on EPW
+    hpxml_bldg.state_code = nil
     hpxml_bldg.climate_and_risk_zones.weather_station_epw_filepath = 'USA_AZ_Phoenix-Sky.Harbor.Intl.AP.722780_TMY3.epw'
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
@@ -328,6 +338,23 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_nil(default_hpxml_bldg.dst_begin_day)
     assert_nil(default_hpxml_bldg.dst_end_month)
     assert_nil(default_hpxml_bldg.dst_end_day)
+
+    # Test defaults w/ StateCode where DST is not typically observed, but DST dates are provided
+    hpxml_bldg.dst_begin_month = 3
+    hpxml_bldg.dst_begin_day = 3
+    hpxml_bldg.dst_end_month = 10
+    hpxml_bldg.dst_end_day = 10
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(true, default_hpxml_bldg.dst_observed)
+    assert_equal(3, default_hpxml_bldg.dst_begin_month)
+    assert_equal(3, default_hpxml_bldg.dst_begin_day)
+    assert_equal(10, default_hpxml_bldg.dst_end_month)
+    assert_equal(10, default_hpxml_bldg.dst_end_day)
+    hpxml_bldg.dst_begin_month = nil
+    hpxml_bldg.dst_begin_day = nil
+    hpxml_bldg.dst_end_month = nil
+    hpxml_bldg.dst_end_day = nil
 
     # Test defaults w/ ZipCode (in a different state than the weather station)
     hpxml_bldg.zip_code = '86441'
@@ -482,30 +509,34 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
     hpxml_bldg.building_occupancy.weekday_fractions = ConstantDaySchedule
     hpxml_bldg.building_occupancy.weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.building_occupancy.daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.building_occupancy.monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.building_occupancy.general_water_use_usage_multiplier = 2.0
     hpxml_bldg.building_occupancy.general_water_use_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.building_occupancy.general_water_use_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.building_occupancy.general_water_use_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.building_occupancy.general_water_use_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_occupancy_values(default_hpxml_bldg, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule,
-                                   ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, 2.0)
+    _test_default_occupancy_values(default_hpxml_bldg, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule,
+                                   ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, 2.0)
 
     # Test defaults
     hpxml_bldg.building_occupancy.weekday_fractions = nil
     hpxml_bldg.building_occupancy.weekend_fractions = nil
+    hpxml_bldg.building_occupancy.daily_multipliers = nil
     hpxml_bldg.building_occupancy.monthly_multipliers = nil
     hpxml_bldg.building_occupancy.general_water_use_usage_multiplier = nil
     hpxml_bldg.building_occupancy.general_water_use_weekday_fractions = nil
     hpxml_bldg.building_occupancy.general_water_use_weekend_fractions = nil
+    hpxml_bldg.building_occupancy.general_water_use_daily_multipliers = nil
     hpxml_bldg.building_occupancy.general_water_use_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_occ_sched = @default_schedules_csv_data[SchedulesFile::Columns[:Occupants].name]
     default_gwu_sched = @default_schedules_csv_data[SchedulesFile::Columns[:GeneralWaterUse].name]
-    _test_default_occupancy_values(default_hpxml_bldg, default_occ_sched['WeekdayScheduleFractions'], default_occ_sched['WeekendScheduleFractions'], default_occ_sched['MonthlyScheduleMultipliers'],
-                                   default_gwu_sched['GeneralWaterUseWeekdayScheduleFractions'], default_gwu_sched['GeneralWaterUseWeekendScheduleFractions'], default_gwu_sched['GeneralWaterUseMonthlyScheduleMultipliers'], 1.0)
+    _test_default_occupancy_values(default_hpxml_bldg, default_occ_sched['WeekdayScheduleFractions'], default_occ_sched['WeekendScheduleFractions'], default_occ_sched['DailyScheduleMultipliers'], default_occ_sched['MonthlyScheduleMultipliers'],
+                                   default_gwu_sched['GeneralWaterUseWeekdayScheduleFractions'], default_gwu_sched['GeneralWaterUseWeekendScheduleFractions'], default_gwu_sched['GeneralWaterUseDailyScheduleMultipliers'], default_gwu_sched['GeneralWaterUseMonthlyScheduleMultipliers'], 1.0)
   end
 
   def test_building_construction
@@ -549,6 +580,28 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     _test_default_building_construction_values(default_hpxml_bldg, 10800, 8.0, 2, 1, 2)
+
+    # Test defaults w/ vented crawlspace
+    hpxml, hpxml_bldg = _create_hpxml('base-foundation-vented-crawlspace.xml')
+    hpxml_bldg.building_construction.conditioned_building_volume = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_building_construction_values(default_hpxml_bldg, 10800, 8.0, 2, 1, 1.75)
+
+    # Test defaults w/ unconditioned basement
+    hpxml, hpxml_bldg = _create_hpxml('base-foundation-unconditioned-basement-above-grade.xml')
+    hpxml_bldg.building_construction.conditioned_building_volume = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_building_construction_values(default_hpxml_bldg, 10800, 8.0, 2, 1, 4.75)
+
+    # Test defaults w/ unvented crawlspace within infiltration volume
+    hpxml, hpxml_bldg = _create_hpxml('base-foundation-unvented-crawlspace.xml')
+    hpxml_bldg.building_construction.conditioned_building_volume = nil
+    hpxml_bldg.foundations[0].within_infiltration_volume = true
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_building_construction_values(default_hpxml_bldg, 10800, 8.0, 2, 1, 1.75)
 
     # Test defaults w/ cathedral ceiling
     hpxml, hpxml_bldg = _create_hpxml('base-atticroof-cathedral.xml')
@@ -845,8 +898,8 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.attics[0].within_infiltration_volume = true
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    assert_in_epsilon(16.22, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
-    assert_in_epsilon(14500, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
+    assert_in_epsilon(17.19, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
+    assert_in_epsilon(14933, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
 
     # Test unconditioned basement
     hpxml, hpxml_bldg = _create_hpxml('base-foundation-unconditioned-basement.xml')
@@ -867,7 +920,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.air_infiltration_measurements[0].infiltration_height = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    assert_in_epsilon(16.5, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
+    assert_in_epsilon(16.75, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
     assert_in_epsilon(21600, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
 
     # Test 2 story building
@@ -878,7 +931,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.air_infiltration_measurements[0].infiltration_height = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    assert_in_epsilon(18.25, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
+    assert_in_epsilon(18.5, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
     assert_in_epsilon(32400, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
 
     # Test cathedral ceiling
@@ -889,8 +942,8 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.air_infiltration_measurements[0].infiltration_height = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    assert_in_epsilon(11.12, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
-    assert_in_epsilon(25300, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
+    assert_in_epsilon(11.28, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
+    assert_in_epsilon(25731, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
 
     # Test conditioned attic
     hpxml, hpxml_bldg = _create_hpxml('base-atticroof-conditioned.xml')
@@ -900,8 +953,8 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.air_infiltration_measurements[0].infiltration_height = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    assert_in_epsilon(19.37, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
-    assert_in_epsilon(30816, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
+    assert_in_epsilon(19.74, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_height, 0.01)
+    assert_in_epsilon(31032, default_hpxml_bldg.air_infiltration_measurements[0].infiltration_volume, 0.01)
   end
 
   def test_attics
@@ -1099,6 +1152,26 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     _test_default_wall_values(default_hpxml_bldg.walls[1], HPXML::SidingTypeWood, 0.55, HPXML::ColorLight, 0.90, HPXML::InteriorFinishNotPresent, nil, nil)
+
+    # Test radiant barrier defaults w/ interior finish thickness provided
+    hpxml, hpxml_bldg = _create_hpxml('base-atticroof-radiant-barrier.xml')
+    attic_wall = hpxml_bldg.walls.find { |w| w.interior_adjacent_to == HPXML::LocationAtticUnvented }
+    attic_wall.radiant_barrier_grade = nil
+    attic_wall.interior_finish_type = HPXML::InteriorFinishGypsumBoard
+    attic_wall.interior_finish_thickness = 0.25
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    default_attic_wall = default_hpxml_bldg.walls.find { |w| w.id == attic_wall.id }
+    assert_equal(true, default_attic_wall.radiant_barrier)
+    assert_equal(1, default_attic_wall.radiant_barrier_grade)
+    assert_equal(0.25, default_attic_wall.interior_finish_thickness)
+
+    attic_wall.radiant_barrier = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    default_attic_wall = default_hpxml_bldg.walls.find { |w| w.id == attic_wall.id }
+    assert_equal(false, default_attic_wall.radiant_barrier)
+    assert_nil(default_attic_wall.radiant_barrier_grade)
   end
 
   def test_foundation_walls
@@ -1179,6 +1252,23 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     _test_default_floor_values(default_hpxml_bldg.floors[0], HPXML::InteriorFinishNotPresent, nil)
+
+    # Test radiant barrier defaults w/ interior finish thickness provided
+    hpxml, hpxml_bldg = _create_hpxml('base-atticroof-radiant-barrier-ceiling.xml')
+    hpxml_bldg.floors[0].radiant_barrier_grade = nil
+    hpxml_bldg.floors[0].interior_finish_type = HPXML::InteriorFinishGypsumBoard
+    hpxml_bldg.floors[0].interior_finish_thickness = 0.25
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_floor_values(default_hpxml_bldg.floors[0], HPXML::InteriorFinishGypsumBoard, 0.25)
+    assert_equal(true, default_hpxml_bldg.floors[0].radiant_barrier)
+    assert_equal(1, default_hpxml_bldg.floors[0].radiant_barrier_grade)
+
+    hpxml_bldg.floors[0].radiant_barrier = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    assert_equal(false, default_hpxml_bldg.floors[0].radiant_barrier)
+    assert_nil(default_hpxml_bldg.floors[0].radiant_barrier_grade)
   end
 
   def test_slabs
@@ -1404,6 +1494,16 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_equal(1.0, default_hpxml_bldg.windows[0].interior_shading_factor_summer)
     assert_equal(1.0, default_hpxml_bldg.windows[0].interior_shading_factor_winter)
 
+    # Test defaults w/ unknown shading (treated as not present)
+    hpxml_bldg.windows[0].interior_shading_type = HPXML::InteriorShadingTypeUnknown
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+
+    assert_nil(default_hpxml_bldg.windows[0].interior_shading_coverage_summer)
+    assert_nil(default_hpxml_bldg.windows[0].interior_shading_coverage_winter)
+    assert_equal(1.0, default_hpxml_bldg.windows[0].interior_shading_factor_summer)
+    assert_equal(1.0, default_hpxml_bldg.windows[0].interior_shading_factor_winter)
+
     # Test defaults w/ other shading
     hpxml_bldg.windows[0].interior_shading_type = HPXML::InteriorShadingTypeOther
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -1456,6 +1556,16 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
 
     # Test defaults w/ none shading
     hpxml_bldg.windows[0].exterior_shading_type = HPXML::ExteriorShadingTypeNotPresent
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+
+    assert_nil(default_hpxml_bldg.windows[0].exterior_shading_coverage_summer)
+    assert_nil(default_hpxml_bldg.windows[0].exterior_shading_coverage_winter)
+    assert_equal(1.0, default_hpxml_bldg.windows[0].exterior_shading_factor_summer)
+    assert_equal(1.0, default_hpxml_bldg.windows[0].exterior_shading_factor_winter)
+
+    # Test defaults w/ unknown shading (treated as not present)
+    hpxml_bldg.windows[0].exterior_shading_type = HPXML::ExteriorShadingTypeUnknown
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
 
@@ -2151,25 +2261,34 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml, hpxml_bldg = _create_hpxml('base-hvac-space-heater-gas-only.xml')
     hpxml_bldg.heating_systems[0].fan_watts = 22
     hpxml_bldg.heating_systems[0].heating_capacity = 12345
+    hpxml_bldg.heating_systems[0].pilot_light = true
+    hpxml_bldg.heating_systems[0].pilot_light_btuh = 999
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 22, nil, 12345, 1.0)
+    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 22, nil, 12345, true, 999, 1.0)
 
     # Test autosizing with factors
     hpxml_bldg.heating_systems[0].heating_capacity = nil
     hpxml_bldg.heating_systems[0].heating_autosizing_factor = 1.2
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 22, nil, nil, 1.2)
+    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 22, nil, nil, true, 999, 1.2)
 
     # Test defaults
     hpxml_bldg.heating_systems[0].fan_watts = nil
     hpxml_bldg.heating_systems[0].heating_capacity = nil
+    hpxml_bldg.heating_systems[0].pilot_light_btuh = nil
     hpxml_bldg.heating_systems[0].heating_autosizing_factor = nil
     hpxml_bldg.heating_systems[0].heating_autosizing_limit = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 0, nil, nil, 1.0)
+    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 0, nil, nil, true, 500, 1.0)
+
+    # Test defaults w/o pilot
+    hpxml_bldg.heating_systems[0].pilot_light = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_space_heater_values(default_hpxml_bldg.heating_systems[0], 0, nil, nil, false, nil, 1.0)
   end
 
   def test_fireplaces
@@ -3830,20 +3949,22 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.hot_water_distributions[0].recirculation_branch_piping_length = 50.0
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.hot_water_distributions[0].recirculation_pump_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 50.0, 50.0, 65.0, 2.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 50.0, 50.0, 65.0, 2.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test inputs not overridden by defaults -- shared recirculation
     hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-water-heater-recirc.xml')
     hpxml_bldg.hot_water_distributions[0].shared_recirculation_pump_power = 333.0
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.hot_water_distributions[0].recirculation_pump_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_shared_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 333.0, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_shared_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 333.0, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults w/ conditioned basement
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
@@ -3877,12 +3998,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.hot_water_distributions[0].pipe_r_value = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekday_fractions = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekend_fractions = nil
+    hpxml_bldg.hot_water_distributions[0].recirculation_pump_daily_multipliers = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_rc_sched = @default_schedules_csv_data[SchedulesFile::Columns[:HotWaterRecirculationPump].name]
     default_dr_sched = @default_schedules_csv_data["#{SchedulesFile::Columns[:HotWaterRecirculationPump].name}_demand_control"]
-    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 166.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
+    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 166.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpDailyScheduleMultipliers'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
 
     # Test defaults w/ recirculation & unconditioned basement
     hpxml, hpxml_bldg = _create_hpxml('base-foundation-unconditioned-basement.xml')
@@ -3892,7 +4014,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
                                            recirculation_control_type: HPXML::DHWRecircControlTypeSensor)
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 156.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
+    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 156.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpDailyScheduleMultipliers'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
 
     # Test defaults w/ recirculation & 2-story building
     hpxml, hpxml_bldg = _create_hpxml('base-enclosure-2stories.xml')
@@ -3902,18 +4024,19 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
                                            recirculation_control_type: HPXML::DHWRecircControlTypeSensor)
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 186.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
+    _test_default_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 186.96, 10.0, 50.0, 0.0, default_dr_sched['RecirculationPumpWeekdayScheduleFractions'], default_dr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpDailyScheduleMultipliers'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
 
     # Test defaults w/ shared recirculation
     hpxml, hpxml_bldg = _create_hpxml('base-bldgtype-mf-unit-shared-water-heater-recirc.xml')
     hpxml_bldg.hot_water_distributions[0].shared_recirculation_pump_power = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekday_fractions = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_weekend_fractions = nil
+    hpxml_bldg.hot_water_distributions[0].recirculation_pump_daily_multipliers = nil
     hpxml_bldg.hot_water_distributions[0].recirculation_pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_ncr_sched = @default_schedules_csv_data["#{SchedulesFile::Columns[:HotWaterRecirculationPump].name}_no_control"]
-    _test_default_shared_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 220.0, default_ncr_sched['RecirculationPumpWeekdayScheduleFractions'], default_ncr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
+    _test_default_shared_recirc_distribution_values(default_hpxml_bldg.hot_water_distributions[0], 220.0, default_ncr_sched['RecirculationPumpWeekdayScheduleFractions'], default_ncr_sched['RecirculationPumpWeekendScheduleFractions'], default_rc_sched['RecirculationPumpDailyScheduleMultipliers'], default_rc_sched['RecirculationPumpMonthlyScheduleMultipliers'])
   end
 
   def test_water_fixtures
@@ -3922,6 +4045,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.water_heating.water_fixtures_usage_multiplier = 2.0
     hpxml_bldg.water_heating.water_fixtures_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.water_heating.water_fixtures_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.water_heating.water_fixtures_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.water_heating.water_fixtures_monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.water_fixtures[0].low_flow = false
     hpxml_bldg.water_fixtures[0].count = 9
@@ -3930,19 +4054,20 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.water_fixtures[1].count = 8
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_water_fixture_values(default_hpxml_bldg, 2.0, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, false, false)
+    _test_default_water_fixture_values(default_hpxml_bldg, 2.0, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, false, false)
 
     # Test defaults
     hpxml_bldg.water_heating.water_fixtures_usage_multiplier = nil
     hpxml_bldg.water_heating.water_fixtures_weekday_fractions = nil
     hpxml_bldg.water_heating.water_fixtures_weekend_fractions = nil
+    hpxml_bldg.water_heating.water_fixtures_daily_multipliers = nil
     hpxml_bldg.water_heating.water_fixtures_monthly_multipliers = nil
     hpxml_bldg.water_fixtures[0].low_flow = true
     hpxml_bldg.water_fixtures[1].flow_rate = 2
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_fx_sched = @default_schedules_csv_data[SchedulesFile::Columns[:HotWaterFixtures].name]
-    _test_default_water_fixture_values(default_hpxml_bldg, 1.0, default_fx_sched['WaterFixturesWeekdayScheduleFractions'], default_fx_sched['WaterFixturesWeekendScheduleFractions'], default_fx_sched['WaterFixturesMonthlyScheduleMultipliers'], true, true)
+    _test_default_water_fixture_values(default_hpxml_bldg, 1.0, default_fx_sched['WaterFixturesWeekdayScheduleFractions'], default_fx_sched['WaterFixturesWeekendScheduleFractions'], default_fx_sched['WaterFixturesDailyScheduleMultipliers'], default_fx_sched['WaterFixturesMonthlyScheduleMultipliers'], true, true)
   end
 
   def test_solar_thermal_systems
@@ -4202,6 +4327,23 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     _test_default_service_feeder_values(service_feeders.find { |sf| sf.type == HPXML::ElectricPanelLoadTypeKitchen }, 3000.0, false)
     _test_default_service_feeder_values(service_feeders.find { |sf| sf.type == HPXML::ElectricPanelLoadTypeLaundry }, 1500.0, false)
     _test_default_service_feeder_values(service_feeders.find { |sf| sf.type == HPXML::ElectricPanelLoadTypeOther }, 0, false)
+
+    # Test PV and battery branch circuit defaults
+    hpxml, hpxml_bldg = _create_hpxml('base-pv-battery.xml')
+    hpxml.header.service_feeders_load_calculation_types = [HPXML::ElectricPanelLoadCalculationType2023ExistingDwellingLoadBased]
+    hpxml_bldg.electric_panels.add(id: 'ElectricPanel')
+    branch_circuits = hpxml_bldg.electric_panels[0].branch_circuits
+    branch_circuits.add(id: "BranchCircuit#{branch_circuits.size + 1}",
+                        component_idrefs: [hpxml_bldg.pv_systems[0].id])
+    branch_circuits.add(id: "BranchCircuit#{branch_circuits.size + 1}",
+                        component_idrefs: [hpxml_bldg.batteries[0].id])
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    branch_circuits = default_hpxml_bldg.electric_panels[0].branch_circuits
+    pv_circuit = branch_circuits.find { |bc| bc.component_idrefs.include? default_hpxml_bldg.pv_systems[0].id }
+    battery_circuit = branch_circuits.find { |bc| bc.component_idrefs.include? default_hpxml_bldg.batteries[0].id }
+    assert_equal(HPXML::ElectricPanelVoltage240, pv_circuit.voltage)
+    assert_equal(HPXML::ElectricPanelVoltage240, battery_circuit.voltage)
   end
 
   def test_batteries
@@ -4319,12 +4461,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].ev_usage_multiplier = 1.5
     hpxml_bldg.vehicles[0].ev_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.vehicles[0].ev_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.vehicles[0].ev_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.vehicles[0].ev_monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.ev_chargers[0].charging_level = 3
     hpxml_bldg.ev_chargers[0].charging_power = 99
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 34.0, nil, 5000, 10, 0.18, HPXML::UnitsKwhPerMile, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, 3, 99)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 34.0, nil, 5000, 10, 0.18, HPXML::UnitsKwhPerMile, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, 3, 99)
 
     # Test w/ Ah instead of kWh
     hpxml_bldg.vehicles[0].nominal_capacity_kwh = nil
@@ -4333,21 +4476,21 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].usable_capacity_ah = 876.0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 0.18, HPXML::UnitsKwhPerMile, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, 3, 99)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 0.18, HPXML::UnitsKwhPerMile, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, 3, 99)
 
     # Test w/ mile/kWh
     hpxml_bldg.vehicles[0].fuel_economy_combined = 5.55
     hpxml_bldg.vehicles[0].fuel_economy_units = HPXML::UnitsMilePerKwh
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 5.55, HPXML::UnitsMilePerKwh, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, 3, 99)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 5.55, HPXML::UnitsMilePerKwh, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, 3, 99)
 
     # Test w/ mpge
     hpxml_bldg.vehicles[0].fuel_economy_combined = 107.0
     hpxml_bldg.vehicles[0].fuel_economy_units = HPXML::UnitsMPGe
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 107, HPXML::UnitsMPGe, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, 3, 99)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 987.0, nil, 876.0, 5000, 10, 107, HPXML::UnitsMPGe, 0.75, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, 3, 99)
 
     # Test defaults
     hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger.xml')
@@ -4363,6 +4506,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].ev_usage_multiplier = nil
     hpxml_bldg.vehicles[0].ev_weekday_fractions = nil
     hpxml_bldg.vehicles[0].ev_weekend_fractions = nil
+    hpxml_bldg.vehicles[0].ev_daily_multipliers = nil
     hpxml_bldg.vehicles[0].ev_monthly_multipliers = nil
     hpxml_bldg.ev_chargers[0].charging_level = nil
     hpxml_bldg.ev_chargers[0].charging_power = nil
@@ -4370,7 +4514,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
 
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ nominal kWh
     hpxml_bldg.vehicles[0].nominal_capacity_kwh = 45.0
@@ -4379,7 +4523,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].usable_capacity_ah = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 36.0, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 36.0, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ usable kWh
     hpxml_bldg.vehicles[0].nominal_capacity_kwh = nil
@@ -4388,7 +4532,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].usable_capacity_ah = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 36.0, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 45.0, nil, 36.0, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ nominal Ah
     hpxml_bldg.vehicles[0].nominal_capacity_kwh = nil
@@ -4397,7 +4541,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].usable_capacity_ah = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 280.0, nil, 224.0, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 280.0, nil, 224.0, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ usable Ah
     hpxml_bldg.vehicles[0].nominal_capacity_kwh = nil
@@ -4406,34 +4550,34 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].usable_capacity_ah = 224.0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 280.0, nil, 224.0, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, nil, 280.0, nil, 224.0, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ miles/year
     hpxml_bldg.vehicles[0].miles_per_year = 5000
     hpxml_bldg.vehicles[0].usable_capacity_ah = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5000, 4.36, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5000, 4.36, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ hours/week
     hpxml_bldg.vehicles[0].miles_per_year = nil
     hpxml_bldg.vehicles[0].hours_per_week = 5.0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 2, 5690)
 
     # Test defaults w/ Level 1 charger
     hpxml_bldg.ev_chargers[0].charging_level = 1
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], 1, 1600)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], 1, 1600)
 
     # Test defaults w/ charging power
     hpxml_bldg.ev_chargers[0].charging_level = nil
     hpxml_bldg.ev_chargers[0].charging_power = 3500
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['MonthlyScheduleMultipliers'], nil, 3500,)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 5737.0, 5.0, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, default_ev_sch['WeekdayScheduleFractions'], default_ev_sch['WeekendScheduleFractions'], default_ev_sch['DailyScheduleMultipliers'], default_ev_sch['MonthlyScheduleMultipliers'], nil, 3500,)
 
     # Test defaults w/ schedule file
     hpxml, hpxml_bldg = _create_hpxml('base-vehicle-ev-charger-scheduled.xml')
@@ -4448,12 +4592,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.vehicles[0].fraction_charged_home = nil
     hpxml_bldg.vehicles[0].ev_weekday_fractions = nil
     hpxml_bldg.vehicles[0].ev_weekend_fractions = nil
+    hpxml_bldg.vehicles[0].ev_daily_multipliers = nil
     hpxml_bldg.vehicles[0].ev_monthly_multipliers = nil
     hpxml_bldg.ev_chargers[0].charging_level = nil
     hpxml_bldg.ev_chargers[0].charging_power = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, nil, nil, nil, 2, 5690)
+    _test_default_vehicle_values(default_hpxml_bldg.vehicles[0], default_hpxml_bldg.ev_chargers[0], HPXML::BatteryTypeLithiumIon, 63.0, nil, 50.4, nil, 11000, 9.6, 0.22, HPXML::UnitsKwhPerMile, 0.8, 1.0, nil, nil, nil, nil, 2, 5690)
   end
 
   def test_generators
@@ -4488,10 +4633,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.clothes_washers[0].water_heating_system_idref = hpxml_bldg.water_heating_systems[0].id
     hpxml_bldg.clothes_washers[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.clothes_washers[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.clothes_washers[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.clothes_washers[0].monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], true, HPXML::LocationBasementConditioned, 1.21, 380.0, 0.12, 1.09, 27.0, 3.2, 6.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], true, HPXML::LocationBasementConditioned, 1.21, 380.0, 0.12, 1.09, 27.0, 3.2, 6.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.clothes_washers[0].is_shared_appliance = nil
@@ -4506,11 +4652,12 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.clothes_washers[0].usage_multiplier = nil
     hpxml_bldg.clothes_washers[0].weekday_fractions = nil
     hpxml_bldg.clothes_washers[0].weekend_fractions = nil
+    hpxml_bldg.clothes_washers[0].daily_multipliers = nil
     hpxml_bldg.clothes_washers[0].monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_cw_sched = @default_schedules_csv_data[SchedulesFile::Columns[:ClothesWasher].name]
-    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], false, HPXML::LocationConditionedSpace, 1.0, 400.0, 0.12, 1.09, 27.0, 3.0, 6.0, 1.0, default_cw_sched['WeekdayScheduleFractions'], default_cw_sched['WeekendScheduleFractions'], default_cw_sched['MonthlyScheduleMultipliers'])
+    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], false, HPXML::LocationConditionedSpace, 1.0, 400.0, 0.12, 1.09, 27.0, 3.0, 6.0, 1.0, default_cw_sched['WeekdayScheduleFractions'], default_cw_sched['WeekendScheduleFractions'], default_cw_sched['DailyScheduleMultipliers'], default_cw_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults before 301-2019 Addendum A
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
@@ -4527,10 +4674,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.clothes_washers[0].usage_multiplier = nil
     hpxml_bldg.clothes_washers[0].weekday_fractions = nil
     hpxml_bldg.clothes_washers[0].weekend_fractions = nil
+    hpxml_bldg.clothes_washers[0].daily_multipliers = nil
     hpxml_bldg.clothes_washers[0].monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], false, HPXML::LocationConditionedSpace, 0.331, 704.0, 0.08, 0.58, 23.0, 2.874, 6.0, 1.0, default_cw_sched['WeekdayScheduleFractions'], default_cw_sched['WeekendScheduleFractions'], default_cw_sched['MonthlyScheduleMultipliers'])
+    _test_default_clothes_washer_values(default_hpxml_bldg.clothes_washers[0], false, HPXML::LocationConditionedSpace, 0.331, 704.0, 0.08, 0.58, 23.0, 2.874, 6.0, 1.0, default_cw_sched['WeekdayScheduleFractions'], default_cw_sched['WeekendScheduleFractions'], default_cw_sched['DailyScheduleMultipliers'], default_cw_sched['MonthlyScheduleMultipliers'])
   end
 
   def test_clothes_dryers
@@ -4544,12 +4692,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.clothes_dryers[0].usage_multiplier = 1.1
     hpxml_bldg.clothes_dryers[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.clothes_dryers[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.clothes_dryers[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.clothes_dryers[0].monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.clothes_dryers[0].is_vented = false
     hpxml_bldg.clothes_dryers[0].drying_method = HPXML::DryingMethodOther
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], true, HPXML::LocationBasementConditioned, 3.33, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, HPXML::DryingMethodOther, false)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], true, HPXML::LocationBasementConditioned, 3.33, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, HPXML::DryingMethodOther, false)
 
     # Test defaults w/ electric condensing clothes dryer
     hpxml_bldg.clothes_dryers[0].location = nil
@@ -4558,38 +4707,39 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.clothes_dryers[0].usage_multiplier = nil
     hpxml_bldg.clothes_dryers[0].weekday_fractions = nil
     hpxml_bldg.clothes_dryers[0].weekend_fractions = nil
+    hpxml_bldg.clothes_dryers[0].daily_multipliers = nil
     hpxml_bldg.clothes_dryers[0].monthly_multipliers = nil
     hpxml_bldg.clothes_dryers[0].is_vented = nil
     hpxml_bldg.clothes_dryers[0].drying_method = HPXML::DryingMethodCondensing
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_cd_sched = @default_schedules_csv_data[SchedulesFile::Columns[:ClothesDryer].name]
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodCondensing, false)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['DailyScheduleMultipliers'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodCondensing, false)
 
     # Test defaults w/ unspecified electric clothes dryer
     hpxml_bldg.clothes_dryers[0].drying_method = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['DailyScheduleMultipliers'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
 
     # Test defaults w/ gas clothes dryer
     hpxml_bldg.clothes_dryers[0].fuel_type = HPXML::FuelTypeNaturalGas
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 3.01, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['DailyScheduleMultipliers'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
 
     # Test defaults w/ electric clothes dryer before 301-2019 Addendum A
     hpxml.header.eri_calculation_versions = ['2019']
     hpxml_bldg.clothes_dryers[0].fuel_type = HPXML::FuelTypeElectricity
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 2.62, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 2.62, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['DailyScheduleMultipliers'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
 
     # Test defaults w/ gas clothes dryer before 301-2019 Addendum A
     hpxml_bldg.clothes_dryers[0].fuel_type = HPXML::FuelTypeNaturalGas
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 2.32, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
+    _test_default_clothes_dryer_values(default_hpxml_bldg.clothes_dryers[0], false, HPXML::LocationConditionedSpace, 2.32, 1.0, default_cd_sched['WeekdayScheduleFractions'], default_cd_sched['WeekendScheduleFractions'], default_cd_sched['DailyScheduleMultipliers'], default_cd_sched['MonthlyScheduleMultipliers'], HPXML::DryingMethodConventional, true)
   end
 
   def test_clothes_dryer_exhaust
@@ -4628,10 +4778,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.dishwashers[0].water_heating_system_idref = hpxml_bldg.water_heating_systems[0].id
     hpxml_bldg.dishwashers[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.dishwashers[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.dishwashers[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.dishwashers[0].monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_dishwasher_values(default_hpxml_bldg.dishwashers[0], true, HPXML::LocationBasementConditioned, 307.0, 0.12, 1.09, 22.32, 4.0, 12, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_dishwasher_values(default_hpxml_bldg.dishwashers[0], true, HPXML::LocationBasementConditioned, 307.0, 0.12, 1.09, 22.32, 4.0, 12, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.dishwashers[0].is_shared_appliance = nil
@@ -4645,11 +4796,12 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.dishwashers[0].usage_multiplier = nil
     hpxml_bldg.dishwashers[0].weekday_fractions = nil
     hpxml_bldg.dishwashers[0].weekend_fractions = nil
+    hpxml_bldg.dishwashers[0].daily_multipliers = nil
     hpxml_bldg.dishwashers[0].monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_dw_sched = @default_schedules_csv_data[SchedulesFile::Columns[:Dishwasher].name]
-    _test_default_dishwasher_values(default_hpxml_bldg.dishwashers[0], false, HPXML::LocationConditionedSpace, 467.0, 0.12, 1.09, 33.12, 4.0, 12, 1.0, default_dw_sched['WeekdayScheduleFractions'], default_dw_sched['WeekendScheduleFractions'], default_dw_sched['MonthlyScheduleMultipliers'])
+    _test_default_dishwasher_values(default_hpxml_bldg.dishwashers[0], false, HPXML::LocationConditionedSpace, 467.0, 0.12, 1.09, 33.12, 4.0, 12, 1.0, default_dw_sched['WeekdayScheduleFractions'], default_dw_sched['WeekendScheduleFractions'], default_dw_sched['DailyScheduleMultipliers'], default_dw_sched['MonthlyScheduleMultipliers'])
   end
 
   def test_refrigerators
@@ -4659,12 +4811,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.refrigerators[0].usage_multiplier = 1.2
     hpxml_bldg.refrigerators[0].weekday_fractions = nil
     hpxml_bldg.refrigerators[0].weekend_fractions = nil
+    hpxml_bldg.refrigerators[0].daily_multipliers = nil
     hpxml_bldg.refrigerators[0].monthly_multipliers = nil
     hpxml_bldg.refrigerators[0].constant_coefficients = ConstantDaySchedule
     hpxml_bldg.refrigerators[0].temperature_coefficients = ConstantDaySchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 650.0, 1.2, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 650.0, 1.2, nil, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
 
     # Test inputs not overridden by defaults 2
     hpxml, hpxml_bldg = _create_hpxml('base.xml')
@@ -4672,12 +4825,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.refrigerators[0].usage_multiplier = 1.2
     hpxml_bldg.refrigerators[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.refrigerators[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.refrigerators[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.refrigerators[0].monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.refrigerators[0].constant_coefficients = nil
     hpxml_bldg.refrigerators[0].temperature_coefficients = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 650.0, 1.2, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, nil, nil)
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 650.0, 1.2, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, nil, nil)
 
     # Test defaults
     hpxml_bldg.refrigerators[0].location = nil
@@ -4685,13 +4839,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.refrigerators[0].usage_multiplier = nil
     hpxml_bldg.refrigerators[0].weekday_fractions = nil
     hpxml_bldg.refrigerators[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.refrigerators[0].daily_multipliers = nil
     hpxml_bldg.refrigerators[0].monthly_multipliers = nil
     hpxml_bldg.refrigerators[0].constant_coefficients = nil
     hpxml_bldg.refrigerators[0].temperature_coefficients = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_rf_sched = @default_schedules_csv_data[SchedulesFile::Columns[:Refrigerator].name]
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, default_rf_sched['WeekdayScheduleFractions'], ConstantDaySchedule, default_rf_sched['MonthlyScheduleMultipliers'], nil, nil)
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, default_rf_sched['WeekdayScheduleFractions'], ConstantDaySchedule, default_rf_sched['DailyScheduleMultipliers'], default_rf_sched['MonthlyScheduleMultipliers'], nil, nil)
 
     # Test defaults 2
     hpxml_bldg.refrigerators[0].location = nil
@@ -4699,25 +4854,26 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.refrigerators[0].usage_multiplier = nil
     hpxml_bldg.refrigerators[0].weekday_fractions = nil
     hpxml_bldg.refrigerators[0].weekend_fractions = nil
+    hpxml_bldg.refrigerators[0].daily_multipliers = nil
     hpxml_bldg.refrigerators[0].monthly_multipliers = nil
     hpxml_bldg.refrigerators[0].constant_coefficients = nil
     hpxml_bldg.refrigerators[0].temperature_coefficients = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, nil, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
 
     # Test defaults w/ refrigerator in 5-bedroom house
     hpxml_bldg.building_construction.number_of_bedrooms = 5
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 727.0, 1.0, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 727.0, 1.0, nil, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
 
     # Test defaults before 301-2019 Addendum A
     hpxml.header.eri_calculation_versions = ['2019']
     hpxml_bldg.building_construction.number_of_bedrooms = 3
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
+    _test_default_refrigerator_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 691.0, 1.0, nil, nil, nil, nil, default_rf_sched['ConstantScheduleCoefficients'], default_rf_sched['TemperatureScheduleCoefficients'])
   end
 
   def test_extra_refrigerators
@@ -4729,13 +4885,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       refrigerator.usage_multiplier = 1.5
       refrigerator.weekday_fractions = nil
       refrigerator.weekend_fractions = nil
+      refrigerator.daily_multipliers = nil
       refrigerator.monthly_multipliers = nil
       refrigerator.constant_coefficients = ConstantDaySchedule
       refrigerator.temperature_coefficients = ConstantDaySchedule
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
+    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, nil, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
 
     # Test inputs not overridden by defaults 2
     hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon.xml')
@@ -4745,13 +4902,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       refrigerator.usage_multiplier = 1.5
       refrigerator.weekday_fractions = ConstantDaySchedule
       refrigerator.weekend_fractions = ConstantDaySchedule
+      refrigerator.daily_multipliers = ConstantWeekSchedule
       refrigerator.monthly_multipliers = ConstantMonthSchedule
       refrigerator.constant_coefficients = nil
       refrigerator.temperature_coefficients = nil
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, nil, nil)
+    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, nil, nil)
 
     # Test defaults
     hpxml_bldg.refrigerators.each do |refrigerator|
@@ -4760,6 +4918,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       refrigerator.usage_multiplier = nil
       refrigerator.weekday_fractions = nil
       refrigerator.weekend_fractions = nil
+      refrigerator.daily_multipliers = nil
       refrigerator.monthly_multipliers = nil
       refrigerator.constant_coefficients = nil
       refrigerator.temperature_coefficients = nil
@@ -4767,7 +4926,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_ef_sched = @default_schedules_csv_data[SchedulesFile::Columns[:ExtraRefrigerator].name]
-    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 244.0, 1.0, nil, nil, nil, default_ef_sched['ConstantScheduleCoefficients'], default_ef_sched['TemperatureScheduleCoefficients'])
+    _test_default_extra_refrigerators_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 244.0, 1.0, nil, nil, nil, nil, default_ef_sched['ConstantScheduleCoefficients'], default_ef_sched['TemperatureScheduleCoefficients'])
   end
 
   def test_freezers
@@ -4779,13 +4938,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       freezer.usage_multiplier = 1.5
       freezer.weekday_fractions = ConstantDaySchedule
       freezer.weekend_fractions = ConstantDaySchedule
+      freezer.daily_multipliers = ConstantWeekSchedule
       freezer.monthly_multipliers = ConstantMonthSchedule
       freezer.constant_coefficients = nil
       freezer.temperature_coefficients = nil
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule, nil, nil)
+    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule, nil, nil)
 
     # Test inputs not overridden by defaults 2
     hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon.xml')
@@ -4795,13 +4955,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       freezer.usage_multiplier = 1.5
       freezer.weekday_fractions = nil
       freezer.weekend_fractions = nil
+      freezer.daily_multipliers = nil
       freezer.monthly_multipliers = nil
       freezer.constant_coefficients = ConstantDaySchedule
       freezer.temperature_coefficients = ConstantDaySchedule
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
+    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationConditionedSpace, 333.0, 1.5, nil, nil, nil, nil, ConstantDaySchedule, ConstantDaySchedule)
 
     # Test defaults
     hpxml_bldg.freezers.each do |freezer|
@@ -4810,6 +4971,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       freezer.usage_multiplier = nil
       freezer.weekday_fractions = nil
       freezer.weekend_fractions = nil
+      freezer.daily_multipliers = nil
       freezer.monthly_multipliers = nil
       freezer.constant_coefficients = nil
       freezer.temperature_coefficients = nil
@@ -4817,7 +4979,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_fz_sched = @default_schedules_csv_data[SchedulesFile::Columns[:Freezer].name]
-    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 320.0, 1.0, default_fz_sched['WeekdayScheduleFractions'], default_fz_sched['WeekendScheduleFractions'], default_fz_sched['MonthlyScheduleMultipliers'], nil, nil)
+    _test_default_freezers_values(default_hpxml_bldg, HPXML::LocationBasementConditioned, 320.0, 1.0, default_fz_sched['WeekdayScheduleFractions'], default_fz_sched['WeekendScheduleFractions'], default_fz_sched['DailyScheduleMultipliers'], default_fz_sched['MonthlyScheduleMultipliers'], nil, nil)
   end
 
   def test_cooking_ranges
@@ -4828,10 +4990,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.cooking_ranges[0].usage_multiplier = 1.1
     hpxml_bldg.cooking_ranges[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.cooking_ranges[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.cooking_ranges[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.cooking_ranges[0].monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationBasementConditioned, true, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationBasementConditioned, true, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.cooking_ranges[0].location = nil
@@ -4839,17 +5002,18 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.cooking_ranges[0].usage_multiplier = nil
     hpxml_bldg.cooking_ranges[0].weekday_fractions = nil
     hpxml_bldg.cooking_ranges[0].weekend_fractions = nil
+    hpxml_bldg.cooking_ranges[0].daily_multipliers = nil
     hpxml_bldg.cooking_ranges[0].monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     defult_cr_sched = @default_schedules_csv_data[SchedulesFile::Columns[:CookingRange].name]
-    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationConditionedSpace, false, 1.0, defult_cr_sched['WeekdayScheduleFractions'], defult_cr_sched['WeekendScheduleFractions'], defult_cr_sched['MonthlyScheduleMultipliers'])
+    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationConditionedSpace, false, 1.0, defult_cr_sched['WeekdayScheduleFractions'], defult_cr_sched['WeekendScheduleFractions'], defult_cr_sched['DailyScheduleMultipliers'], defult_cr_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults before 301-2019 Addendum A
     hpxml.header.eri_calculation_versions = ['2019']
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationConditionedSpace, false, 1.0, defult_cr_sched['WeekdayScheduleFractions'], defult_cr_sched['WeekendScheduleFractions'], defult_cr_sched['MonthlyScheduleMultipliers'])
+    _test_default_cooking_range_values(default_hpxml_bldg.cooking_ranges[0], HPXML::LocationConditionedSpace, false, 1.0, defult_cr_sched['WeekdayScheduleFractions'], defult_cr_sched['WeekendScheduleFractions'], defult_cr_sched['DailyScheduleMultipliers'], defult_cr_sched['MonthlyScheduleMultipliers'])
   end
 
   def test_ovens
@@ -4881,12 +5045,15 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.lighting.exterior_usage_multiplier = 2.0
     hpxml_bldg.lighting.interior_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.lighting.interior_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.lighting.interior_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.lighting.interior_monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.lighting.exterior_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.lighting.exterior_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.lighting.exterior_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.lighting.exterior_monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.lighting.garage_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.lighting.garage_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.lighting.garage_daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.lighting.garage_monthly_multipliers = ConstantMonthSchedule
     hpxml_bldg.lighting.holiday_exists = true
     hpxml_bldg.lighting.holiday_kwh_per_day = 0.7
@@ -4896,17 +5063,22 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.lighting.holiday_period_end_day = 31
     hpxml_bldg.lighting.holiday_weekday_fractions = ConstantDaySchedule
     hpxml_bldg.lighting.holiday_weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.lighting.holiday_daily_multipliers = ConstantWeekSchedule
+    hpxml_bldg.lighting.holiday_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     _test_default_lighting_values(default_hpxml_bldg, 2.0, 2.0, 2.0,
                                   { int_wk_sch: ConstantDaySchedule,
                                     int_wknd_sch: ConstantDaySchedule,
+                                    int_day_mult: ConstantWeekSchedule,
                                     int_month_mult: ConstantMonthSchedule,
                                     ext_wk_sch: ConstantDaySchedule,
                                     ext_wknd_sch: ConstantDaySchedule,
+                                    ext_day_mult: ConstantWeekSchedule,
                                     ext_month_mult: ConstantMonthSchedule,
                                     grg_wk_sch: ConstantDaySchedule,
                                     grg_wknd_sch: ConstantDaySchedule,
+                                    grg_day_mult: ConstantWeekSchedule,
                                     grg_month_mult: ConstantMonthSchedule,
                                     hol_kwh_per_day: 0.7,
                                     hol_begin_month: 10,
@@ -4914,7 +5086,9 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
                                     hol_end_month: 12,
                                     hol_end_day: 31,
                                     hol_wk_sch: ConstantDaySchedule,
-                                    hol_wknd_sch: ConstantDaySchedule })
+                                    hol_wknd_sch: ConstantDaySchedule,
+                                    hol_day_mult: ConstantWeekSchedule,
+                                    hol_month_mult: ConstantMonthSchedule })
 
     # Test defaults
     hpxml_bldg.lighting.interior_usage_multiplier = nil
@@ -4922,12 +5096,15 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.lighting.exterior_usage_multiplier = nil
     hpxml_bldg.lighting.interior_weekday_fractions = nil
     hpxml_bldg.lighting.interior_weekend_fractions = nil
+    hpxml_bldg.lighting.interior_daily_multipliers = nil
     hpxml_bldg.lighting.interior_monthly_multipliers = nil
     hpxml_bldg.lighting.exterior_weekday_fractions = nil
     hpxml_bldg.lighting.exterior_weekend_fractions = nil
+    hpxml_bldg.lighting.exterior_daily_multipliers = nil
     hpxml_bldg.lighting.exterior_monthly_multipliers = nil
     hpxml_bldg.lighting.garage_weekday_fractions = nil
     hpxml_bldg.lighting.garage_weekend_fractions = nil
+    hpxml_bldg.lighting.garage_daily_multipliers = nil
     hpxml_bldg.lighting.garage_monthly_multipliers = nil
     hpxml_bldg.lighting.holiday_exists = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -4937,9 +5114,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     _test_default_lighting_values(default_hpxml_bldg, 1.0, 1.0, 1.0,
                                   { int_wk_sch: default_il_sched['InteriorWeekdayScheduleFractions'],
                                     int_wknd_sch: default_il_sched['InteriorWeekendScheduleFractions'],
+                                    int_day_mult: default_il_sched['InteriorDailyScheduleMultipliers'],
                                     int_month_mult: default_il_sched['InteriorMonthlyScheduleMultipliers'],
                                     ext_wk_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
-                                    ext_wknd_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
+                                    ext_wknd_sch: default_el_sched['ExteriorWeekendScheduleFractions'],
+                                    ext_day_mult: default_el_sched['ExteriorDailyScheduleMultipliers'],
                                     ext_month_mult: default_el_sched['ExteriorMonthlyScheduleMultipliers'] })
 
     # Test defaults w/ holiday lighting
@@ -4951,15 +5130,19 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.lighting.holiday_period_end_day = nil
     hpxml_bldg.lighting.holiday_weekday_fractions = nil
     hpxml_bldg.lighting.holiday_weekend_fractions = nil
+    hpxml_bldg.lighting.holiday_daily_multipliers = nil
+    hpxml_bldg.lighting.holiday_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_hl_sched = @default_schedules_csv_data[SchedulesFile::Columns[:LightingExteriorHoliday].name]
     _test_default_lighting_values(default_hpxml_bldg, 1.0, 1.0, 1.0,
                                   { int_wk_sch: default_il_sched['InteriorWeekdayScheduleFractions'],
                                     int_wknd_sch: default_il_sched['InteriorWeekendScheduleFractions'],
+                                    int_day_mult: default_il_sched['InteriorDailyScheduleMultipliers'],
                                     int_month_mult: default_il_sched['InteriorMonthlyScheduleMultipliers'],
                                     ext_wk_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
-                                    ext_wknd_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
+                                    ext_wknd_sch: default_el_sched['ExteriorWeekendScheduleFractions'],
+                                    ext_day_mult: default_el_sched['ExteriorDailyScheduleMultipliers'],
                                     ext_month_mult: default_el_sched['ExteriorMonthlyScheduleMultipliers'],
                                     hol_kwh_per_day: 1.1,
                                     hol_begin_month: 11,
@@ -4967,7 +5150,46 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
                                     hol_end_month: 1,
                                     hol_end_day: 6,
                                     hol_wk_sch: default_hl_sched['WeekdayScheduleFractions'],
-                                    hol_wknd_sch: default_hl_sched['WeekendScheduleFractions'] })
+                                    hol_wknd_sch: default_hl_sched['WeekendScheduleFractions'],
+                                    hol_day_mult: default_hl_sched['DailyScheduleMultipliers'],
+                                    hol_month_mult: default_hl_sched['MonthlyScheduleMultipliers'] })
+
+    # Test defaults w/ holiday lighting and schedule file
+    hpxml_bldg.header.schedules_filepaths << File.join(File.dirname(__FILE__), '../resources/schedule_files/occupancy-non-stochastic.csv')
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_lighting_values(default_hpxml_bldg, 1.0, 1.0, 1.0,
+                                  { hol_kwh_per_day: 1.1,
+                                    int_wk_sch: default_il_sched['InteriorWeekdayScheduleFractions'],
+                                    int_wknd_sch: default_il_sched['InteriorWeekendScheduleFractions'],
+                                    int_day_mult: default_il_sched['InteriorDailyScheduleMultipliers'],
+                                    int_month_mult: default_il_sched['InteriorMonthlyScheduleMultipliers'] })
+    hpxml_bldg.header.schedules_filepaths.clear
+
+    # Test defaults w/ holiday lighting and zero occupants
+    hpxml_bldg.building_occupancy.number_of_residents = 0
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_lighting_values(default_hpxml_bldg, 1.0, 1.0, 1.0,
+                                  { int_wk_sch: default_il_sched['InteriorWeekdayScheduleFractions'],
+                                    int_wknd_sch: default_il_sched['InteriorWeekendScheduleFractions'],
+                                    int_day_mult: default_il_sched['InteriorDailyScheduleMultipliers'],
+                                    int_month_mult: default_il_sched['InteriorMonthlyScheduleMultipliers'],
+                                    ext_wk_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
+                                    ext_wknd_sch: default_el_sched['ExteriorWeekendScheduleFractions'],
+                                    ext_day_mult: default_el_sched['ExteriorDailyScheduleMultipliers'],
+                                    ext_month_mult: default_el_sched['ExteriorMonthlyScheduleMultipliers'],
+                                    hol_kwh_per_day: 0.0,
+                                    hol_begin_month: 11,
+                                    hol_begin_day: 24,
+                                    hol_end_month: 1,
+                                    hol_end_day: 6,
+                                    hol_wk_sch: default_hl_sched['WeekdayScheduleFractions'],
+                                    hol_wknd_sch: default_hl_sched['WeekendScheduleFractions'],
+                                    hol_day_mult: default_hl_sched['DailyScheduleMultipliers'],
+                                    hol_month_mult: default_hl_sched['MonthlyScheduleMultipliers'] })
+    hpxml_bldg.building_occupancy.number_of_residents = nil
+
     # Test defaults w/ garage
     hpxml, hpxml_bldg = _create_hpxml('base-enclosure-garage.xml')
     hpxml_bldg.lighting.interior_usage_multiplier = nil
@@ -4979,12 +5201,15 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     _test_default_lighting_values(default_hpxml_bldg, 1.0, 1.0, 1.0,
                                   { int_wk_sch: default_il_sched['InteriorWeekdayScheduleFractions'],
                                     int_wknd_sch: default_il_sched['InteriorWeekendScheduleFractions'],
+                                    int_day_mult: default_il_sched['InteriorDailyScheduleMultipliers'],
                                     int_month_mult: default_il_sched['InteriorMonthlyScheduleMultipliers'],
                                     ext_wk_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
-                                    ext_wknd_sch: default_el_sched['ExteriorWeekdayScheduleFractions'],
+                                    ext_wknd_sch: default_el_sched['ExteriorWeekendScheduleFractions'],
+                                    ext_day_mult: default_el_sched['ExteriorDailyScheduleMultipliers'],
                                     ext_month_mult: default_el_sched['ExteriorMonthlyScheduleMultipliers'],
                                     grg_wk_sch: default_gl_sched['GarageWeekdayScheduleFractions'],
                                     grg_wknd_sch: default_gl_sched['GarageWeekendScheduleFractions'],
+                                    grg_day_mult: default_gl_sched['GarageDailyScheduleMultipliers'],
                                     grg_month_mult: default_gl_sched['GarageMonthlyScheduleMultipliers'] })
   end
 
@@ -4996,23 +5221,24 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     hpxml_bldg.ceiling_fans[0].label_energy_use = 39
     hpxml_bldg.ceiling_fans[0].weekday_fractions = ConstantDaySchedule
     hpxml_bldg.ceiling_fans[0].weekend_fractions = ConstantDaySchedule
+    hpxml_bldg.ceiling_fans[0].daily_multipliers = ConstantWeekSchedule
     hpxml_bldg.ceiling_fans[0].monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, 100, 39, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, 100, 39, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test inputs not overridden by defaults 2
     hpxml_bldg.ceiling_fans[0].label_energy_use = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, 100, nil, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, 100, nil, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test inputs not overridden by defaults 3
     hpxml_bldg.ceiling_fans[0].efficiency = nil
     hpxml_bldg.ceiling_fans[0].label_energy_use = 39
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, nil, 39, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 2, nil, 39, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.ceiling_fans.each do |ceiling_fan|
@@ -5021,12 +5247,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       ceiling_fan.label_energy_use = nil
       ceiling_fan.weekday_fractions = nil
       ceiling_fan.weekend_fractions = nil
+      ceiling_fan.daily_multipliers = nil
       ceiling_fan.monthly_multipliers = nil
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_cf_sched = @default_schedules_csv_data[SchedulesFile::Columns[:CeilingFan].name]
-    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 4, nil, 42.6, default_cf_sched['WeekdayScheduleFractions'], default_cf_sched['WeekendScheduleFractions'], '0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0')
+    _test_default_ceiling_fan_values(default_hpxml_bldg.ceiling_fans[0], 4, nil, 42.6, default_cf_sched['WeekdayScheduleFractions'], default_cf_sched['WeekendScheduleFractions'], default_cf_sched['DailyScheduleMultipliers'], '0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0')
   end
 
   def test_pools
@@ -5038,16 +5265,18 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     pool.heater_usage_multiplier = 1.4
     pool.heater_weekday_fractions = ConstantDaySchedule
     pool.heater_weekend_fractions = ConstantDaySchedule
+    pool.heater_daily_multipliers = ConstantWeekSchedule
     pool.heater_monthly_multipliers = ConstantMonthSchedule
     pool.pump_kwh_per_year = 3000
     pool.pump_usage_multiplier = 1.3
     pool.pump_weekday_fractions = ConstantDaySchedule
     pool.pump_weekend_fractions = ConstantDaySchedule
+    pool.pump_daily_multipliers = ConstantWeekSchedule
     pool.pump_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsKwhPerYear, 1000, 1.4, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 3000, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsKwhPerYear, 1000, 1.4, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 3000, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     pool = hpxml_bldg.pools[0]
@@ -5056,25 +5285,27 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     pool.heater_usage_multiplier = nil
     pool.heater_weekday_fractions = nil
     pool.heater_weekend_fractions = nil
+    pool.heater_daily_multipliers = nil
     pool.heater_monthly_multipliers = nil
     pool.pump_kwh_per_year = nil
     pool.pump_usage_multiplier = nil
     pool.pump_weekday_fractions = nil
     pool.pump_weekend_fractions = nil
+    pool.pump_daily_multipliers = nil
     pool.pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_ph_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PoolHeater].name]
     default_pp_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PoolPump].name]
-    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsThermPerYear, 236, 1.0, default_ph_sched['WeekdayScheduleFractions'], default_ph_sched['WeekendScheduleFractions'], default_ph_sched['MonthlyScheduleMultipliers'])
-    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 2496, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsThermPerYear, 236, 1.0, default_ph_sched['WeekdayScheduleFractions'], default_ph_sched['WeekendScheduleFractions'], default_ph_sched['DailyScheduleMultipliers'], default_ph_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 2496, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['DailyScheduleMultipliers'], default_pp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsThermPerYear, 0, 1.0, default_ph_sched['WeekdayScheduleFractions'], default_ph_sched['WeekendScheduleFractions'], default_ph_sched['MonthlyScheduleMultipliers'])
-    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 0, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], HPXML::UnitsThermPerYear, 0, 1.0, default_ph_sched['WeekdayScheduleFractions'], default_ph_sched['WeekendScheduleFractions'], default_ph_sched['DailyScheduleMultipliers'], default_ph_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 0, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['DailyScheduleMultipliers'], default_pp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults 2
     hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon2.xml')
@@ -5084,23 +5315,53 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     pool.heater_usage_multiplier = nil
     pool.heater_weekday_fractions = nil
     pool.heater_weekend_fractions = nil
+    pool.heater_daily_multipliers = nil
     pool.heater_monthly_multipliers = nil
     pool.pump_kwh_per_year = nil
     pool.pump_usage_multiplier = nil
     pool.pump_weekday_fractions = nil
     pool.pump_weekend_fractions = nil
+    pool.pump_daily_multipliers = nil
     pool.pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil)
-    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 2496, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil, nil)
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 2496, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['DailyScheduleMultipliers'], default_pp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults 2 w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil)
-    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 0, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['MonthlyScheduleMultipliers'])
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil, nil)
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], 0, 1.0, default_pp_sched['WeekdayScheduleFractions'], default_pp_sched['WeekendScheduleFractions'], default_pp_sched['DailyScheduleMultipliers'], default_pp_sched['MonthlyScheduleMultipliers'])
+
+    # Test no pump or heater entered
+    hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon.xml')
+    pool = hpxml_bldg.pools[0]
+    pool.pump_id = nil
+    pool.pump_type = nil
+    pool.pump_kwh_per_year = nil
+    pool.pump_usage_multiplier = nil
+    pool.pump_weekday_fractions = nil
+    pool.pump_weekend_fractions = nil
+    pool.pump_daily_multipliers = nil
+    pool.pump_monthly_multipliers = nil
+    pool.heater_id = nil
+    pool.heater_type = nil
+    pool.heater_load_units = nil
+    pool.heater_load_value = nil
+    pool.heater_usage_multiplier = nil
+    pool.heater_weekday_fractions = nil
+    pool.heater_weekend_fractions = nil
+    pool.heater_daily_multipliers = nil
+    pool.heater_monthly_multipliers = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_pool_heater_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil, nil)
+    _test_default_pool_pump_values(default_hpxml_bldg.pools[0], nil, nil, nil, nil, nil, nil)
+    pool_element = XMLHelper.get_element(default_hpxml.to_doc, '/HPXML/Building/BuildingDetails/Pools/Pool')
+    assert_nil(XMLHelper.get_element(pool_element, 'Pumps'))
+    assert_nil(XMLHelper.get_element(pool_element, 'Heater'))
   end
 
   def test_permanent_spas
@@ -5112,16 +5373,18 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     spa.heater_usage_multiplier = 0.8
     spa.heater_weekday_fractions = ConstantDaySchedule
     spa.heater_weekend_fractions = ConstantDaySchedule
+    spa.heater_daily_multipliers = ConstantWeekSchedule
     spa.heater_monthly_multipliers = ConstantMonthSchedule
     spa.pump_kwh_per_year = 3000
     spa.pump_usage_multiplier = 0.7
     spa.pump_weekday_fractions = ConstantDaySchedule
     spa.pump_weekend_fractions = ConstantDaySchedule
+    spa.pump_daily_multipliers = ConstantWeekSchedule
     spa.pump_monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsThermPerYear, 1000, 0.8, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 3000, 0.7, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsThermPerYear, 1000, 0.8, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 3000, 0.7, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     spa = hpxml_bldg.permanent_spas[0]
@@ -5130,25 +5393,27 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     spa.heater_usage_multiplier = nil
     spa.heater_weekday_fractions = nil
     spa.heater_weekend_fractions = nil
+    spa.heater_daily_multipliers = nil
     spa.heater_monthly_multipliers = nil
     spa.pump_kwh_per_year = nil
     spa.pump_usage_multiplier = nil
     spa.pump_weekday_fractions = nil
     spa.pump_weekend_fractions = nil
+    spa.pump_daily_multipliers = nil
     spa.pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
     default_sh_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PermanentSpaHeater].name]
     default_sp_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PermanentSpaPump].name]
-    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 1125, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['MonthlyScheduleMultipliers'])
-    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 1111, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 1125, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['DailyScheduleMultipliers'], default_sh_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 1111, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['DailyScheduleMultipliers'], default_sp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 0, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['MonthlyScheduleMultipliers'])
-    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 0, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 0, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['DailyScheduleMultipliers'], default_sh_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 0, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['DailyScheduleMultipliers'], default_sp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults 2
     hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon2.xml')
@@ -5158,23 +5423,53 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     spa.heater_usage_multiplier = nil
     spa.heater_weekday_fractions = nil
     spa.heater_weekend_fractions = nil
+    spa.heater_daily_multipliers = nil
     spa.heater_monthly_multipliers = nil
     spa.pump_kwh_per_year = nil
     spa.pump_usage_multiplier = nil
     spa.pump_weekday_fractions = nil
     spa.pump_weekend_fractions = nil
+    spa.pump_daily_multipliers = nil
     spa.pump_monthly_multipliers = nil
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 225, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['MonthlyScheduleMultipliers'])
-    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 1111, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 225, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['DailyScheduleMultipliers'], default_sh_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 1111, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['DailyScheduleMultipliers'], default_sp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults 2 w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 0, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['MonthlyScheduleMultipliers'])
-    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 0, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], HPXML::UnitsKwhPerYear, 0, 1.0, default_sh_sched['WeekdayScheduleFractions'], default_sh_sched['WeekendScheduleFractions'], default_sh_sched['DailyScheduleMultipliers'], default_sh_sched['MonthlyScheduleMultipliers'])
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], 0, 1.0, default_sp_sched['WeekdayScheduleFractions'], default_sp_sched['WeekendScheduleFractions'], default_sp_sched['DailyScheduleMultipliers'], default_sp_sched['MonthlyScheduleMultipliers'])
+
+    # Test no pump or heater entered
+    hpxml, hpxml_bldg = _create_hpxml('base-misc-loads-large-uncommon.xml')
+    spa = hpxml_bldg.permanent_spas[0]
+    spa.pump_id = nil
+    spa.pump_type = nil
+    spa.pump_kwh_per_year = nil
+    spa.pump_usage_multiplier = nil
+    spa.pump_weekday_fractions = nil
+    spa.pump_weekend_fractions = nil
+    spa.pump_daily_multipliers = nil
+    spa.pump_monthly_multipliers = nil
+    spa.heater_id = nil
+    spa.heater_type = nil
+    spa.heater_load_units = nil
+    spa.heater_load_value = nil
+    spa.heater_usage_multiplier = nil
+    spa.heater_weekday_fractions = nil
+    spa.heater_weekend_fractions = nil
+    spa.heater_daily_multipliers = nil
+    spa.heater_monthly_multipliers = nil
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    default_hpxml, default_hpxml_bldg = _test_measure()
+    _test_default_permanent_spa_heater_values(default_hpxml_bldg.permanent_spas[0], nil, nil, nil, nil, nil, nil, nil)
+    _test_default_permanent_spa_pump_values(default_hpxml_bldg.permanent_spas[0], nil, nil, nil, nil, nil, nil)
+    spa_element = XMLHelper.get_element(default_hpxml.to_doc, '/HPXML/Building/BuildingDetails/Spas/PermanentSpa')
+    assert_nil(XMLHelper.get_element(spa_element, 'Pumps'))
+    assert_nil(XMLHelper.get_element(spa_element, 'Heater'))
   end
 
   def test_plug_loads
@@ -5187,6 +5482,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     tv_pl.frac_latent = 0.3
     tv_pl.weekday_fractions = ConstantDaySchedule
     tv_pl.weekend_fractions = ConstantDaySchedule
+    tv_pl.daily_multipliers = ConstantWeekSchedule
     tv_pl.monthly_multipliers = ConstantMonthSchedule
     other_pl = hpxml_bldg.plug_loads.find { |pl| pl.plug_load_type == HPXML::PlugLoadTypeOther }
     other_pl.kwh_per_year = 2000
@@ -5195,6 +5491,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     other_pl.frac_latent = 0.4
     other_pl.weekday_fractions = ConstantDaySchedule
     other_pl.weekend_fractions = ConstantDaySchedule
+    other_pl.daily_multipliers = ConstantWeekSchedule
     other_pl.monthly_multipliers = ConstantMonthSchedule
     veh_pl = hpxml_bldg.plug_loads.find { |pl| pl.plug_load_type == HPXML::PlugLoadTypeElectricVehicleCharging }
     veh_pl.kwh_per_year = 4000
@@ -5203,6 +5500,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     veh_pl.frac_latent = 0.5
     veh_pl.weekday_fractions = ConstantDaySchedule
     veh_pl.weekend_fractions = ConstantDaySchedule
+    veh_pl.daily_multipliers = ConstantWeekSchedule
     veh_pl.monthly_multipliers = ConstantMonthSchedule
     wellpump_pl = hpxml_bldg.plug_loads.find { |pl| pl.plug_load_type == HPXML::PlugLoadTypeWellPump }
     wellpump_pl.kwh_per_year = 3000
@@ -5211,13 +5509,14 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     wellpump_pl.frac_latent = 0.6
     wellpump_pl.weekday_fractions = ConstantDaySchedule
     wellpump_pl.weekend_fractions = ConstantDaySchedule
+    wellpump_pl.daily_multipliers = ConstantWeekSchedule
     wellpump_pl.monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 1000, 0.6, 0.3, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 2000, 0.5, 0.4, 1.2, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 4000, 0.4, 0.5, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 3000, 0.3, 0.6, 1.4, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 1000, 0.6, 0.3, 1.1, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 2000, 0.5, 0.4, 1.2, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 4000, 0.4, 0.5, 1.3, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 3000, 0.3, 0.6, 1.4, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.plug_loads.each do |plug_load|
@@ -5227,6 +5526,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       plug_load.frac_latent = nil
       plug_load.weekday_fractions = nil
       plug_load.weekend_fractions = nil
+      plug_load.daily_multipliers = nil
       plug_load.monthly_multipliers = nil
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -5235,19 +5535,19 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     default_ot_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PlugLoadsOther].name]
     default_ev_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PlugLoadsVehicle].name]
     default_wp_sched = @default_schedules_csv_data[SchedulesFile::Columns[:PlugLoadsWellPump].name]
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 620, 1.0, 0.0, 1.0, default_tv_sched['WeekdayScheduleFractions'], default_tv_sched['WeekendScheduleFractions'], default_tv_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 2457, 0.855, 0.045, 1.0, default_ot_sched['WeekdayScheduleFractions'], default_ot_sched['WeekendScheduleFractions'], default_ot_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 2368.4, 0.0, 0.0, 1.0, default_ev_sched['WeekdayScheduleFractions'], default_ev_sched['WeekendScheduleFractions'], default_ev_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 441, 0.0, 0.0, 1.0, default_wp_sched['WeekdayScheduleFractions'], default_wp_sched['WeekendScheduleFractions'], default_wp_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 620, 1.0, 0.0, 1.0, default_tv_sched['WeekdayScheduleFractions'], default_tv_sched['WeekendScheduleFractions'], default_tv_sched['DailyScheduleMultipliers'], default_tv_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 2457, 0.855, 0.045, 1.0, default_ot_sched['WeekdayScheduleFractions'], default_ot_sched['WeekendScheduleFractions'], default_ot_sched['DailyScheduleMultipliers'], default_ot_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 2390.1, 0.0, 0.0, 1.0, default_ev_sched['WeekdayScheduleFractions'], default_ev_sched['WeekendScheduleFractions'], default_ev_sched['DailyScheduleMultipliers'], default_ev_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 441, 0.0, 0.0, 1.0, default_wp_sched['WeekdayScheduleFractions'], default_wp_sched['WeekendScheduleFractions'], default_wp_sched['DailyScheduleMultipliers'], default_wp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 0, 1.0, 0.0, 1.0, default_tv_sched['WeekdayScheduleFractions'], default_tv_sched['WeekendScheduleFractions'], default_tv_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 0, 0.855, 0.045, 1.0, default_ot_sched['WeekdayScheduleFractions'], default_ot_sched['WeekendScheduleFractions'], default_ot_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 0, 0.0, 0.0, 1.0, default_ev_sched['WeekdayScheduleFractions'], default_ev_sched['WeekendScheduleFractions'], default_ev_sched['MonthlyScheduleMultipliers'])
-    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 0, 0.0, 0.0, 1.0, default_wp_sched['WeekdayScheduleFractions'], default_wp_sched['WeekendScheduleFractions'], default_wp_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeTelevision, 0, 1.0, 0.0, 1.0, default_tv_sched['WeekdayScheduleFractions'], default_tv_sched['WeekendScheduleFractions'], default_tv_sched['DailyScheduleMultipliers'], default_tv_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeOther, 0, 0.855, 0.045, 1.0, default_ot_sched['WeekdayScheduleFractions'], default_ot_sched['WeekendScheduleFractions'], default_ot_sched['DailyScheduleMultipliers'], default_ot_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeElectricVehicleCharging, 0, 0.0, 0.0, 1.0, default_ev_sched['WeekdayScheduleFractions'], default_ev_sched['WeekendScheduleFractions'], default_ev_sched['DailyScheduleMultipliers'], default_ev_sched['MonthlyScheduleMultipliers'])
+    _test_default_plug_load_values(default_hpxml_bldg, HPXML::PlugLoadTypeWellPump, 0, 0.0, 0.0, 1.0, default_wp_sched['WeekdayScheduleFractions'], default_wp_sched['WeekendScheduleFractions'], default_wp_sched['DailyScheduleMultipliers'], default_wp_sched['MonthlyScheduleMultipliers'])
   end
 
   def test_fuel_loads
@@ -5260,6 +5560,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     gg_fl.frac_latent = 0.3
     gg_fl.weekday_fractions = ConstantDaySchedule
     gg_fl.weekend_fractions = ConstantDaySchedule
+    gg_fl.daily_multipliers = ConstantWeekSchedule
     gg_fl.monthly_multipliers = ConstantMonthSchedule
     gl_fl = hpxml_bldg.fuel_loads.find { |fl| fl.fuel_load_type == HPXML::FuelLoadTypeLighting }
     gl_fl.therm_per_year = 2000
@@ -5268,6 +5569,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     gl_fl.frac_latent = 0.4
     gl_fl.weekday_fractions = ConstantDaySchedule
     gl_fl.weekend_fractions = ConstantDaySchedule
+    gl_fl.daily_multipliers = ConstantWeekSchedule
     gl_fl.monthly_multipliers = ConstantMonthSchedule
     gf_fl = hpxml_bldg.fuel_loads.find { |fl| fl.fuel_load_type == HPXML::FuelLoadTypeFireplace }
     gf_fl.therm_per_year = 3000
@@ -5276,12 +5578,13 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     gf_fl.frac_latent = 0.5
     gf_fl.weekday_fractions = ConstantDaySchedule
     gf_fl.weekend_fractions = ConstantDaySchedule
+    gf_fl.daily_multipliers = ConstantWeekSchedule
     gf_fl.monthly_multipliers = ConstantMonthSchedule
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 1000, 0.6, 0.3, 0.9, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 2000, 0.5, 0.4, 0.8, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 3000, 0.4, 0.5, 0.7, ConstantDaySchedule, ConstantDaySchedule, ConstantMonthSchedule)
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 1000, 0.6, 0.3, 0.9, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 2000, 0.5, 0.4, 0.8, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 3000, 0.4, 0.5, 0.7, ConstantDaySchedule, ConstantDaySchedule, ConstantWeekSchedule, ConstantMonthSchedule)
 
     # Test defaults
     hpxml_bldg.fuel_loads.each do |fuel_load|
@@ -5291,6 +5594,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       fuel_load.frac_latent = nil
       fuel_load.weekday_fractions = nil
       fuel_load.weekend_fractions = nil
+      fuel_load.daily_multipliers = nil
       fuel_load.monthly_multipliers = nil
     end
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
@@ -5298,17 +5602,17 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     default_gr_sched = @default_schedules_csv_data[SchedulesFile::Columns[:FuelLoadsGrill].name]
     default_li_sched = @default_schedules_csv_data[SchedulesFile::Columns[:FuelLoadsLighting].name]
     default_fp_sched = @default_schedules_csv_data[SchedulesFile::Columns[:FuelLoadsFireplace].name]
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 33, 0.0, 0.0, 1.0, default_gr_sched['WeekdayScheduleFractions'], default_gr_sched['WeekendScheduleFractions'], default_gr_sched['MonthlyScheduleMultipliers'])
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 20, 0.0, 0.0, 1.0, default_li_sched['WeekdayScheduleFractions'], default_li_sched['WeekendScheduleFractions'], default_li_sched['MonthlyScheduleMultipliers'])
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 67, 0.5, 0.1, 1.0, default_fp_sched['WeekdayScheduleFractions'], default_fp_sched['WeekendScheduleFractions'], default_fp_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 33, 0.0, 0.0, 1.0, default_gr_sched['WeekdayScheduleFractions'], default_gr_sched['WeekendScheduleFractions'], default_gr_sched['DailyScheduleMultipliers'], default_gr_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 20, 0.0, 0.0, 1.0, default_li_sched['WeekdayScheduleFractions'], default_li_sched['WeekendScheduleFractions'], default_li_sched['DailyScheduleMultipliers'], default_li_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 67, 0.5, 0.1, 1.0, default_fp_sched['WeekdayScheduleFractions'], default_fp_sched['WeekendScheduleFractions'], default_fp_sched['DailyScheduleMultipliers'], default_fp_sched['MonthlyScheduleMultipliers'])
 
     # Test defaults w/ zero occupants
     hpxml_bldg.building_occupancy.number_of_residents = 0
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     _default_hpxml, default_hpxml_bldg = _test_measure()
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 0, 0.0, 0.0, 1.0, default_gr_sched['WeekdayScheduleFractions'], default_gr_sched['WeekendScheduleFractions'], default_gr_sched['MonthlyScheduleMultipliers'])
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 0, 0.0, 0.0, 1.0, default_li_sched['WeekdayScheduleFractions'], default_li_sched['WeekendScheduleFractions'], default_li_sched['MonthlyScheduleMultipliers'])
-    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 0, 0.5, 0.1, 1.0, default_fp_sched['WeekdayScheduleFractions'], default_fp_sched['WeekendScheduleFractions'], default_fp_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeGrill, 0, 0.0, 0.0, 1.0, default_gr_sched['WeekdayScheduleFractions'], default_gr_sched['WeekendScheduleFractions'], default_gr_sched['DailyScheduleMultipliers'], default_gr_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeLighting, 0, 0.0, 0.0, 1.0, default_li_sched['WeekdayScheduleFractions'], default_li_sched['WeekendScheduleFractions'], default_li_sched['DailyScheduleMultipliers'], default_li_sched['MonthlyScheduleMultipliers'])
+    _test_default_fuel_load_values(default_hpxml_bldg, HPXML::FuelLoadTypeFireplace, 0, 0.5, 0.1, 1.0, default_fp_sched['WeekdayScheduleFractions'], default_fp_sched['WeekendScheduleFractions'], default_fp_sched['DailyScheduleMultipliers'], default_fp_sched['MonthlyScheduleMultipliers'])
   end
 
   def _test_measure()
@@ -5633,13 +5937,15 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_occupancy_values(hpxml_bldg, weekday_sch, weekend_sch, monthly_mults, water_weekday_sch, water_weekend_sch, water_monthly_mults,
+  def _test_default_occupancy_values(hpxml_bldg, weekday_sch, weekend_sch, daily_mults, monthly_mults, water_weekday_sch, water_weekend_sch, water_daily_mults, water_monthly_mults,
                                      water_use_multiplier)
     assert_equal(weekday_sch, hpxml_bldg.building_occupancy.weekday_fractions)
     assert_equal(weekend_sch, hpxml_bldg.building_occupancy.weekend_fractions)
+    assert_equal(daily_mults, hpxml_bldg.building_occupancy.daily_multipliers)
     assert_equal(monthly_mults, hpxml_bldg.building_occupancy.monthly_multipliers)
     assert_equal(water_weekday_sch, hpxml_bldg.building_occupancy.general_water_use_weekday_fractions)
     assert_equal(water_weekend_sch, hpxml_bldg.building_occupancy.general_water_use_weekend_fractions)
+    assert_equal(water_daily_mults, hpxml_bldg.building_occupancy.general_water_use_daily_multipliers)
     assert_equal(water_monthly_mults, hpxml_bldg.building_occupancy.general_water_use_monthly_multipliers)
     assert_equal(water_use_multiplier, hpxml_bldg.building_occupancy.general_water_use_usage_multiplier)
   end
@@ -6028,7 +6334,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_space_heater_values(heating_system, fan_watts, heating_design_airflow_cfm, heating_capacity, heating_autosizing_factor)
+  def _test_default_space_heater_values(heating_system, fan_watts, heating_design_airflow_cfm, heating_capacity, pilot_light, pilot_light_btuh, heating_autosizing_factor)
     assert_equal(fan_watts, heating_system.fan_watts)
     if heating_design_airflow_cfm.nil? # nil implies an autosized value
       assert(heating_system.heating_design_airflow_cfm > 0)
@@ -6040,6 +6346,12 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       assert(heating_system.heating_capacity > 0)
     else
       assert_equal(heating_capacity, heating_system.heating_capacity)
+    end
+    assert_equal(pilot_light, heating_system.pilot_light)
+    if pilot_light_btuh.nil?
+      assert_nil(heating_system.pilot_light_btuh)
+    else
+      assert_equal(pilot_light_btuh, heating_system.pilot_light_btuh)
     end
   end
 
@@ -6562,7 +6874,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_equal(pipe_r_value, hot_water_distribution.pipe_r_value)
   end
 
-  def _test_default_recirc_distribution_values(hot_water_distribution, piping_length, branch_piping_length, pump_power, pipe_r_value, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_recirc_distribution_values(hot_water_distribution, piping_length, branch_piping_length, pump_power, pipe_r_value, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_equal(piping_length, hot_water_distribution.recirculation_piping_loop_length)
     assert_equal(branch_piping_length, hot_water_distribution.recirculation_branch_piping_length)
     assert_in_epsilon(pump_power, hot_water_distribution.recirculation_pump_power, 0.01)
@@ -6577,6 +6889,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, hot_water_distribution.recirculation_pump_weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(hot_water_distribution.recirculation_pump_daily_multipliers)
+    else
+      assert_equal(daily_mults, hot_water_distribution.recirculation_pump_daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(hot_water_distribution.recirculation_pump_monthly_multipliers)
     else
@@ -6584,7 +6901,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_shared_recirc_distribution_values(hot_water_distribution, pump_power, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_shared_recirc_distribution_values(hot_water_distribution, pump_power, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_in_epsilon(pump_power, hot_water_distribution.shared_recirculation_pump_power, 0.01)
     if weekday_sch.nil?
       assert_nil(hot_water_distribution.recirculation_pump_weekday_fractions)
@@ -6596,6 +6913,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, hot_water_distribution.recirculation_pump_weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(hot_water_distribution.recirculation_pump_daily_multipliers)
+    else
+      assert_equal(daily_mults, hot_water_distribution.recirculation_pump_daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(hot_water_distribution.recirculation_pump_monthly_multipliers)
     else
@@ -6603,7 +6925,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_water_fixture_values(hpxml_bldg, usage_multiplier, weekday_sch, weekend_sch, monthly_mults, low_flow1, low_flow2)
+  def _test_default_water_fixture_values(hpxml_bldg, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults, low_flow1, low_flow2)
     assert_equal(usage_multiplier, hpxml_bldg.water_heating.water_fixtures_usage_multiplier)
     if weekday_sch.nil?
       assert_nil(hpxml_bldg.water_heating.water_fixtures_weekday_fractions)
@@ -6614,6 +6936,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       assert_nil(hpxml_bldg.water_heating.water_fixtures_weekend_fractions)
     else
       assert_equal(weekend_sch, hpxml_bldg.water_heating.water_fixtures_weekend_fractions)
+    end
+    if daily_mults.nil?
+      assert_nil(hpxml_bldg.water_heating.water_fixtures_daily_multipliers)
+    else
+      assert_equal(daily_mults, hpxml_bldg.water_heating.water_fixtures_daily_multipliers)
     end
     if monthly_mults.nil?
       assert_nil(hpxml_bldg.water_heating.water_fixtures_monthly_multipliers)
@@ -6736,7 +7063,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
 
   def _test_default_vehicle_values(vehicle, ev_charger, battery_type, nominal_capacity_kwh, nominal_capacity_ah, usable_capacity_kwh,
                                    usable_capacity_ah, miles_per_year, hours_per_week, fuel_economy_combined, fuel_economy_units,
-                                   fraction_charged_home, usage_multiplier, weekday_sch, weekend_sch, monthly_multipliers, charging_level, charger_power)
+                                   fraction_charged_home, usage_multiplier, weekday_sch, weekend_sch, daily_multipliers, monthly_multipliers, charging_level, charger_power)
     assert_equal(battery_type, HPXML::BatteryTypeLithiumIon)
     if nominal_capacity_kwh.nil?
       assert_nil(vehicle.nominal_capacity_kwh)
@@ -6774,6 +7101,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, vehicle.ev_weekend_fractions)
     end
+    if daily_multipliers.nil?
+      assert_nil(vehicle.ev_daily_multipliers)
+    else
+      assert_equal(daily_multipliers, vehicle.ev_daily_multipliers)
+    end
     if monthly_multipliers.nil?
       assert_nil(vehicle.ev_monthly_multipliers)
     else
@@ -6795,7 +7127,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
 
   def _test_default_clothes_washer_values(clothes_washer, is_shared, location, imef, rated_annual_kwh, label_electric_rate,
                                           label_gas_rate, label_annual_gas_cost, capacity, label_usage, usage_multiplier,
-                                          weekday_sch, weekend_sch, monthly_mults)
+                                          weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_equal(is_shared, clothes_washer.is_shared_appliance)
     assert_equal(location, clothes_washer.location)
     assert_equal(imef, clothes_washer.integrated_modified_energy_factor)
@@ -6816,6 +7148,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, clothes_washer.weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(clothes_washer.daily_multipliers)
+    else
+      assert_equal(daily_mults, clothes_washer.daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(clothes_washer.monthly_multipliers)
     else
@@ -6824,7 +7161,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
   end
 
   def _test_default_clothes_dryer_values(clothes_dryer, is_shared, location, cef, usage_multiplier,
-                                         weekday_sch, weekend_sch, monthly_mults, drying_method, is_vented)
+                                         weekday_sch, weekend_sch, daily_mults, monthly_mults, drying_method, is_vented)
     assert_equal(is_shared, clothes_dryer.is_shared_appliance)
     assert_equal(location, clothes_dryer.location)
     assert_equal(cef, clothes_dryer.combined_energy_factor)
@@ -6838,6 +7175,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       assert_nil(clothes_dryer.weekend_fractions)
     else
       assert_equal(weekend_sch, clothes_dryer.weekend_fractions)
+    end
+    if daily_mults.nil?
+      assert_nil(clothes_dryer.daily_multipliers)
+    else
+      assert_equal(daily_mults, clothes_dryer.daily_multipliers)
     end
     if monthly_mults.nil?
       assert_nil(clothes_dryer.monthly_multipliers)
@@ -6857,7 +7199,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_dishwasher_values(dishwasher, is_shared, location, rated_annual_kwh, label_electric_rate, label_gas_rate, label_annual_gas_cost, label_usage, place_setting_capacity, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_dishwasher_values(dishwasher, is_shared, location, rated_annual_kwh, label_electric_rate, label_gas_rate, label_annual_gas_cost, label_usage, place_setting_capacity, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_equal(is_shared, dishwasher.is_shared_appliance)
     assert_equal(location, dishwasher.location)
     assert_equal(rated_annual_kwh, dishwasher.rated_annual_kwh)
@@ -6877,6 +7219,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, dishwasher.weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(dishwasher.daily_multipliers)
+    else
+      assert_equal(daily_mults, dishwasher.daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(dishwasher.monthly_multipliers)
     else
@@ -6884,7 +7231,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_refrigerator_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, monthly_mults, constant_coeffs, temperature_coeffs)
+  def _test_default_refrigerator_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults, constant_coeffs, temperature_coeffs)
     hpxml_bldg.refrigerators.each do |refrigerator|
       next unless refrigerator.primary_indicator
 
@@ -6901,6 +7248,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       else
         assert_equal(weekend_sch, refrigerator.weekend_fractions)
       end
+      if daily_mults.nil?
+        assert_nil(refrigerator.daily_multipliers)
+      else
+        assert_equal(daily_mults, refrigerator.daily_multipliers)
+      end
       if monthly_mults.nil?
         assert_nil(refrigerator.monthly_multipliers)
       else
@@ -6919,7 +7271,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_extra_refrigerators_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, monthly_mults, constant_coeffs, temperature_coeffs)
+  def _test_default_extra_refrigerators_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults, constant_coeffs, temperature_coeffs)
     hpxml_bldg.refrigerators.each do |refrigerator|
       next if refrigerator.primary_indicator
 
@@ -6936,6 +7288,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       else
         assert_equal(weekend_sch, refrigerator.weekend_fractions)
       end
+      if daily_mults.nil?
+        assert_nil(refrigerator.daily_multipliers)
+      else
+        assert_equal(daily_mults, refrigerator.daily_multipliers)
+      end
       if monthly_mults.nil?
         assert_nil(refrigerator.monthly_multipliers)
       else
@@ -6954,7 +7311,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_freezers_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, monthly_mults, constant_coeffs, temperature_coeffs)
+  def _test_default_freezers_values(hpxml_bldg, location, rated_annual_kwh, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults, constant_coeffs, temperature_coeffs)
     hpxml_bldg.freezers.each do |freezer|
       assert_equal(location, freezer.location)
       assert_in_epsilon(rated_annual_kwh, freezer.rated_annual_kwh, 0.01)
@@ -6968,6 +7325,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
         assert_nil(freezer.weekend_fractions)
       else
         assert_equal(weekend_sch, freezer.weekend_fractions)
+      end
+      if daily_mults.nil?
+        assert_nil(freezer.daily_multipliers)
+      else
+        assert_equal(daily_mults, freezer.daily_multipliers)
       end
       if monthly_mults.nil?
         assert_nil(freezer.monthly_multipliers)
@@ -6987,7 +7349,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_cooking_range_values(cooking_range, location, is_induction, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_cooking_range_values(cooking_range, location, is_induction, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_equal(location, cooking_range.location)
     assert_equal(is_induction, cooking_range.is_induction)
     assert_equal(usage_multiplier, cooking_range.usage_multiplier)
@@ -7000,6 +7362,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       assert_nil(cooking_range.weekend_fractions)
     else
       assert_equal(weekend_sch, cooking_range.weekend_fractions)
+    end
+    if daily_mults.nil?
+      assert_nil(cooking_range.daily_multipliers)
+    else
+      assert_equal(daily_mults, cooking_range.daily_multipliers)
     end
     if monthly_mults.nil?
       assert_nil(cooking_range.monthly_multipliers)
@@ -7016,6 +7383,26 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_equal(interior_usage_multiplier, hpxml_bldg.lighting.interior_usage_multiplier)
     assert_equal(garage_usage_multiplier, hpxml_bldg.lighting.garage_usage_multiplier)
     assert_equal(exterior_usage_multiplier, hpxml_bldg.lighting.exterior_usage_multiplier)
+    if not schedules[:int_wk_sch].nil?
+      assert_equal(schedules[:int_wk_sch], hpxml_bldg.lighting.interior_weekday_fractions)
+    else
+      assert_nil(hpxml_bldg.lighting.interior_weekday_fractions)
+    end
+    if not schedules[:int_wknd_sch].nil?
+      assert_equal(schedules[:int_wknd_sch], hpxml_bldg.lighting.interior_weekend_fractions)
+    else
+      assert_nil(hpxml_bldg.lighting.interior_weekend_fractions)
+    end
+    if not schedules[:int_day_mult].nil?
+      assert_equal(schedules[:int_day_mult], hpxml_bldg.lighting.interior_daily_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.interior_daily_multipliers)
+    end
+    if not schedules[:int_month_mult].nil?
+      assert_equal(schedules[:int_month_mult], hpxml_bldg.lighting.interior_monthly_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.interior_monthly_multipliers)
+    end
     if not schedules[:grg_wk_sch].nil?
       assert_equal(schedules[:grg_wk_sch], hpxml_bldg.lighting.garage_weekday_fractions)
     else
@@ -7025,6 +7412,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
       assert_equal(schedules[:grg_wknd_sch], hpxml_bldg.lighting.garage_weekend_fractions)
     else
       assert_nil(hpxml_bldg.lighting.garage_weekend_fractions)
+    end
+    if not schedules[:grg_day_mult].nil?
+      assert_equal(schedules[:grg_day_mult], hpxml_bldg.lighting.garage_daily_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.garage_daily_multipliers)
     end
     if not schedules[:grg_month_mult].nil?
       assert_equal(schedules[:grg_month_mult], hpxml_bldg.lighting.garage_monthly_multipliers)
@@ -7039,7 +7431,12 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     if not schedules[:ext_wknd_sch].nil?
       assert_equal(schedules[:ext_wknd_sch], hpxml_bldg.lighting.exterior_weekend_fractions)
     else
-      assert_nil(hpxml_bldg.lighting.exterior_weekday_fractions)
+      assert_nil(hpxml_bldg.lighting.exterior_weekend_fractions)
+    end
+    if not schedules[:ext_day_mult].nil?
+      assert_equal(schedules[:ext_day_mult], hpxml_bldg.lighting.exterior_daily_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.exterior_daily_multipliers)
     end
     if not schedules[:ext_month_mult].nil?
       assert_equal(schedules[:ext_month_mult], hpxml_bldg.lighting.exterior_monthly_multipliers)
@@ -7081,9 +7478,19 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_nil(hpxml_bldg.lighting.holiday_weekend_fractions)
     end
+    if not schedules[:hol_day_mult].nil?
+      assert_equal(schedules[:hol_day_mult], hpxml_bldg.lighting.holiday_daily_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.holiday_daily_multipliers)
+    end
+    if not schedules[:hol_month_mult].nil?
+      assert_equal(schedules[:hol_month_mult], hpxml_bldg.lighting.holiday_monthly_multipliers)
+    else
+      assert_nil(hpxml_bldg.lighting.holiday_monthly_multipliers)
+    end
   end
 
-  def _test_default_ceiling_fan_values(ceiling_fan, count, efficiency, label_energy_use, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_ceiling_fan_values(ceiling_fan, count, efficiency, label_energy_use, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     assert_equal(count, ceiling_fan.count)
     if efficiency.nil?
       assert_nil(ceiling_fan.efficiency)
@@ -7105,6 +7512,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, ceiling_fan.weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(ceiling_fan.daily_multipliers)
+    else
+      assert_equal(daily_mults, ceiling_fan.daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(ceiling_fan.monthly_multipliers)
     else
@@ -7112,7 +7524,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_pool_heater_values(pool, load_units, load_value, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_pool_heater_values(pool, load_units, load_value, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     if load_units.nil?
       assert_nil(pool.heater_load_units)
     else
@@ -7138,6 +7550,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, pool.heater_weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(pool.heater_daily_multipliers)
+    else
+      assert_equal(daily_mults, pool.heater_daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(pool.heater_monthly_multipliers)
     else
@@ -7145,15 +7562,40 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_pool_pump_values(pool, kwh_per_year, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
-    assert_in_epsilon(kwh_per_year, pool.pump_kwh_per_year, 0.01)
-    assert_equal(usage_multiplier, pool.pump_usage_multiplier)
-    assert_equal(weekday_sch, pool.pump_weekday_fractions)
-    assert_equal(weekend_sch, pool.pump_weekend_fractions)
-    assert_equal(monthly_mults, pool.pump_monthly_multipliers)
+  def _test_default_pool_pump_values(pool, kwh_per_year, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
+    if kwh_per_year.nil?
+      assert_nil(pool.pump_kwh_per_year)
+    else
+      assert_in_epsilon(kwh_per_year, pool.pump_kwh_per_year, 0.01)
+    end
+    if usage_multiplier.nil?
+      assert_nil(pool.pump_usage_multiplier)
+    else
+      assert_equal(usage_multiplier, pool.pump_usage_multiplier)
+    end
+    if weekday_sch.nil?
+      assert_nil(pool.pump_weekday_fractions)
+    else
+      assert_equal(weekday_sch, pool.pump_weekday_fractions)
+    end
+    if weekend_sch.nil?
+      assert_nil(pool.pump_weekend_fractions)
+    else
+      assert_equal(weekend_sch, pool.pump_weekend_fractions)
+    end
+    if daily_mults.nil?
+      assert_nil(pool.pump_daily_multipliers)
+    else
+      assert_equal(daily_mults, pool.pump_daily_multipliers)
+    end
+    if monthly_mults.nil?
+      assert_nil(pool.pump_monthly_multipliers)
+    else
+      assert_equal(monthly_mults, pool.pump_monthly_multipliers)
+    end
   end
 
-  def _test_default_permanent_spa_heater_values(spa, load_units, load_value, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_permanent_spa_heater_values(spa, load_units, load_value, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     if load_units.nil?
       assert_nil(spa.heater_load_units)
     else
@@ -7179,6 +7621,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     else
       assert_equal(weekend_sch, spa.heater_weekend_fractions)
     end
+    if daily_mults.nil?
+      assert_nil(spa.heater_daily_multipliers)
+    else
+      assert_equal(daily_mults, spa.heater_daily_multipliers)
+    end
     if monthly_mults.nil?
       assert_nil(spa.heater_monthly_multipliers)
     else
@@ -7186,15 +7633,40 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     end
   end
 
-  def _test_default_permanent_spa_pump_values(spa, kwh_per_year, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
-    assert_in_epsilon(kwh_per_year, spa.pump_kwh_per_year, 0.01)
-    assert_equal(usage_multiplier, spa.pump_usage_multiplier)
-    assert_equal(weekday_sch, spa.pump_weekday_fractions)
-    assert_equal(weekend_sch, spa.pump_weekend_fractions)
-    assert_equal(monthly_mults, spa.pump_monthly_multipliers)
+  def _test_default_permanent_spa_pump_values(spa, kwh_per_year, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
+    if kwh_per_year.nil?
+      assert_nil(spa.pump_kwh_per_year)
+    else
+      assert_in_epsilon(kwh_per_year, spa.pump_kwh_per_year, 0.01)
+    end
+    if usage_multiplier.nil?
+      assert_nil(spa.pump_usage_multiplier)
+    else
+      assert_equal(usage_multiplier, spa.pump_usage_multiplier)
+    end
+    if weekday_sch.nil?
+      assert_nil(spa.pump_weekday_fractions)
+    else
+      assert_equal(weekday_sch, spa.pump_weekday_fractions)
+    end
+    if weekend_sch.nil?
+      assert_nil(spa.pump_weekend_fractions)
+    else
+      assert_equal(weekend_sch, spa.pump_weekend_fractions)
+    end
+    if daily_mults.nil?
+      assert_nil(spa.pump_daily_multipliers)
+    else
+      assert_equal(daily_mults, spa.pump_daily_multipliers)
+    end
+    if monthly_mults.nil?
+      assert_nil(spa.pump_monthly_multipliers)
+    else
+      assert_equal(monthly_mults, spa.pump_monthly_multipliers)
+    end
   end
 
-  def _test_default_plug_load_values(hpxml_bldg, load_type, kwh_per_year, frac_sensible, frac_latent, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_plug_load_values(hpxml_bldg, load_type, kwh_per_year, frac_sensible, frac_latent, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     pl = hpxml_bldg.plug_loads.find { |pl| pl.plug_load_type == load_type }
 
     assert_in_epsilon(kwh_per_year, pl.kwh_per_year, 0.01)
@@ -7203,10 +7675,11 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_in_epsilon(frac_latent, pl.frac_latent, 0.01)
     assert_equal(weekday_sch, pl.weekday_fractions)
     assert_equal(weekend_sch, pl.weekend_fractions)
+    assert_equal(daily_mults, pl.daily_multipliers)
     assert_equal(monthly_mults, pl.monthly_multipliers)
   end
 
-  def _test_default_fuel_load_values(hpxml_bldg, load_type, therm_per_year, frac_sensible, frac_latent, usage_multiplier, weekday_sch, weekend_sch, monthly_mults)
+  def _test_default_fuel_load_values(hpxml_bldg, load_type, therm_per_year, frac_sensible, frac_latent, usage_multiplier, weekday_sch, weekend_sch, daily_mults, monthly_mults)
     fl = hpxml_bldg.fuel_loads.find { |fl| fl.fuel_load_type == load_type }
 
     assert_in_epsilon(therm_per_year, fl.therm_per_year, 0.01)
@@ -7215,6 +7688,7 @@ class HPXMLtoOpenStudioDefaultsTest < Minitest::Test
     assert_in_epsilon(frac_latent, fl.frac_latent, 0.01)
     assert_equal(weekday_sch, fl.weekday_fractions)
     assert_equal(weekend_sch, fl.weekend_fractions)
+    assert_equal(daily_mults, fl.daily_multipliers)
     assert_equal(monthly_mults, fl.monthly_multipliers)
   end
 

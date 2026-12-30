@@ -88,11 +88,27 @@ html_theme_path = ["_themes", ]
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ['nstatic/']
 
+from docutils import nodes
+from sphinx.transforms.post_transforms import SphinxPostTransform
+
+class SingleFootnoteBacklink(SphinxPostTransform):
+    """Render footnotes cited more than once (e.g., from multiple cells of a table row) like
+    single-citation footnotes: the footnote number links back to the first citation, instead
+    of showing a separate "(1, 2, ...)" list of back-links."""
+    default_priority = 999
+    formats = ('html',)
+
+    def run(self, **kwargs):
+        for footnote in self.document.findall(nodes.footnote):
+            if len(footnote['backrefs']) > 1:
+                footnote['backrefs'] = footnote['backrefs'][:1]
+
 def setup(app):
     try:
         app.add_css_file("stylesheet.css")
     except:
         app.add_stylesheet("stylesheet.css")
+    app.add_post_transform(SingleFootnoteBacklink)
 
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.

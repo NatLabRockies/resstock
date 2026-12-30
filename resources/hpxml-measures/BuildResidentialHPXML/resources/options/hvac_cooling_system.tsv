@@ -52,7 +52,7 @@ Evaporative Cooler	evaporative cooler
 "Detailed Example: Ductless Mini-Split AC, SEER2 19.0, Normalized Detailed Performance"	mini-split	SEER2	19	variable speed	Normalized capacity fractions	"95.0, 82.0"	"0.25, 0.28"	1	"1.01, 1.20"	"3.76, 4.61"	2.49	"2.45, 3.51"
 												
 # Type: The type of system.												
-# Cooling Efficiency Type: The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or EER2; Room ACs and Packaged Terminal ACs use CEER or EER.												
+# Cooling Efficiency Type: The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or SEER; Room ACs and Packaged Terminal ACs use CEER or EER.												
 # Cooling Efficiency: The rated cooling efficiency.												
 # Cooling Compressor Type: The compressor type of the cooling system. Applies to Central ACs and Mini-Split ACs.												
 # Detailed Performance Data Capacity Type: Type of capacity values when providing detailed performance data. Applies to Central ACs and Mini-Split ACs.												

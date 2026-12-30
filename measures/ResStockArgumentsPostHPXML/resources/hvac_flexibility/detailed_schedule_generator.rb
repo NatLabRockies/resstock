@@ -7,7 +7,6 @@ require 'openstudio'
 require 'pathname'
 require 'oga'
 require 'json'
-require_relative 'hvac'
 
 Dir["#{File.dirname(__FILE__)}/../../../../resources/hpxml-measures/BuildResidentialScheduleFile/resources/*.rb"].each do |resource_file|
   require resource_file
@@ -62,30 +61,19 @@ class HVACScheduleGenerator
     return setpoint_sch.map { |i| i.map { |j| UnitConversions.convert(j, 'C', 'F') } }
   end
 
+  # The setpoint schedules generated here are written to the detailed schedule file, which causes
+  # HPXMLtoOpenStudio to ignore the HPXML setpoints. So we get the same setpoints that HPXMLtoOpenStudio
+  # would otherwise use (e.g., incl. the ceiling fan cooling setpoint offset).
   def get_heating_cooling_weekday_weekend_setpoints
-    hvac_control = @hpxml_bldg.hvac_controls[0]
-    hvac_season_days = get_heating_cooling_days(hvac_control)
-    hvac_control = @hpxml_bldg.hvac_controls[0]
-    onoff_thermostat_ddb = @hpxml.header.hvac_onoff_thermostat_deadband.to_f
-    htg_weekday_setpoints, htg_weekend_setpoints = HVAC.get_hvac_setpoints(:htg, @hpxml_bldg, hvac_control, @sim_year, onoff_thermostat_ddb, @weather)
-    clg_weekday_setpoints, clg_weekend_setpoints = HVAC.get_hvac_setpoints(:clg, @hpxml_bldg, hvac_control, @sim_year, onoff_thermostat_ddb, @weather)
-
-    htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints = HVAC.create_setpoint_schedules(@runner, htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints, @sim_year, hvac_season_days)
+    schedules_paths = @hpxml_bldg.header.schedules_filepaths.map do |schedules_path|
+      Pathname.new(schedules_path).absolute? ? schedules_path : File.join(File.dirname(@hpxml_path), schedules_path)
+    end
+    schedules_file = SchedulesFile.new(schedules_paths: schedules_paths,
+                                       year: @sim_year,
+                                       unavailable_periods: @hpxml.header.unavailable_periods,
+                                       output_path: nil)
+    htg_weekday_setpoints, htg_weekend_setpoints, clg_weekday_setpoints, clg_weekend_setpoints = HVAC.get_setpoints(@runner, @weather, @hpxml_bldg, @hpxml.header, schedules_file)
     return [c2f(clg_weekday_setpoints), c2f(clg_weekend_setpoints), c2f(htg_weekday_setpoints), c2f(htg_weekend_setpoints)]
-  end
-
-  def get_heating_cooling_days(hvac_control)
-    htg_start_month = hvac_control.seasons_heating_begin_month || 1
-    htg_start_day = hvac_control.seasons_heating_begin_day || 1
-    htg_end_month = hvac_control.seasons_heating_end_month || 12
-    htg_end_day = hvac_control.seasons_heating_end_day || 31
-    clg_start_month = hvac_control.seasons_cooling_begin_month || 1
-    clg_start_day = hvac_control.seasons_cooling_begin_day || 1
-    clg_end_month = hvac_control.seasons_cooling_end_month || 12
-    clg_end_day = hvac_control.seasons_cooling_end_day || 31
-    heating_days = Calendar.get_daily_season(@sim_year, htg_start_month, htg_start_day, htg_end_month, htg_end_day)
-    cooling_days = Calendar.get_daily_season(@sim_year, clg_start_month, clg_start_day, clg_end_month, clg_end_day)
-    return { clg: cooling_days, htg: heating_days }
   end
 
   def main(hpxml_path)

@@ -401,7 +401,7 @@
               <DistributionSystem idref='HVACDistribution2'/>
               <CoolingSystemType>central air conditioner</CoolingSystemType>
               <CoolingSystemFuel>electricity</CoolingSystemFuel>
-              <CoolingCapacity>3199.2</CoolingCapacity>
+              <CoolingCapacity>3199.0</CoolingCapacity>
               <CompressorType>single stage</CompressorType>
               <FractionCoolLoadServed>0.1333</FractionCoolLoadServed>
               <AnnualCoolingEfficiency>

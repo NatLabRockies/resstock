@@ -410,9 +410,9 @@ class WorkflowOtherTest < Minitest::Test
     annual_output_path = File.join(run_dir, 'results_annual.csv')
     assert(File.exist? annual_output_path)
     result_rows = CSV.read(annual_output_path, headers: false)
-    heating_loads_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Delivered' }[1]).round(2)
-    supp_heat_loads_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Heat Pump Backup' }[1]).round(2)
-    supp_heat_energy_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'End Use: Electricity: Heating Heat Pump Backup (' }[1]).round(2)
+    heating_loads_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Delivered' }[1])
+    supp_heat_loads_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Heat Pump Backup' }[1])
+    supp_heat_energy_no_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'End Use: Electricity: Heating Heat Pump Backup (' }[1])
 
     # Run the test file with supplemental heat during defrost
     xml = File.join(File.dirname(__FILE__), '..', 'sample_files', 'base-hvac-mini-split-heat-pump-ductless-backup-integrated-defrost-with-backup-heat-active.xml')
@@ -424,11 +424,11 @@ class WorkflowOtherTest < Minitest::Test
     annual_output_path = File.join(run_dir, 'results_annual.csv')
     assert(File.exist? annual_output_path)
     result_rows = CSV.read(annual_output_path, headers: false)
-    heating_loads_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Delivered' }[1]).round(2)
-    supp_heat_loads_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Heat Pump Backup' }[1]).round(2)
-    supp_heat_energy_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'End Use: Electricity: Heating Heat Pump Backup (' }[1]).round(2)
-    assert_equal(heating_loads_no_defrost_backup, heating_loads_with_defrost_backup)
-    assert_equal(supp_heat_loads_no_defrost_backup, supp_heat_loads_with_defrost_backup)
+    heating_loads_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Delivered' }[1])
+    supp_heat_loads_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'Load: Heating: Heat Pump Backup' }[1])
+    supp_heat_energy_with_defrost_backup = Float(result_rows.find { |r| r[0].to_s.start_with? 'End Use: Electricity: Heating Heat Pump Backup (' }[1])
+    assert_in_delta(heating_loads_no_defrost_backup, heating_loads_with_defrost_backup, 0.01)
+    assert_in_delta(supp_heat_loads_no_defrost_backup, supp_heat_loads_with_defrost_backup, 0.01)
     assert_operator(supp_heat_energy_with_defrost_backup, :>, supp_heat_energy_no_defrost_backup)
   end
 
@@ -437,6 +437,7 @@ class WorkflowOtherTest < Minitest::Test
     require 'json'
 
     ['template-run-hpxml.osw',
+     'template-run-hpxml-with-multiple-timeseries-frequencies.osw',
      'template-run-hpxml-with-stochastic-occupancy.osw',
      'template-run-hpxml-with-stochastic-occupancy-subset.osw',
      'template-build-and-run-hpxml-with-stochastic-occupancy.osw',
@@ -488,6 +489,13 @@ class WorkflowOtherTest < Minitest::Test
       assert(File.exist? File.join(run_dir, 'eplusout.msgpack')) unless skip_simulation
       assert(File.exist? File.join(run_dir, 'results_annual.csv')) unless skip_simulation
       assert(File.exist?(File.join(run_dir, 'results_design_load_details.csv'))) unless skip_hpxml_to_os_outputs || osw_name == 'template-build-hpxml.osw'
+      if osw_name == 'template-run-hpxml-with-multiple-timeseries-frequencies.osw'
+        ['results_annual_none.csv', 'results_annual.json', 'results_annual.msgpack',
+         'results_timeseries.csv', 'results_timeseries.json', 'results_timeseries.msgpack'].each do |file_name|
+          assert(File.exist?(File.join(run_dir, file_name)))
+        end
+        assert(!File.exist?(File.join(run_dir, 'results_timeseries_none.csv')))
+      end
 
       # Check for debug files
       assert(File.exist? File.join(run_dir, 'in.osm')) unless skip_simulation
@@ -516,12 +524,15 @@ class WorkflowOtherTest < Minitest::Test
     csv_output_path = File.join(run_dir, 'results_annual.csv')
     bills_csv_path = File.join(run_dir, 'results_bills.csv')
     run_log = File.join(run_dir, 'run.log')
-    dryer_warning_msg = 'Warning: No clothes dryer specified, the model will not include clothes dryer energy use.'
+    fridge_warning_msg = 'Warning: No refrigerator specified, the model will not include refrigerator energy use'
 
     [true, false].each do |whole_sfa_or_mf_building_sim|
       tmp_hpxml_path = File.join(sample_files_path, 'tmp.xml')
       hpxml = HPXML.new(hpxml_path: File.join(sample_files_path, 'base-bldgtype-mf-whole-building.xml'))
       hpxml.header.whole_sfa_or_mf_building_sim = whole_sfa_or_mf_building_sim
+      hpxml.buildings.each do |hpxml_bldg|
+        hpxml_bldg.refrigerators.reverse_each(&:delete)
+      end
       XMLHelper.write_file(hpxml.to_doc, tmp_hpxml_path)
 
       # Check for when building-id argument is not provided
@@ -533,7 +544,7 @@ class WorkflowOtherTest < Minitest::Test
         assert_equal(true, File.exist?(bills_csv_path))
 
         # Check that we have multiple warnings, one for each Building element
-        assert_equal(6, File.readlines(run_log).count { |l| l.include? dryer_warning_msg })
+        assert_equal(6, File.readlines(run_log).count { |l| l.include? fridge_warning_msg })
       else
         # Simulation should be unsuccessful (building_id or WholeSFAorMFBuildingSimulation=true is required)
         assert_equal(false, File.exist?(csv_output_path))
@@ -557,7 +568,7 @@ class WorkflowOtherTest < Minitest::Test
         assert_equal(true, File.exist?(bills_csv_path))
 
         # Check that we have exactly one warning (i.e., check we are only validating a single Building element against schematron)
-        assert_equal(1, File.readlines(run_log).count { |l| l.include? dryer_warning_msg })
+        assert_equal(1, File.readlines(run_log).count { |l| l.include? fridge_warning_msg })
       end
 
       next unless not whole_sfa_or_mf_building_sim

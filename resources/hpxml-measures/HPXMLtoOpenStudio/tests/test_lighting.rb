@@ -24,14 +24,15 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
     sch_file_col_name_map = {
       Constants::ObjectTypeLightingInterior => :LightingInterior,
       Constants::ObjectTypeLightingExterior => :LightingExterior,
+      Constants::ObjectTypeLightingExteriorHoliday => :LightingExteriorHoliday,
     }
 
     kwh_yr = 0.0
     model.getLightss.each do |ltg|
-      next unless ltg.name.to_s == name
+      next unless ltg.name.to_s.start_with?(name)
 
       if ltg.schedule.get.to_ScheduleFile.is_initialized
-        hrs = schedules_file.annual_equivalent_full_load_hrs(col_name: SchedulesFile::Columns[sch_file_col_name_map[name]].name)
+        hrs = schedules_file.annual_equivalent_full_load_hrs(col_name: SchedulesFile::Columns[sch_file_col_name_map[name]].name, schedules: schedules_file.tmp_schedules)
       else
         hrs = Schedule.annual_equivalent_full_load_hrs(model.yearDescription.get.assumedYear, ltg.schedule.get)
       end
@@ -41,7 +42,7 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
       next unless ee.name.to_s.include?(name)
 
       if ee.schedule.get.to_ScheduleFile.is_initialized
-        hrs = schedules_file.annual_equivalent_full_load_hrs(col_name: SchedulesFile::Columns[sch_file_col_name_map[name]].name)
+        hrs = schedules_file.annual_equivalent_full_load_hrs(col_name: SchedulesFile::Columns[sch_file_col_name_map[name]].name, schedules: schedules_file.tmp_schedules)
       else
         hrs = Schedule.annual_equivalent_full_load_hrs(model.yearDescription.get.assumedYear, ee.schedule.get)
       end
@@ -86,17 +87,69 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
   def test_exterior_holiday_lighting
     ['base.xml',
      'base-misc-defaults.xml',
-     'base-lighting-holiday.xml'].each do |hpxml_name|
+     'base-lighting-holiday.xml',
+     'base-lighting-holiday-detailed-schedules.xml'].each do |hpxml_name|
       args_hash = {}
       args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, hpxml_name))
       model, _hpxml, hpxml_bldg = _test_measure(args_hash)
 
+      if not hpxml_bldg.header.schedules_filepaths.empty?
+        schedules_file = SchedulesFile.new(runner: nil,
+                                           schedules_paths: hpxml_bldg.header.schedules_filepaths,
+                                           year: model.yearDescription.get.assumedYear,
+                                           output_path: nil)
+      end
+
       if hpxml_name == 'base-lighting-holiday.xml'
-        # Check exterior holiday lighting
-        assert_in_delta(58.3, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday), 1.0)
+        # Check exterior holiday lighting (1.1 kWh/day for Nov 24 - Jan 6, i.e., 44 days)
+        assert_in_delta(1.1 * 44, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday), 1.0)
+      elsif hpxml_name == 'base-lighting-holiday-detailed-schedules.xml'
+        # Check exterior holiday lighting (1.1 kWh/day for the 40 days the schedule file is non-zero)
+        assert_in_delta(1.1 * 40, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday, schedules_file), 1.0)
       else
         assert_equal(false, hpxml_bldg.lighting.holiday_exists)
       end
+    end
+
+    # Check holiday monthly multipliers, which only apply during the holiday period
+    { '1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1' => 1.1 * 44, # Feb is outside the holiday period
+      '1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2' => 1.1 * (7 + 31 * 2 + 6) }.each do |monthly_mults, expected_kwh|
+      args_hash = {}
+      args_hash['hpxml_path'] = @tmp_hpxml_path
+      hpxml, hpxml_bldg = _create_hpxml('base-lighting-holiday.xml')
+      hpxml_bldg.lighting.holiday_monthly_multipliers = monthly_mults
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+      assert_in_delta(expected_kwh, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday), 1.0)
+    end
+  end
+
+  def test_exterior_holiday_lighting_vacancy
+    # Vacancy from Dec 1 - Jan 31
+    { 'base-lighting-holiday.xml' => 7, # Nov 24 - Nov 30
+      'base-lighting-holiday-detailed-schedules.xml' => 3 }.each do |hpxml_name, num_holiday_days|
+      args_hash = {}
+      args_hash['hpxml_path'] = @tmp_hpxml_path
+      hpxml, _hpxml_bldg = _create_hpxml(hpxml_name)
+      hpxml.header.unavailable_periods.add(column_name: 'Vacancy',
+                                           begin_month: 12,
+                                           begin_day: 1,
+                                           end_month: 1,
+                                           end_day: 31,
+                                           natvent_availability: HPXML::ScheduleUnavailable)
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      if not hpxml_bldg.header.schedules_filepaths.empty?
+        schedules_file = SchedulesFile.new(runner: nil,
+                                           schedules_paths: hpxml_bldg.header.schedules_filepaths,
+                                           year: model.yearDescription.get.assumedYear,
+                                           unavailable_periods: hpxml.header.unavailable_periods,
+                                           output_path: nil)
+      end
+
+      # Check exterior holiday lighting (1.1 kWh/day for the holiday days outside the vacancy)
+      assert_in_delta(1.1 * num_holiday_days, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday, schedules_file), 0.1)
     end
   end
 
@@ -134,6 +187,13 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
 
     assert_in_delta(154, get_kwh_per_year(model, Constants::ObjectTypeCeilingFan), 1.0)
 
+    # Schedule file w/o ceiling_fan column
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-lighting-ceiling-fans-detailed-schedules.xml'))
+    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+    assert_in_delta(154, get_kwh_per_year(model, Constants::ObjectTypeCeilingFan), 1.0)
+
     # Label energy use
     args_hash = {}
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base-lighting-ceiling-fans-label-energy-use.xml'))
@@ -147,6 +207,7 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
     args_hash['hpxml_path'] = @tmp_hpxml_path
     hpxml, hpxml_bldg = _create_hpxml('base-residents-0.xml')
     hpxml_bldg.ceiling_fans.add(id: "CeilingFan#{hpxml_bldg.ceiling_fans.size + 1}")
+    hpxml_bldg.lighting.holiday_exists = true
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
 
@@ -154,6 +215,7 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
     assert_equal(0.0, get_kwh_per_year(model, Constants::ObjectTypeLightingInterior))
     assert_equal(0.0, get_kwh_per_year(model, Constants::ObjectTypeLightingGarage))
     assert_equal(0.0, get_kwh_per_year(model, Constants::ObjectTypeLightingExterior))
+    assert_equal(0.0, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday))
 
     # Check ceiling fan
     assert_equal(0.0, get_kwh_per_year(model, Constants::ObjectTypeCeilingFan))
@@ -171,6 +233,8 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
                                      location: location,
                                      kwh_per_year: 100)
     end
+    hpxml_bldg.lighting.holiday_exists = true
+    hpxml_bldg.lighting.holiday_kwh_per_day = 1.1
     XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
     model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
 
@@ -178,6 +242,7 @@ class HPXMLtoOpenStudioLightingTest < Minitest::Test
     assert_in_delta(100, get_kwh_per_year(model, Constants::ObjectTypeLightingInterior), 1.0)
     assert_in_delta(100, get_kwh_per_year(model, Constants::ObjectTypeLightingExterior), 1.0)
     assert_in_delta(100, get_kwh_per_year(model, Constants::ObjectTypeLightingGarage), 1.0)
+    assert_in_delta(1.1 * 44, get_kwh_per_year(model, Constants::ObjectTypeLightingExteriorHoliday), 1.0) # 1.1 kWh/day for Nov 24 - Jan 6
   end
 
   def _test_measure(args_hash)

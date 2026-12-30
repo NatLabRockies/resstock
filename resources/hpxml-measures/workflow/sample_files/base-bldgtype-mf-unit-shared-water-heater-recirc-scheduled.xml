@@ -313,6 +313,7 @@
               </SharedRecirculation>
               <RecirculationPumpWeekdayScheduleFractions>0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042</RecirculationPumpWeekdayScheduleFractions>
               <RecirculationPumpWeekendScheduleFractions>0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042, 0.042</RecirculationPumpWeekendScheduleFractions>
+              <RecirculationPumpDailyScheduleMultipliers>1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0</RecirculationPumpDailyScheduleMultipliers>
               <RecirculationPumpMonthlyScheduleMultipliers>1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0</RecirculationPumpMonthlyScheduleMultipliers>
             </extension>
           </HotWaterDistribution>

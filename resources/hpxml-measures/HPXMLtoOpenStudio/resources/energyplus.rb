@@ -35,6 +35,7 @@ module EPlus
   FluidWater = 'Water'
   FuelTypeCoal = 'Coal'
   FuelTypeElectricity = 'Electricity'
+  FuelTypeGeneric = 'Generic'
   FuelTypeNaturalGas = 'NaturalGas'
   FuelTypeNone = 'None'
   FuelTypeOil = 'FuelOilNo2'

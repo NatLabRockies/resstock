@@ -43,16 +43,13 @@ def _run_xml(xml, worker_num, apply_unit_multiplier = false, annual_results_1x =
     n_bldgs = hpxml.buildings.size
     for i in 0..n_bldgs - 1
       hpxml_bldg = hpxml.buildings[i]
-      if hpxml_bldg.dehumidifiers.size > 0
-        # FUTURE: Dehumidifiers currently don't give desired results w/ unit multipliers
-        # https://github.com/NatLabRockies/OpenStudio-HPXML/issues/1499
-      elsif hpxml_bldg.heat_pumps.count { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir } > 0
+      if hpxml_bldg.heat_pumps.count { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir } > 0
         # FUTURE: GSHPs currently don't give desired results w/ unit multipliers
         # https://github.com/NatLabRockies/OpenStudio-HPXML/issues/1499
       elsif hpxml.header.hvac_onoff_thermostat_deadband
-        # On off thermostat not supported with unit multiplier yet
+        # FUTURE: On off thermostat not supported with unit multiplier yet
       elsif hpxml.header.heat_pump_backup_heating_capacity_increment
-        # multi-staging backup coil not supported with unit multiplier yet
+        # FUTURE: multi-staging backup coil not supported with unit multiplier yet
       else
         hpxml_bldg.building_construction.number_of_units *= 5
       end
@@ -209,15 +206,6 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     next if message.start_with? 'Executing command'
     next if message.include? 'Could not find state average'
 
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.clothes_washers.empty? }
-      next if message.include? 'No clothes washer specified, the model will not include clothes washer energy use.'
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.clothes_dryers.empty? }
-      next if message.include? 'No clothes dryer specified, the model will not include clothes dryer energy use.'
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.dishwashers.empty? }
-      next if message.include? 'No dishwasher specified, the model will not include dishwasher energy use.'
-    end
     if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.refrigerators.empty? }
       next if message.include? 'No refrigerator specified, the model will not include refrigerator energy use.'
     end
@@ -227,25 +215,8 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.empty? }
       next if message.include? 'No water heating specified, the model will not include water heating energy use.'
     end
-    if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.heating_systems + hpxml_bldg.heat_pumps).select { |h| h.fraction_heat_load_served.to_f > 0 }.empty? }
-      next if message.include? 'No space heating specified, the model will not include space heating energy use.'
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.cooling_systems + hpxml_bldg.heat_pumps).select { |c| c.fraction_cool_load_served.to_f > 0 }.empty? }
-      next if message.include? 'No space cooling specified, the model will not include space cooling energy use.'
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.plug_loads.select { |p| p.plug_load_type == HPXML::PlugLoadTypeOther }.empty? }
-      next if message.include? "No '#{HPXML::PlugLoadTypeOther}' plug loads specified, the model will not include misc plug load energy use."
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.plug_loads.select { |p| p.plug_load_type == HPXML::PlugLoadTypeTelevision }.empty? }
-      next if message.include? "No '#{HPXML::PlugLoadTypeTelevision}' plug loads specified, the model will not include television plug load energy use."
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.lighting_groups.empty? }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.lighting_groups.none? { |lg| lg.location == HPXML::LocationInterior } }
       next if message.include? 'No interior lighting specified, the model will not include interior lighting energy use.'
-      next if message.include? 'No exterior lighting specified, the model will not include exterior lighting energy use.'
-      next if message.include? 'No garage lighting specified, the model will not include garage lighting energy use.'
-    end
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.windows.empty? }
-      next if message.include? 'No windows specified, the model will not include window heat transfer.'
     end
     if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.pv_systems.empty? && !hpxml_bldg.batteries.empty? && hpxml_bldg.header.schedules_filepaths.empty?) }
       next if message.include? 'Battery without PV specified, and no charging/discharging schedule provided; battery is assumed to operate as backup and will not be modeled.'
@@ -285,7 +256,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.windows.any? { |w| w.exterior_shading_type == 'external overhangs' && w.overhangs_depth.to_f > 0 }) }
       next if message.include? "Exterior shading type is 'external overhangs', but overhangs are explicitly defined; exterior shading type will be ignored."
     end
-    if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.windows.any? { |w| w.exterior_shading_type == 'building' } && hpxml_bldg.neighbor_buildings.size > 0) }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.windows.any? { |w| w.exterior_shading_type == 'building' } && hpxml_bldg.neighbor_buildings.any? }
       next if message.include? "Exterior shading type is 'building', but neighbor buildings are explicitly defined; exterior shading type will be ignored."
     end
     if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.inverters.map { |i| i.inverter_efficiency }.uniq.size > 1 }
@@ -309,7 +280,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     # FUTURE: Revert this eventually
     # https://github.com/NatLabRockies/OpenStudio-HPXML/issues/1499
     if hpxml_header.utility_bill_scenarios.has_detailed_electric_rates
-      uses_unit_multipliers = hpxml.buildings.count { |hpxml_bldg| hpxml_bldg.building_construction.number_of_units > 1 } > 0
+      uses_unit_multipliers = hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.building_construction.number_of_units > 1 }
       if uses_unit_multipliers || hpxml.buildings.size > 1
         next if message.include? 'Cannot currently calculate utility bills based on detailed electric rates for an HPXML with unit multipliers.'
       end
@@ -320,38 +291,25 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
 
   # Check for unexpected eplusout.err messages
   messages = []
-  message = nil
   File.readlines(File.join(rundir, 'eplusout.err')).each do |err_line|
     if err_line.include?('** Warning **') || err_line.include?('** Severe  **') || err_line.include?('**  Fatal  **')
-      messages << message unless message.nil?
-      message = err_line
-    else
-      message += err_line unless message.nil?
+      messages << err_line # Start of a new message
+    elsif not messages.empty?
+      messages[-1] += err_line # Continuation of the current message
     end
   end
 
   messages.each do |message|
     # General
-    next if message.include? 'Schedule:Constant="ALWAYS ON CONTINUOUS", Blank Schedule Type Limits Name input'
-    next if message.include? 'Schedule:Constant="ALWAYS ON DISCRETE", Blank Schedule Type Limits Name input'
-    next if message.include? 'Schedule:Constant="ALWAYS OFF DISCRETE", Blank Schedule Type Limits Name input'
     next if message.include? 'Entered Zone Volumes differ from calculated zone volume'
-    next if message.include? 'PerformancePrecisionTradeoffs: Carroll MRT radiant exchange method is selected.'
     next if message.include?('CalculateZoneVolume') && message.include?('not fully enclosed')
-    next if message.include? 'do not define an enclosure'
-    next if message.include? 'Pump nominal power or motor efficiency is set to 0'
     next if message.include?('volume flow rate per watt of rated total') && message.include?('capacity is out of range')
-    next if message.include? 'The Standard Ratings is calculated for'
     next if message.include?('WetBulb not converged after') && message.include?('iterations(PsyTwbFnTdbWPb)')
     next if message.include? 'Inside surface heat balance did not converge with Max Temp Difference'
     next if message.include? 'Inside surface heat balance convergence problem continues'
-    next if message.include?('Glycol') && message.include?('Temperature') && message.include?('out of range (too low) for fluid')
-    next if message.include?('Glycol') && message.include?('Temperature') && message.include?('out of range (too high) for fluid')
     next if message.include? 'Plant loop exceeding upper temperature limit'
     next if message.include? 'Plant loop falling below lower temperature limit'
-    next if message.include?('Foundation:Kiva') && message.include?('wall surfaces with more than four vertices') # TODO: Check alternative approach
     next if message.include? 'Temperature out of range [-100. to 200.] (PsyPsatFnTemp)'
-    next if message.include? 'Enthalpy out of range (PsyTsatFnHPb)'
     next if message.include? 'Full load outlet air dry-bulb temperature < 2C. This indicates the possibility of coil frost/freeze.'
     next if message.include? 'Full load outlet temperature indicates a possibility of frost/freeze error continues.'
     next if message.include? 'Air-cooled condenser inlet dry-bulb temperature below 0 C.'
@@ -359,60 +317,41 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     next if message.include? 'Coil control failed'
     next if message.include? 'sensible part-load ratio out of range error continues'
     next if message.include? 'Iteration limit exceeded in calculating sensible part-load ratio error continues'
-    next if message.include?('setupIHGOutputs: Output variables=Zone Other Equipment') && message.include?('are not available.')
-    next if message.include?('setupIHGOutputs: Output variables=Space Other Equipment') && message.include?('are not available')
-    next if message.include? 'Multiple speed fan will be applied to this unit. The speed number is determined by load.'
     next if message.include?('Maximum iterations') && message.include?('for all HVAC loops')
 
     # HPWHs
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.count { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump } > 0 }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.any? { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump } }
       next if message.include? 'Recovery Efficiency and Energy Factor could not be calculated during the test for standard ratings'
       next if message.include? 'For object = Coil:WaterHeating:AirToWaterHeatPump:Wrapped'
-      next if message.include? 'Enthalpy out of range (PsyTsatFnHPb)'
       next if message.include?('CheckWarmupConvergence: Loads Initialization') && message.include?('did not converge after 25 warmup days')
     end
     # HPWHs outside
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.count { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump && wh.location == HPXML::LocationOtherExterior } > 0 }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.any? { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump && wh.location == HPXML::LocationOtherExterior } }
       next if message.include? 'Water heater tank set point temperature is greater than or equal to the cut-in temperature of the heat pump water heater.'
     end
     # Stratified tank WHs
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.count { |wh| wh.tank_model_type == HPXML::WaterHeaterTankModelTypeStratified } > 0 }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.water_heating_systems.any? { |wh| wh.tank_model_type == HPXML::WaterHeaterTankModelTypeStratified } }
       next if message.include? 'Recovery Efficiency and Energy Factor could not be calculated during the test for standard ratings'
     end
-    # variable system SHR adjustment
-    if hpxml.buildings.any? { |hpxml_bldg| (hpxml_bldg.heat_pumps + hpxml_bldg.cooling_systems).count { |hp| hp.compressor_type == HPXML::HVACCompressorTypeVariableSpeed } > 0 }
-      next if message.include?('CalcCBF: SHR adjusted to achieve valid outlet air properties and the simulation continues.')
-    end
     # Evaporative coolers
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.cooling_systems.count { |c| c.cooling_system_type == HPXML::HVACTypeEvaporativeCooler } > 0 }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.cooling_systems.any? { |c| c.cooling_system_type == HPXML::HVACTypeEvaporativeCooler } }
       # "The only valid controller type for an AirLoopHVAC is Controller:WaterCoil.", evap cooler doesn't need one.
       next if message.include?('GetAirPathData: AirLoopHVAC') && message.include?('has no Controllers')
       # input "Autosize" for Fixed Minimum Air Flow Rate is added by OS translation, now set it to 0 to skip potential sizing process, though no way to prevent this warning.
       next if message.include? 'Since Zone Minimum Air Flow Input Method = CONSTANT, input for Fixed Minimum Air Flow Rate will be ignored'
     end
-    # Fan coil distribution
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.hvac_distributions.count { |d| d.air_type.to_s == HPXML::AirTypeFanCoil } > 0 }
-      next if message.include? 'In calculating the design coil UA for Coil:Cooling:Water' # Warning for unused cooling coil for fan coil
-    end
-    # Boilers
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.heating_systems.count { |h| h.heating_system_type == HPXML::HVACTypeBoiler } > 0 }
-      next if message.include? 'Missing temperature setpoint for LeavingSetpointModulated mode' # These warnings are fine, simulation continues with assigning plant loop setpoint to boiler, which is the expected one
-    end
     # GSHPs
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.heat_pumps.count { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir } > 0 }
-      next if message.include?('CheckSimpleWAHPRatedCurvesOutputs') && message.include?('WaterToAirHeatPump:EquationFit') # FUTURE: Check these
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.heat_pumps.any? { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir } }
       next if message.include? 'Actual air mass flow rate is smaller than 25% of water-to-air heat pump coil rated air flow rate.' # FUTURE: Remove this when https://github.com/NatLabRockies/EnergyPlus/issues/9125 is resolved
+      next if message.include? 'heating capacity is disproportionate (> 20% different) to total cooling capacity' # Safe to ignore; many AHRI products have > 20% differences between heating/cooling capacities
     end
-    # GSHPs with only heating or cooling
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.heat_pumps.count { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir && (hp.fraction_heat_load_served == 0 || hp.fraction_cool_load_served == 0) } > 0 }
-      next if message.include? 'heating capacity is disproportionate (> 20% different) to total cooling capacity' # safe to ignore
-    end
-    # GSHPs with hard-sized capacities
-    if hpxml_path.include? 'house052.xml'
-      next if message.include? 'heating capacity is disproportionate (> 20% different) to total cooling capacity' # safe to ignore
+    # GSHPs or solar thermal systems
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.heat_pumps.any? { |hp| hp.heat_pump_type == HPXML::HVACTypeHeatPumpGroundToAir } || hpxml_bldg.solar_thermal_systems.any? }
+      next if message.include?('Glycol') && message.include?('Temperature') && message.include?('out of range (too low) for fluid')
+      next if message.include?('Glycol') && message.include?('Temperature') && message.include?('out of range (too high) for fluid')
     end
     # Solar thermal systems
-    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.solar_thermal_systems.size > 0 }
+    if hpxml.buildings.any? { |hpxml_bldg| hpxml_bldg.solar_thermal_systems.any? }
       next if message.include? 'Supply Side is storing excess heat the majority of the time.'
     end
     # Unavailability periods
@@ -424,18 +363,6 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     timestep = hpxml_header.timestep.nil? ? 60 : hpxml_header.timestep
     if timestep > 15
       next if message.include?('Timestep: Requested number') && message.include?('is less than the suggested minimum')
-    end
-    # Coil speed level EMS
-    if hpxml_header.hvac_onoff_thermostat_deadband
-      next if message.include?('Wrong coil speed EMS override value, for unit=') && message.include?('Exceeding maximum coil speed level.') # Speed level actuator throws this error when speed is set to 1 but no load
-    end
-    # TODO: Check why this house produces this warning
-    if hpxml_path.include? 'house044.xml'
-      next if message.include? 'FixViewFactors: View factors not complete. Check for bad surface descriptions or unenclosed zone'
-    end
-    # TODO: Check why this warning occurs
-    if hpxml_path.include? 'base-bldgtype-mf-whole-building'
-      next if message.include? 'SHR adjusted to achieve valid outlet air properties and the simulation continues.'
     end
 
     flunk "Unexpected eplusout.err message found for #{File.basename(hpxml_path)}: #{message}"
@@ -487,9 +414,9 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     if avg_clg_load > 0
       abs_clg_load_frac = abs_clg_load_delta / avg_clg_load
     end
-    # Check that the difference is less than 1.5 MBtu or less than 10%
-    assert((abs_htg_load_delta < 1.5 * unit_multiplier) || (!abs_htg_load_frac.nil? && abs_htg_load_frac < 0.1))
-    assert((abs_clg_load_delta < 1.5 * unit_multiplier) || (!abs_clg_load_frac.nil? && abs_clg_load_frac < 0.1))
+    # Check that the difference is less than 0.2 MBtu or less than 1%
+    assert((abs_htg_load_delta < 0.2 * unit_multiplier) || (!abs_htg_load_frac.nil? && abs_htg_load_frac < 0.01))
+    assert((abs_clg_load_delta < 0.2 * unit_multiplier) || (!abs_clg_load_frac.nil? && abs_clg_load_frac < 0.01))
   end
 
   return if (hpxml.buildings.size > 1) || (hpxml.buildings[0].building_construction.number_of_units > 1)
@@ -558,8 +485,14 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
   # Enclosure Foundations
   # Ensure Kiva instances have perimeter fraction of 1.0 as we explicitly define them to end up this way.
   num_kiva_instances = 0
+  in_kiva_section = false
   File.readlines(File.join(rundir, 'eplusout.eio')).each do |eio_line|
-    next unless eio_line.downcase.start_with? 'foundation kiva'
+    if eio_line.start_with? '! <Kiva Foundation Name>'
+      in_kiva_section = true
+      next
+    end
+    next unless in_kiva_section
+    break if eio_line.start_with? '!'
 
     kiva_perim_frac = Float(eio_line.split(',')[5])
     assert_equal(1.0, kiva_perim_frac)
@@ -639,7 +572,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
         hpxml_value *= wall.exposed_fraction
       else
         # interzonal foundation walls: only above-grade portion modeled
-        hpxml_value *= (wall.height - wall.depth_below_grade) / wall.height
+        hpxml_value *= wall.above_grade_height / wall.height
       end
     end
     if wall.is_exterior
@@ -667,10 +600,16 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     # Azimuth
     next if wall.azimuth.nil?
 
-    hpxml_value = wall.azimuth
-    query = "SELECT AVG(Value) FROM TabularDataWithStrings WHERE ReportName='EnvelopeSummary' AND ReportForString='Entire Facility' AND TableName='#{table_name}' AND (RowName='#{wall_id}' OR RowName LIKE '#{wall_id}:%') AND ColumnName='Azimuth' AND Units='deg'"
-    sql_value = sqlFile.execAndReturnFirstDouble(query).get
-    assert_in_epsilon(hpxml_value, sql_value, 0.01)
+    # Like foundation walls w/ different azimuths are collapsed and modeled w/ a surface per azimuth
+    hpxml_values = [wall.azimuth]
+    hpxml_values = wall.additional_properties.azimuth_lengths.keys if wall.additional_properties.respond_to?(:azimuth_lengths)
+    hpxml_values = hpxml_values.map { |azimuth| azimuth.nil? ? Defaults.get_azimuths(hpxml_bldg) : azimuth }.flatten
+    query = "SELECT Value FROM TabularDataWithStrings WHERE ReportName='EnvelopeSummary' AND ReportForString='Entire Facility' AND TableName='#{table_name}' AND (RowName='#{wall_id}' OR RowName LIKE '#{wall_id}:%') AND ColumnName='Azimuth' AND Units='deg'"
+    sql_values = sqlFile.execAndReturnVectorOfDouble(query).get
+    assert_operator(sql_values.size, :>, 0)
+    sql_values.each do |sql_value|
+      assert(hpxml_values.any? { |hpxml_value| (hpxml_value - sql_value).abs < 0.01 })
+    end
   end
 
   # Enclosure Floors
@@ -975,7 +914,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
                   HPXML::CookingRange => Constants::ObjectTypeCookingRange }
 
   (hpxml_bldg.clothes_washers + hpxml_bldg.clothes_dryers + hpxml_bldg.refrigerators + hpxml_bldg.dishwashers + hpxml_bldg.cooking_ranges).each do |appliance|
-    next unless hpxml_bldg.water_heating_systems.size > 0
+    next unless hpxml_bldg.water_heating_systems.any?
 
     # Location
     hpxml_value = appliance.location
@@ -991,7 +930,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
   # Lighting
   ltg_energy = results.select { |k, _v| k.include? 'End Use: Electricity: Lighting' }.values.sum(0.0)
   if not (hpxml_path.include?('vacancy-year-round') || hpxml_path.include?('residents-0'))
-    assert_equal(hpxml_bldg.lighting_groups.size > 0, ltg_energy > 0)
+    assert_equal(hpxml_bldg.lighting_groups.any?, ltg_energy > 0)
   else
     assert_operator(hpxml_bldg.lighting_groups.size, :>, 0)
     assert_equal(0, ltg_energy)
@@ -1050,7 +989,7 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
       assert_equal(0, energy_htg)
     end
     if htg_backup_fuels.include? fuel
-      has_ashp = hpxml_bldg.heat_pumps.count { |hp| hp.heat_pump_type != HPXML::HVACTypeHeatPumpGroundToAir } > 0
+      has_ashp = hpxml_bldg.heat_pumps.any? { |hp| hp.heat_pump_type != HPXML::HVACTypeHeatPumpGroundToAir }
       if (not hpxml_path.include? 'autosize') && (not is_warm_climate) && has_ashp
         assert_operator(energy_hp_backup, :>, 0)
       end
@@ -1062,12 +1001,12 @@ def _verify_outputs(rundir, hpxml_path, results, hpxml, unit_multiplier)
     else
       assert_equal(0, energy_dhw)
     end
-    if (hpxml_bldg.clothes_dryers.size > 0) && (hpxml_bldg.clothes_dryers[0].fuel_type == fuel)
+    if hpxml_bldg.clothes_dryers.any? && (hpxml_bldg.clothes_dryers[0].fuel_type == fuel)
       assert_operator(energy_cd, :>, 0)
     else
       assert_equal(0, energy_cd)
     end
-    if (hpxml_bldg.cooking_ranges.size > 0) && (hpxml_bldg.cooking_ranges[0].fuel_type == fuel)
+    if hpxml_bldg.cooking_ranges.any? && (hpxml_bldg.cooking_ranges[0].fuel_type == fuel)
       assert_operator(energy_cr, :>, 0)
     else
       assert_equal(0, energy_cr)
@@ -1114,9 +1053,9 @@ def _check_unit_multiplier_results(xml, hpxml_bldg, annual_results_1x, annual_re
       abs_delta_tol = 10.0
       abs_frac_tol = 0.02
     elsif key.include?('Resilience: Battery')
-      # Check that the battery resilience difference is less than 2 hrs or less than 1%
-      abs_delta_tol = 2.0
-      abs_frac_tol = 0.01
+      # Check that the battery resilience difference is less than 4 hrs or less than 2%
+      abs_delta_tol = 4.0
+      abs_frac_tol = 0.02
     elsif key.include?('Airflow:')
       # Check that airflow rate difference is less than 0.2 cfm or less than 5%
       abs_delta_tol = 0.2
@@ -1199,12 +1138,9 @@ def _check_unit_multiplier_results(xml, hpxml_bldg, annual_results_1x, annual_re
         end
 
         # FUTURE: Address these
-        if hpxml_bldg.water_heating_systems.count { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump } > 0
+        if hpxml_bldg.water_heating_systems.any? { |wh| wh.water_heater_type == HPXML::WaterHeaterTypeHeatPump }
           next if key.include?('Airflow:')
           next if key.include?('Peak')
-        end
-        if hpxml_bldg.water_heating_systems.count { |wh| [HPXML::WaterHeaterTypeCombiStorage, HPXML::WaterHeaterTypeCombiTankless].include? wh.water_heater_type } > 0
-          next if key.include?('Hot Water')
         end
 
         debug_str = "#{File.basename(xml)}: [#{key}, #{period}] 1x=#{val_1x}, 10x=#{val_10x}"
@@ -1312,93 +1248,15 @@ def _write_ashrae_140_results(all_results, test_results_csv)
   return htg_loads, clg_loads
 end
 
-def _write_hers_hvac_results(all_results, test_results_csv)
-  # Write results to csv
-  all_results = all_results.sort_by { |k, _v| k.downcase }.to_h
-  hvac_energy = {}
-  CSV.open(test_results_csv, 'w') do |csv|
-    csv << ['Test Case', 'Heat/Cool Energy (MBtu)', 'Fan Energy (MBtu)']
-    all_results.each do |xml, results|
-      csv << [xml, results[0], results[1]]
-      test_name = File.basename(xml, File.extname(xml))
-      hvac_energy[test_name] = results[0] + results[1]
-    end
-  end
-  puts "Wrote results to #{test_results_csv}."
-
-  return hvac_energy
-end
-
-def _write_hers_dse_results(all_results, test_results_csv)
-  # Write results to csv
-  all_results = all_results.sort_by { |k, _v| k.downcase }.to_h
-  dhw_energy = {}
-  CSV.open(test_results_csv, 'w') do |csv|
-    csv << ['Test Case', 'Heat/Cool Energy (MBtu)', 'Fan Energy (MBtu)']
-    all_results.each do |xml, results|
-      csv << [xml, results[0], results[1]]
-      test_name = File.basename(xml, File.extname(xml))
-      dhw_energy[test_name] = results[0] + results[1]
-    end
-  end
-  puts "Wrote results to #{test_results_csv}."
-
-  return dhw_energy
-end
-
-def _write_hers_hot_water_results(all_results, test_results_csv)
-  # Write results to csv
-  all_results = all_results.sort_by { |k, _v| k.downcase }.to_h
-  dhw_energy = {}
-  CSV.open(test_results_csv, 'w') do |csv|
-    csv << ['Test Case', 'DHW Energy (MBtu)', 'Pump Energy (MBtu)']
-    all_results.each do |xml, result|
-      wh_energy, recirc_energy = result
-      csv << [xml, wh_energy, recirc_energy]
-      test_name = File.basename(xml, File.extname(xml))
-      dhw_energy[test_name] = wh_energy + recirc_energy
-    end
-  end
-  puts "Wrote results to #{test_results_csv}."
-
-  return dhw_energy
-end
-
 def _get_simulation_load_results(results)
-  htg_load = results['Load: Heating: Delivered (MBtu)'].round(2)
-  clg_load = results['Load: Cooling: Delivered (MBtu)'].round(2)
+  htg_load = results['Load: Heating: Delivered (MBtu)']
+  clg_load = results['Load: Cooling: Delivered (MBtu)']
 
-  return htg_load, clg_load
-end
-
-def _get_simulation_hvac_energy_results(results, is_heat, is_electric_heat)
-  if not is_heat
-    hvac = results["End Use: #{FT::Elec}: #{EUT::Cooling} (MBtu)"].round(2)
-    hvac_fan = results["End Use: #{FT::Elec}: #{EUT::CoolingFanPump} (MBtu)"].round(2)
-  else
-    if is_electric_heat
-      hvac = results["End Use: #{FT::Elec}: #{EUT::Heating} (MBtu)"].round(2)
-    else
-      hvac = results["End Use: #{FT::Gas}: #{EUT::Heating} (MBtu)"].round(2)
-    end
-    hvac_fan = results["End Use: #{FT::Elec}: #{EUT::HeatingFanPump} (MBtu)"].round(2)
-  end
-
-  assert_operator(hvac, :>, 0)
-  assert_operator(hvac_fan, :>, 0)
-
-  return hvac.round(2), hvac_fan.round(2)
-end
-
-def _get_simulation_hot_water_results(results)
-  dhw_energy = (results["End Use: #{FT::Gas}: #{EUT::HotWater} (MBtu)"] +
-                results["End Use: #{FT::Elec}: #{EUT::HotWater} (MBtu)"]).round(2)
-  recirc_energy = results["End Use: #{FT::Elec}: #{EUT::HotWaterRecircPump} (MBtu)"].round(2)
-  return dhw_energy, recirc_energy
+  return htg_load.round(2), clg_load.round(2)
 end
 
 def _check_ashrae_140_results(htg_loads, clg_loads)
-  # Pub 002-2024 (Working Draft, 8/14/2026)
+  # Pub 002-2024 (Working Draft retrieved 12/7/2026)
   htg_min = [48.06, 74.30, 35.98, 39.74, 45.72, 39.11, 42.15, 48.30, 58.15, 121.75, 126.70, 21.72, 24.97, 56.21, 45.93]
   htg_max = [61.35, 82.94, 48.09, 49.95, 51.97, 55.54, 58.15, 63.39, 74.24, 137.67, 146.84, 82.54, 71.04, 96.55, 56.36]
   htg_dt_min = [17.53, -16.08, -12.92, -12.14, -10.90, -0.56, -1.95, 8.16, 71.15, 3.21, -28.64, -3.25, 7.61, 8.10]
@@ -1515,138 +1373,4 @@ def _check_ashrae_140_results(htg_loads, clg_loads)
   assert_operator(clg_loads['L200AL'] - clg_loads['L100AL'], :>=, clg_dt_min[8])
   assert_operator(clg_loads['L200AL'] - clg_loads['L202AL'], :<=, clg_dt_max[9])
   assert_operator(clg_loads['L200AL'] - clg_loads['L202AL'], :>=, clg_dt_min[9])
-end
-
-def _check_hvac_test_results(energy)
-  # Pub 002-2024
-  min = [-24.59, -13.13, -42.73, 59.35]
-  max = [-18.18, -12.60, -15.88, 110.25]
-
-  # Cooling cases
-  assert_operator((energy['HVAC1b'] - energy['HVAC1a']) / energy['HVAC1a'] * 100, :>, min[0])
-  assert_operator((energy['HVAC1b'] - energy['HVAC1a']) / energy['HVAC1a'] * 100, :<, max[0])
-
-  # Gas heating cases
-  assert_operator((energy['HVAC2b'] - energy['HVAC2a']) / energy['HVAC2a'] * 100, :>, min[1])
-  assert_operator((energy['HVAC2b'] - energy['HVAC2a']) / energy['HVAC2a'] * 100, :<, max[1])
-
-  # Electric heating cases
-  assert_operator((energy['HVAC2d'] - energy['HVAC2c']) / energy['HVAC2c'] * 100, :>, min[2])
-  assert_operator((energy['HVAC2d'] - energy['HVAC2c']) / energy['HVAC2c'] * 100, :<, max[2])
-  assert_operator((energy['HVAC2e'] - energy['HVAC2c']) / energy['HVAC2c'] * 100, :>, min[3])
-  assert_operator((energy['HVAC2e'] - energy['HVAC2c']) / energy['HVAC2c'] * 100, :<, max[3])
-end
-
-def _check_dse_test_results(energy)
-  # Pub 002-2024
-  htg_min = [9.45, 3.11, 7.40]
-  htg_max = [25.72, 6.53, 19.77]
-  clg_min = [18.69, 5.23, 16.32]
-  clg_max = [29.39, 8.79, 27.47]
-
-  # Heating cases
-  assert_operator((energy['HVAC3b'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :>, htg_min[0])
-  assert_operator((energy['HVAC3b'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :<, htg_max[0])
-  assert_operator((energy['HVAC3c'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :>, htg_min[1])
-  assert_operator((energy['HVAC3c'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :<, htg_max[1])
-  assert_operator((energy['HVAC3d'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :>, htg_min[2])
-  assert_operator((energy['HVAC3d'] - energy['HVAC3a']) / energy['HVAC3a'] * 100, :<, htg_max[2])
-
-  # Cooling cases
-  assert_operator((energy['HVAC3f'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :>, clg_min[0])
-  assert_operator((energy['HVAC3f'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :<, clg_max[0])
-  assert_operator((energy['HVAC3g'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :>, clg_min[1])
-  assert_operator((energy['HVAC3g'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :<, clg_max[1])
-  assert_operator((energy['HVAC3h'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :>, clg_min[2])
-  assert_operator((energy['HVAC3h'] - energy['HVAC3e']) / energy['HVAC3e'] * 100, :<, clg_max[2])
-end
-
-def _check_hot_water(energy)
-  # Pub 002-2024
-  mn_min = [19.34, 25.76, 17.20, 24.94, 55.93, 22.61, 20.51]
-  mn_max = [19.88, 26.55, 17.70, 25.71, 57.58, 23.28, 21.09]
-  fl_min = [10.74, 13.37, 8.83, 13.06, 30.84, 12.09, 11.84]
-  fl_max = [11.24, 13.87, 9.33, 13.56, 31.55, 12.59, 12.34]
-  mn_dt_min = [-6.77, 1.92, 0.58, -31.03, 2.95, 5.09]
-  mn_dt_max = [-6.27, 2.42, 1.08, -30.17, 3.45, 5.59]
-  fl_dt_min = [-2.88, 1.67, 0.07, -17.82, 1.04, 1.28]
-  fl_dt_max = [-2.38, 2.17, 0.57, -17.32, 1.54, 1.78]
-  mn_fl_dt_min = [8.37, 12.26, 8.13, 11.75, 25.05, 10.35, 8.46]
-  mn_fl_dt_max = [8.87, 12.77, 8.63, 12.25, 26.04, 10.85, 8.96]
-
-  # Duluth MN cases
-  assert_operator(energy['L100AD-HW-01'], :>, mn_min[0])
-  assert_operator(energy['L100AD-HW-01'], :<, mn_max[0])
-  assert_operator(energy['L100AD-HW-02'], :>, mn_min[1])
-  assert_operator(energy['L100AD-HW-02'], :<, mn_max[1])
-  assert_operator(energy['L100AD-HW-03'], :>, mn_min[2])
-  assert_operator(energy['L100AD-HW-03'], :<, mn_max[2])
-  assert_operator(energy['L100AD-HW-04'], :>, mn_min[3])
-  assert_operator(energy['L100AD-HW-04'], :<, mn_max[3])
-  assert_operator(energy['L100AD-HW-05'], :>, mn_min[4])
-  assert_operator(energy['L100AD-HW-05'], :<, mn_max[4])
-  assert_operator(energy['L100AD-HW-06'], :>, mn_min[5])
-  assert_operator(energy['L100AD-HW-06'], :<, mn_max[5])
-  assert_operator(energy['L100AD-HW-07'], :>, mn_min[6])
-  assert_operator(energy['L100AD-HW-07'], :<, mn_max[6])
-
-  # Miami FL cases
-  assert_operator(energy['L100AM-HW-01'], :>, fl_min[0])
-  assert_operator(energy['L100AM-HW-01'], :<, fl_max[0])
-  assert_operator(energy['L100AM-HW-02'], :>, fl_min[1])
-  assert_operator(energy['L100AM-HW-02'], :<, fl_max[1])
-  assert_operator(energy['L100AM-HW-03'], :>, fl_min[2])
-  assert_operator(energy['L100AM-HW-03'], :<, fl_max[2])
-  assert_operator(energy['L100AM-HW-04'], :>, fl_min[3])
-  assert_operator(energy['L100AM-HW-04'], :<, fl_max[3])
-  assert_operator(energy['L100AM-HW-05'], :>, fl_min[4])
-  assert_operator(energy['L100AM-HW-05'], :<, fl_max[4])
-  assert_operator(energy['L100AM-HW-06'], :>, fl_min[5])
-  assert_operator(energy['L100AM-HW-06'], :<, fl_max[5])
-  assert_operator(energy['L100AM-HW-07'], :>, fl_min[6])
-  assert_operator(energy['L100AM-HW-07'], :<, fl_max[6])
-
-  # MN Delta cases
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AD-HW-02'], :>, mn_dt_min[0])
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AD-HW-02'], :<, mn_dt_max[0])
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AD-HW-03'], :>, mn_dt_min[1])
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AD-HW-03'], :<, mn_dt_max[1])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-04'], :>, mn_dt_min[2])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-04'], :<, mn_dt_max[2])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-05'], :>, mn_dt_min[3])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-05'], :<, mn_dt_max[3])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-06'], :>, mn_dt_min[4])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-06'], :<, mn_dt_max[4])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-07'], :>, mn_dt_min[5])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AD-HW-07'], :<, mn_dt_max[5])
-
-  # FL Delta cases
-  assert_operator(energy['L100AM-HW-01'] - energy['L100AM-HW-02'], :>, fl_dt_min[0])
-  assert_operator(energy['L100AM-HW-01'] - energy['L100AM-HW-02'], :<, fl_dt_max[0])
-  assert_operator(energy['L100AM-HW-01'] - energy['L100AM-HW-03'], :>, fl_dt_min[1])
-  assert_operator(energy['L100AM-HW-01'] - energy['L100AM-HW-03'], :<, fl_dt_max[1])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-04'], :>, fl_dt_min[2])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-04'], :<, fl_dt_max[2])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-05'], :>, fl_dt_min[3])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-05'], :<, fl_dt_max[3])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-06'], :>, fl_dt_min[4])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-06'], :<, fl_dt_max[4])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-07'], :>, fl_dt_min[5])
-  assert_operator(energy['L100AM-HW-02'] - energy['L100AM-HW-07'], :<, fl_dt_max[5])
-
-  # MN-FL Delta cases
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AM-HW-01'], :>, mn_fl_dt_min[0])
-  assert_operator(energy['L100AD-HW-01'] - energy['L100AM-HW-01'], :<, mn_fl_dt_max[0])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AM-HW-02'], :>, mn_fl_dt_min[1])
-  assert_operator(energy['L100AD-HW-02'] - energy['L100AM-HW-02'], :<, mn_fl_dt_max[1])
-  assert_operator(energy['L100AD-HW-03'] - energy['L100AM-HW-03'], :>, mn_fl_dt_min[2])
-  assert_operator(energy['L100AD-HW-03'] - energy['L100AM-HW-03'], :<, mn_fl_dt_max[2])
-  assert_operator(energy['L100AD-HW-04'] - energy['L100AM-HW-04'], :>, mn_fl_dt_min[3])
-  assert_operator(energy['L100AD-HW-04'] - energy['L100AM-HW-04'], :<, mn_fl_dt_max[3])
-  assert_operator(energy['L100AD-HW-05'] - energy['L100AM-HW-05'], :>, mn_fl_dt_min[4])
-  assert_operator(energy['L100AD-HW-05'] - energy['L100AM-HW-05'], :<, mn_fl_dt_max[4])
-  assert_operator(energy['L100AD-HW-06'] - energy['L100AM-HW-06'], :>, mn_fl_dt_min[5])
-  assert_operator(energy['L100AD-HW-06'] - energy['L100AM-HW-06'], :<, mn_fl_dt_max[5])
-  assert_operator(energy['L100AD-HW-07'] - energy['L100AM-HW-07'], :>, mn_fl_dt_min[6])
-  assert_operator(energy['L100AD-HW-07'] - energy['L100AM-HW-07'], :<, mn_fl_dt_max[6])
 end

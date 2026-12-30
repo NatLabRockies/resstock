@@ -31,17 +31,13 @@ module InternalGains
     end
     if people_sch.nil?
       people_unavailable_periods = Schedule.get_unavailable_periods(runner, people_col_name, hpxml_header.unavailable_periods)
-      weekday_sch = building_occupancy.weekday_fractions.split(',').map(&:to_f)
-      weekday_sch = weekday_sch.map { |v| v / weekday_sch.max }.join(',')
-      weekend_sch = building_occupancy.weekend_fractions.split(',').map(&:to_f)
-      weekend_sch = weekend_sch.map { |v| v / weekend_sch.max }.join(',')
-      monthly_sch = building_occupancy.monthly_multipliers
-      people_sch_obj = MonthWeekdayWeekendSchedule.new(model, Constants::ObjectTypeOccupants + ' schedule', weekday_sch, weekend_sch, monthly_sch, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: people_unavailable_periods)
+      people_sch_obj = MonthWeekdayWeekendSchedule.new(model, Constants::ObjectTypeOccupants + ' schedule', building_occupancy.weekday_fractions, building_occupancy.weekend_fractions, building_occupancy.daily_multipliers, building_occupancy.monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: people_unavailable_periods)
       activity_per_person = people_sch_obj.calc_design_level_from_daily_kwh(UnitConversions.convert(occ_tot_btu_per_day, 'Btu', 'kWh'))
       people_sch = people_sch_obj.schedule
     else
       runner.registerWarning("Both '#{people_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !building_occupancy.weekday_fractions.nil?
       runner.registerWarning("Both '#{people_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !building_occupancy.weekend_fractions.nil?
+      runner.registerWarning("Both '#{people_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !building_occupancy.daily_multipliers.nil?
       runner.registerWarning("Both '#{people_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !building_occupancy.monthly_multipliers.nil?
     end
 
@@ -52,20 +48,22 @@ module InternalGains
       value: activity_per_person # W/person
     )
 
-    # Add people definition for the occ
-    occ_def = OpenStudio::Model::PeopleDefinition.new(model)
-    occ = OpenStudio::Model::People.new(occ_def)
-    occ.setName(Constants::ObjectTypeOccupants)
-    occ.setSpace(spaces[HPXML::LocationConditionedSpace])
-    occ_def.setName(Constants::ObjectTypeOccupants)
-    occ_def.setNumberofPeople(n_occ)
-    occ_def.setFractionRadiant(0.558 * sens_frac) # Hard-coded radiative fraction
-    occ_def.setSensibleHeatFraction(sens_frac)
-    occ_def.setMeanRadiantTemperatureCalculationType('ZoneAveraged')
-    occ_def.setCarbonDioxideGenerationRate(0)
-    occ_def.setEnableASHRAE55ComfortWarnings(false)
-    occ.setActivityLevelSchedule(activity_sch)
-    occ.setNumberofPeopleSchedule(people_sch)
+    # Add people definition for the occ, distributed across the conditioned spaces by floor area
+    Geometry.get_conditioned_space_fractions(spaces, Constants::ObjectTypeOccupants).each do |space, frac, obj_name|
+      occ_def = OpenStudio::Model::PeopleDefinition.new(model)
+      occ = OpenStudio::Model::People.new(occ_def)
+      occ.setName(obj_name)
+      occ.setSpace(space)
+      occ_def.setName(obj_name)
+      occ_def.setNumberofPeople(n_occ * frac)
+      occ_def.setFractionRadiant(0.558 * sens_frac) # Hard-coded radiative fraction
+      occ_def.setSensibleHeatFraction(sens_frac)
+      occ_def.setMeanRadiantTemperatureCalculationType('ZoneAveraged')
+      occ_def.setCarbonDioxideGenerationRate(0)
+      occ_def.setEnableASHRAE55ComfortWarnings(false)
+      occ.setActivityLevelSchedule(activity_sch)
+      occ.setNumberofPeopleSchedule(people_sch)
+    end
   end
 
   # Adds general water use internal gains (floor mopping, shower evaporation, water films
@@ -99,39 +97,45 @@ module InternalGains
       end
       if water_schedule.nil?
         water_unavailable_periods = Schedule.get_unavailable_periods(runner, water_col_name, hpxml_header.unavailable_periods)
-        water_schedule_obj = MonthWeekdayWeekendSchedule.new(model, water_obj_name + ' schedule', building_occupancy.general_water_use_weekday_fractions, building_occupancy.general_water_use_weekend_fractions, building_occupancy.general_water_use_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: water_unavailable_periods)
+        water_schedule_obj = MonthWeekdayWeekendSchedule.new(model, water_obj_name + ' schedule', building_occupancy.general_water_use_weekday_fractions, building_occupancy.general_water_use_weekend_fractions, building_occupancy.general_water_use_daily_multipliers, building_occupancy.general_water_use_monthly_multipliers, EPlus::ScheduleTypeLimitsFraction, unavailable_periods: water_unavailable_periods)
         water_design_level_sens = water_schedule_obj.calc_design_level_from_daily_kwh(UnitConversions.convert(water_sens_btu, 'Btu', 'kWh') / 365.0)
         water_design_level_lat = water_schedule_obj.calc_design_level_from_daily_kwh(UnitConversions.convert(water_lat_btu, 'Btu', 'kWh') / 365.0)
         water_schedule = water_schedule_obj.schedule
       else
         runner.registerWarning("Both '#{water_col_name}' schedule file and weekday fractions provided; the latter will be ignored.") if !building_occupancy.general_water_use_weekday_fractions.nil?
         runner.registerWarning("Both '#{water_col_name}' schedule file and weekend fractions provided; the latter will be ignored.") if !building_occupancy.general_water_use_weekend_fractions.nil?
+        runner.registerWarning("Both '#{water_col_name}' schedule file and daily multipliers provided; the latter will be ignored.") if !building_occupancy.general_water_use_daily_multipliers.nil?
         runner.registerWarning("Both '#{water_col_name}' schedule file and monthly multipliers provided; the latter will be ignored.") if !building_occupancy.general_water_use_monthly_multipliers.nil?
       end
 
-      Model.add_other_equipment(
-        model,
-        name: Constants::ObjectTypeGeneralWaterUseSensible,
-        end_use: Constants::ObjectTypeGeneralWaterUseSensible,
-        space: spaces[HPXML::LocationConditionedSpace],
-        design_level: water_design_level_sens,
-        frac_radiant: 0.6,
-        frac_latent: 0,
-        frac_lost: 0,
-        schedule: water_schedule
-      )
+      # Distributed across the conditioned spaces by floor area
+      Geometry.get_conditioned_space_fractions(spaces, Constants::ObjectTypeGeneralWaterUseSensible).each do |space, frac, obj_name|
+        Model.add_other_equipment(
+          model,
+          name: obj_name,
+          end_use: Constants::ObjectTypeGeneralWaterUseSensible,
+          space: space,
+          design_level: water_design_level_sens * frac,
+          frac_radiant: 0.6,
+          frac_latent: 0,
+          frac_lost: 0,
+          schedule: water_schedule
+        )
+      end
 
-      Model.add_other_equipment(
-        model,
-        name: Constants::ObjectTypeGeneralWaterUseLatent,
-        end_use: Constants::ObjectTypeGeneralWaterUseLatent,
-        space: spaces[HPXML::LocationConditionedSpace],
-        design_level: water_design_level_lat,
-        frac_radiant: 0,
-        frac_latent: 1,
-        frac_lost: 0,
-        schedule: water_schedule
-      )
+      Geometry.get_conditioned_space_fractions(spaces, Constants::ObjectTypeGeneralWaterUseLatent).each do |space, frac, obj_name|
+        Model.add_other_equipment(
+          model,
+          name: obj_name,
+          end_use: Constants::ObjectTypeGeneralWaterUseLatent,
+          space: space,
+          design_level: water_design_level_lat * frac,
+          frac_radiant: 0,
+          frac_latent: 1,
+          frac_lost: 0,
+          schedule: water_schedule
+        )
+      end
     end
   end
 end

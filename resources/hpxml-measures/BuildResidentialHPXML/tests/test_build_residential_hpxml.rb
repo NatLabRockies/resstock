@@ -11,6 +11,7 @@ class BuildResidentialHPXMLTest < Minitest::Test
   def setup
     @output_path = File.join(File.dirname(__FILE__), 'extra_files')
     @model_save = false # true helpful for debugging, i.e., can render osm in 3D
+    @schema_validator = XMLValidator.get_xml_validator(File.join(File.dirname(__FILE__), '..', '..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schema', 'HPXML.xsd'))
   end
 
   def teardown
@@ -47,6 +48,8 @@ class BuildResidentialHPXMLTest < Minitest::Test
       'extra-vehicle-ev.xml' => 'extra-enclosure-garage-partially-protruded.xml',
       'extra-two-batteries.xml' => 'base-sfd.xml',
       'extra-detailed-performance-autosize.xml' => 'base-sfd.xml',
+      'extra-dhw-indirect-second-heating-system-boiler.xml' => 'base-sfd.xml',
+      'extra-dhw-indirect-heat-pump-backup-boiler.xml' => 'base-sfd.xml',
 
       'extra-sfa-atticroof-flat.xml' => 'base-sfa.xml',
       'extra-sfa-atticroof-conditioned-eaves-gable.xml' => 'extra-sfa-slab.xml',
@@ -136,8 +139,13 @@ class BuildResidentialHPXMLTest < Minitest::Test
       'extra-mf-unvented-crawlspace-right-top-rear-units.xml' => 'extra-mf-unvented-crawlspace-right-top.xml',
 
       'error-heating-system-and-heat-pump.xml' => 'base-sfd.xml',
+      'error-heating-system-and-ducted-second-heating-system.xml' => 'base-sfd.xml',
+      'error-heat-pump-and-ducted-second-heating-system.xml' => 'base-sfd.xml',
       'error-cooling-system-and-heat-pump.xml' => 'base-sfd.xml',
       'error-sfd-adiabatic-walls.xml' => 'base-sfd.xml',
+      'error-mh-adiabatic-walls.xml' => 'base-sfd.xml',
+      'error-mh-above-apartment.xml' => 'base-sfd.xml',
+      'error-mh-below-apartment.xml' => 'base-sfd.xml',
       'error-second-heating-system-but-no-primary-heating.xml' => 'base-sfd.xml',
       'error-sfa-above-apartment.xml' => 'base-sfa.xml',
       'error-sfa-below-apartment.xml' => 'base-sfa.xml',
@@ -152,6 +160,7 @@ class BuildResidentialHPXMLTest < Minitest::Test
       'error-general-basement-to-specific-foundation-type.xml' => 'extra-sfa-slab.xml',
       'error-general-crawlspace-to-specific-foundation-type.xml' => 'extra-sfa-unconditioned-basement.xml',
       'error-general-attic-to-specific-attic-type.xml' => 'extra-sfa-atticroof-flat.xml',
+      'error-no-ducts-with-central-hvac.xml' => 'base-sfd.xml',
 
       'warning-tiny-home-wide-garage.xml' => 'base-sfd.xml',
       'warning-tiny-home-deep-garage.xml' => 'base-sfd.xml',
@@ -165,15 +174,20 @@ class BuildResidentialHPXMLTest < Minitest::Test
     }
 
     expected_errors = {
-      'error-heating-system-and-heat-pump.xml' => ['Multiple central heating systems are not currently supported.'],
-      'error-cooling-system-and-heat-pump.xml' => ['Multiple central cooling systems are not currently supported.'],
-      'error-sfd-adiabatic-walls.xml' => ['No adiabatic surfaces can be applied to single-family detached homes.'],
+      'error-heating-system-and-heat-pump.xml' => ['Multiple primary HVAC systems that provide heating are not currently supported.'],
+      'error-heating-system-and-ducted-second-heating-system.xml' => ['Multiple ducted heating systems are not currently supported.'],
+      'error-heat-pump-and-ducted-second-heating-system.xml' => ['Multiple ducted heating systems are not currently supported.'],
+      'error-cooling-system-and-heat-pump.xml' => ['Multiple primary HVAC systems that provide cooling are not currently supported.'],
+      'error-sfd-adiabatic-walls.xml' => ['No adiabatic surfaces can be applied to single-family detached or manufactured homes.'],
+      'error-mh-adiabatic-walls.xml' => ['No adiabatic surfaces can be applied to single-family detached or manufactured homes.'],
+      'error-mh-above-apartment.xml' => ['No adiabatic surfaces can be applied to single-family detached or manufactured homes.'],
+      'error-mh-below-apartment.xml' => ['No adiabatic surfaces can be applied to single-family detached or manufactured homes.'],
       'error-mf-conditioned-basement' => ['Conditioned basement foundation type for apartment units is not currently supported.'],
       'error-second-heating-system-but-no-primary-heating.xml' => ['A second heating system was specified without a primary heating system.'],
       'error-sfa-above-apartment.xml' => ['Single-family attached units cannot be above another unit.'],
       'error-sfa-below-apartment.xml' => ['Single-family attached units cannot be below another unit.'],
       'error-mf-conditioned-attic.xml' => ['Conditioned attic type for apartment units is not currently supported.'],
-      'error-dhw-indirect-without-boiler.xml' => ['Must specify a boiler when modeling an indirect water heater type.'],
+      'error-dhw-indirect-without-boiler.xml' => ['Must specify a boiler when modeling a combi water heater type.'],
       'error-conditioned-attic-with-one-floor-above-grade.xml' => ['Units with a conditioned attic must have at least two above-grade floors.'],
       'error-hip-roof-and-protruding-garage.xml' => ['Cannot handle protruding garage and hip roof.'],
       'error-protruding-garage-under-gable-roof.xml' => ['Cannot handle protruding garage and attic ridge running from front to back.'],
@@ -182,6 +196,7 @@ class BuildResidentialHPXMLTest < Minitest::Test
       'error-general-basement-to-specific-foundation-type.xml' => ["Specified 'basement' for water heater location but foundation type is 'SlabOnGrade'."],
       'error-general-crawlspace-to-specific-foundation-type.xml' => ["Specified 'crawlspace' for water heater location but foundation type is 'UnconditionedBasement'."],
       'error-general-attic-to-specific-attic-type.xml' => ["Specified 'attic' for water heater location but attic type is 'FlatRoof'."],
+      'error-no-ducts-with-central-hvac.xml' => ["HVAC Ducts cannot be 'None' when there is a central ducted HVAC system."],
     }
 
     expected_warnings = {
@@ -197,9 +212,6 @@ class BuildResidentialHPXMLTest < Minitest::Test
       'warning-conditioned-basement-with-ceiling-insulation.xml' => ['Home with conditioned basement has floor insulation.'],
       'warning-conditioned-attic-with-floor-insulation.xml' => ['Home with conditioned attic has ceiling insulation.'],
     }
-
-    schema_path = File.join(File.dirname(__FILE__), '../..', 'HPXMLtoOpenStudio', 'resources', 'hpxml_schema', 'HPXML.xsd')
-    schema_validator = XMLValidator.get_xml_validator(schema_path)
 
     puts "Generating #{hpxmls_files.size} HPXML files..."
 
@@ -258,7 +270,7 @@ class BuildResidentialHPXMLTest < Minitest::Test
         hpxml_doc = hpxml.to_doc()
         XMLHelper.write_file(hpxml_doc, hpxml_path)
 
-        errors, _warnings = XMLValidator.validate_against_schema(hpxml_path, schema_validator)
+        errors, _warnings = XMLValidator.validate_against_schema(hpxml_path, @schema_validator)
         next unless errors.size > 0
 
         puts errors
@@ -270,7 +282,7 @@ class BuildResidentialHPXMLTest < Minitest::Test
       end
     end
 
-    # Check generated HPXML files
+    # Check Building America HVAC seasons option
     hpxml = HPXML.new(hpxml_path: File.absolute_path(File.join(@output_path, 'extra-seasons-building-america.xml')))
     hvac_control = hpxml.buildings[0].hvac_controls[0]
     assert_equal(10, hvac_control.seasons_heating_begin_month)
@@ -542,6 +554,17 @@ class BuildResidentialHPXMLTest < Minitest::Test
     when 'extra-two-batteries.xml'
       args['electric_vehicle'] = 'Midsize, 200 Mile Range, 11000 miles/yr'
       args['battery'] = '20.0 kWh'
+    when 'extra-dhw-indirect-second-heating-system-boiler.xml'
+      args['hvac_heating_system_heating_load_served'] = '75%'
+      args['hvac_heating_system_2'] = 'Boiler, 80% AFUE'
+      args['dhw_water_heater'] = 'Space-Heating Boiler w/ Storage Tank'
+    when 'extra-dhw-indirect-heat-pump-backup-boiler.xml'
+      args['hvac_heating_system'] = 'None'
+      args['hvac_cooling_system'] = 'None'
+      args['hvac_heat_pump'] = 'Central HP, SEER2 9.5, HSPF2 5.8'
+      args['hvac_heat_pump_backup'] = 'Separate Heating System'
+      args['hvac_heating_system_2'] = 'Boiler, 80% AFUE'
+      args['dhw_water_heater'] = 'Space-Heating Boiler w/ Tankless Coil'
     when 'extra-detailed-performance-autosize.xml'
       args['hvac_heating_system'] = 'None'
       args['hvac_cooling_system'] = 'None'
@@ -676,11 +699,29 @@ class BuildResidentialHPXMLTest < Minitest::Test
     when 'error-heating-system-and-heat-pump.xml'
       args['hvac_cooling_system'] = 'None'
       args['hvac_heat_pump'] = 'Central HP, SEER2 9.5, HSPF2 5.8'
+    when 'error-heating-system-and-ducted-second-heating-system.xml'
+      args['hvac_heating_system_heating_load_served'] = '75%'
+      args['hvac_heating_system_2'] = 'Central Furnace, 80% AFUE'
+    when 'error-heat-pump-and-ducted-second-heating-system.xml'
+      args['hvac_heating_system'] = 'None'
+      args['hvac_cooling_system'] = 'None'
+      args['hvac_heat_pump'] = 'Central HP, SEER2 9.5, HSPF2 5.8'
+      args['hvac_heat_pump_heating_load_served'] = '75%'
+      args['hvac_heating_system_2'] = 'Central Furnace, 80% AFUE'
     when 'error-cooling-system-and-heat-pump.xml'
       args['hvac_heating_system'] = 'None'
       args['hvac_heat_pump'] = 'Central HP, SEER2 9.5, HSPF2 5.8'
     when 'error-sfd-adiabatic-walls.xml'
       args['geometry_attached_walls'] = '1 Side: Left'
+    when 'error-mh-adiabatic-walls.xml'
+      args['geometry_unit_type'] = 'Manufactured Home, 1 Story'
+      args['geometry_attached_walls'] = '1 Side: Left'
+    when 'error-mh-above-apartment.xml'
+      args['geometry_unit_type'] = 'Manufactured Home, 1 Story'
+      args['geometry_foundation_type'] = 'Above Apartment'
+    when 'error-mh-below-apartment.xml'
+      args['geometry_unit_type'] = 'Manufactured Home, 1 Story'
+      args['geometry_attic_type'] = 'Below Apartment'
     when 'error-mf-conditioned-basement'
       args['geometry_foundation_type'] = 'Basement, Conditioned'
     when 'error-second-heating-system-but-no-primary-heating.xml'
@@ -714,6 +755,8 @@ class BuildResidentialHPXMLTest < Minitest::Test
       args['dhw_water_heater_location'] = 'Crawlspace'
     when 'error-general-attic-to-specific-attic-type.xml'
       args['dhw_water_heater_location'] = 'Attic'
+    when 'error-no-ducts-with-central-hvac.xml'
+      args['hvac_ducts'] = 'None'
     end
 
     # Warning

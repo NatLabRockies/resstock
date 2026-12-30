@@ -48,6 +48,7 @@ module Constants
   ObjectTypeHPDefrostHeatLoad = 'ashp defrost heat load'
   ObjectTypeIdealAirSystem = 'ideal air system'
   ObjectTypeInfiltration = 'infil'
+  ObjectTypeLatentDegradationSensibleLoad = 'latent degradation sensible load'
   ObjectTypeLightingExterior = 'ext lighting'
   ObjectTypeLightingExteriorHoliday = 'ext holiday lighting'
   ObjectTypeLightingGarage = 'grg lighting'
@@ -94,7 +95,6 @@ module Constants
   ObjectTypeSensorScheduleHeatingAvailability = 'heating availability sensor'
   ObjectTypeSensorScheduleVehicleDischarge = 'vehicle discharge schedule sensor'
   ObjectTypeSensorSiteGroundTemp = 'site ground temp sensor'
-  ObjectTypeSensorSiteMainsWaterTemp = 'site mains water temp sensor'
   ObjectTypeSensorSiteOutdoorAirBarPressure = 'site outdoor air bar pressure sensor'
   ObjectTypeSensorSiteOutdoorAirDBTemp = 'site outdoor air db temp sensor'
   ObjectTypeSensorSiteOutdoorAirHR = 'site outdoor air humidity ratio sensor'
@@ -116,7 +116,7 @@ module Constants
   # Arrays/Maps
   ERIVersions = ['2014', '2014A', '2014AE', '2014AEG', '2019', '2019A',
                  '2019AB', '2019ABC', '2019ABCD', '2022', '2022C', '2022CE',
-                 'latest']
+                 '2025', 'latest']
   IECCZones = ['1A', '1B', '1C', '2A', '2B', '2C', '3A', '3B', '3C',
                '4A', '4B', '4C', '5A', '5B', '5C', '6A', '6B', '6C', '7', '8']
   StateCodesMap = { 'AK' => 'Alaska',

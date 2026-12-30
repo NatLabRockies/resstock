@@ -26874,7 +26874,7 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - Percent
      - Percent
      - Percent
-     - Percent
+     - 
    * - ``hvac_ducts_leakage_to_outside_value``
      - 0.0
      - 0.1
@@ -26889,7 +26889,7 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 0.3
      - 0.3
      - 0.3
-     - 0.0
+     - 
    * - ``hvac_ducts_supply_insulation_r_value``
      - 0
      - 4
@@ -26904,7 +26904,7 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 6
      - 8
      - 0
-     - 0
+     - 
    * - ``hvac_ducts_return_insulation_r_value``
      - 0
      - 4
@@ -26919,7 +26919,7 @@ From ``project_national`` the list of options, option stock saturation, and opti
      - 6
      - 8
      - 0
-     - 0
+     - 
 
 Properties
 **********
@@ -28815,7 +28815,7 @@ Properties
      - The depth of the garage.
    * - ``geometry_garage_type_position``
      - 
-     - The side of the home that that garage is attached to (when viewed from the front).
+     - The side of the home that the garage is attached to (when viewed from the front).
    * - ``geometry_garage_type_protrusion``
      - frac
      - The fraction of the garage depth that is protruding from the conditioned space.
@@ -29775,7 +29775,7 @@ Properties
      - The type of system.
    * - ``hvac_cooling_system_cooling_efficiency_type``
      - 
-     - The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or EER2; Room ACs and Packaged Terminal ACs use CEER or EER.
+     - The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or SEER; Room ACs and Packaged Terminal ACs use CEER or EER.
    * - ``hvac_cooling_system_cooling_efficiency``
      - 
      - The rated cooling efficiency.
@@ -30650,7 +30650,7 @@ Properties
      - The type of system.
    * - ``hvac_heat_pump_cooling_efficiency_type``
      - 
-     - The cooling efficiency type. Central HPs and Mini-Split HPs use SEER2 or SEER; Geothermal HPs, Packaged Terminal HPs, and Room HPs use EER.
+     - The cooling efficiency type. Central HPs and Mini-Split HPs use SEER2 or SEER; Geothermal HPs use EER; Packaged Terminal HPs and Room HPs use  CEER or EER.
    * - ``hvac_heat_pump_cooling_efficiency``
      - 
      - The rated cooling efficiency.
@@ -30659,7 +30659,7 @@ Properties
      - The compressor type of the cooling system. Applies to Central HPs, Mini-Split HPs, and Geothermal HPs.
    * - ``hvac_heat_pump_heating_efficiency_type``
      - 
-     - The heating efficiency type. Central HPs and Mini-Split HPs use HSPF2 or HSPF; Goethermal HPs, Packaged Terminal HPs, and Room HPs use COP.
+     - The heating efficiency type. Central HPs and Mini-Split HPs use HSPF2 or HSPF; Geothermal HPs, Packaged Terminal HPs, and Room HPs use COP.
    * - ``hvac_heat_pump_heating_efficiency``
      - 
      - The rated heating efficiency.
@@ -31330,7 +31330,7 @@ Properties
      - The type of system.
    * - ``hvac_cooling_system_cooling_efficiency_type``
      - 
-     - The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or EER2; Room ACs and Packaged Terminal ACs use CEER or EER.
+     - The cooling efficiency type. Central ACs and Mini-Split ACs use SEER2 or SEER; Room ACs and Packaged Terminal ACs use CEER or EER.
    * - ``hvac_cooling_system_cooling_efficiency``
      - 
      - The rated cooling efficiency.
@@ -36285,10 +36285,10 @@ Properties
      - Description
    * - ``misc_fireplace_fuel_type``
      - 
-     - The fuel type of the grill.
+     - The fuel type of the fireplace.
    * - ``misc_fireplace_annual_energy_use``
      - therm/yr
-     - The annual energy consumption of the grill.
+     - The annual energy consumption of the fireplace.
 .. _misc_gas_grill:
 
 Misc Gas Grill
@@ -36541,7 +36541,7 @@ Properties
      - kWh/yr
      - The annual electricity consumption of the spa heater.
    * - ``misc_permanent_spa_heater_annual_natural_gas_use``
-     - kWh/yr
+     - therm/yr
      - The annual natural gas consumption of the spa heater.
 .. _misc_pool:
 

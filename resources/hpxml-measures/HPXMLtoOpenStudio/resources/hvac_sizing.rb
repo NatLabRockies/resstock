@@ -14,8 +14,6 @@ module HVACSizing
   # @param update_hpxml [Boolean] Whether to update the HPXML object so that in.xml reports capacities/airflows
   # @return [Array<Hash, Hash, Hash>] Maps of HVAC systems => HVACSizingValues objects, HPXML::Zones => DesignLoadValues object, HPXML::Spaces => DesignLoadValues object
   def self.calculate(runner, weather, hpxml_bldg, hvac_systems, hpxml_header, update_hpxml: true)
-    check_for_errors(hpxml_bldg, hvac_systems)
-
     mj = MJValues.new
     process_site_calcs_and_design_temps(mj, weather, hpxml_bldg, hpxml_header)
 
@@ -152,38 +150,6 @@ module HVACSizing
     return false
   end
 
-  # Initial checks for errors (i.e., situations that should not occur). Throws an error if found.
-  #
-  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
-  # @param hvac_systems [Array<Hash>] List of HPXML HVAC systems of interest
-  # @return [nil]
-  def self.check_for_errors(hpxml_bldg, hvac_systems)
-    # Check all surfaces adjacent to conditioned space (and not adiabatic) are
-    # not attached to spaces of unconditioned zones.
-    hpxml_bldg.surfaces.each do |surface|
-      next unless HPXML::conditioned_locations_this_unit.include?(surface.interior_adjacent_to)
-      next if surface.exterior_adjacent_to == HPXML::LocationOtherHousingUnit
-
-      if surface.space.zone.zone_type != HPXML::ZoneTypeConditioned
-        fail "Surface '#{surface.id}' is attached to the space of an unconditioned zone."
-      end
-    end
-
-    # Check all HVAC systems are not attached to unconditioned zones.
-    hvac_systems.each do |hvac_system|
-      hvac_heating, hvac_cooling = hvac_system[:heating], hvac_system[:cooling]
-      zone = hvac_heating.nil? ? hvac_cooling.zone : hvac_heating.zone
-      next if is_system_to_skip(hvac_heating, hvac_cooling, zone)
-
-      if (not hvac_heating.nil?) && (hvac_heating.zone.zone_type != HPXML::ZoneTypeConditioned)
-        fail "HVAC system '#{hvac_heating.id}' is attached to an unconditioned zone."
-      end
-      if (not hvac_cooling.nil?) && (hvac_cooling.zone.zone_type != HPXML::ZoneTypeConditioned)
-        fail "HVAC system '#{hvac_cooling.id}' is attached to an unconditioned zone."
-      end
-    end
-  end
-
   # Assigns site values and design temperatures to the mj object.
   #
   # @param mj [MJValues] Object with a collection of misc Manual J values
@@ -258,7 +224,7 @@ module HVACSizing
     mj.cool_design_temps = {}
     mj.heat_design_temps = {}
 
-    locations = []
+    locations = [HPXML::LocationOutside]
     hpxml_bldg.surfaces.each do |surface|
       next if hpxml_header.whole_sfa_or_mf_building_sim && ((not surface.sameas_id.nil?) || (surface.additional_properties.respond_to? :adjacent_hpxml_id)) # Ignore inter-unit heat transfer
 
@@ -1377,9 +1343,7 @@ module HVACSizing
       is_basement_floor = false
       if HPXML::conditioned_below_grade_locations.include? slab.interior_adjacent_to
         adj_fnd_walls = hpxml_bldg.foundation_walls.select { |fw| fw.interior_adjacent_to == slab.interior_adjacent_to }
-
-        # Calculate weighted-average (by length) below-grade depth
-        z_f = adj_fnd_walls.map { |fw| fw.depth_below_grade * (fw.area / fw.height) }.sum(0.0) / adj_fnd_walls.map { |fw| fw.area / fw.height }.sum
+        z_f = HPXML::get_average_depth_below_grade(adj_fnd_walls)
 
         if z_f >= 2
           is_basement_floor = true
@@ -1476,7 +1440,7 @@ module HVACSizing
           a_exponent = { HPXML::ShieldingNormal => 0.22,
                          HPXML::ShieldingExposed => 0.14,
                          HPXML::ShieldingWellShielded => 0.33 }[hpxml_bldg.site.shielding_of_home]
-          estimated_story = (hpxml_bldg.building_construction.unit_height_above_grade + infil_values[:height]) / infil_values[:height]
+          estimated_story = infil_values[:top_z] / infil_values[:height]
           windspeed_cooling_mph *= estimated_story**a_exponent
           windspeed_heating_mph *= estimated_story**a_exponent
         end
@@ -4792,7 +4756,7 @@ module HVACSizing
       return 1.0 / assembly_r
     end
 
-    ag_depth = foundation_wall.height - foundation_wall.depth_below_grade
+    ag_depth = foundation_wall.above_grade_height
     wall_ins_dist_bottom_to_grade_int = ag_depth - foundation_wall.insulation_interior_distance_to_bottom
     wall_ins_dist_top_to_grade_int = ag_depth - foundation_wall.insulation_interior_distance_to_top
     wall_ins_dist_bottom_to_grade_ext = ag_depth - foundation_wall.insulation_exterior_distance_to_bottom
@@ -4828,7 +4792,7 @@ module HVACSizing
   # @return [Double] Below grade U-factor for the foundation wall (Btu/hr-ft2-F)
   def self.get_foundation_wall_below_grade_ufactor(foundation_wall, include_soil, ground_conductivity)
     # Retrieve assembly or insulation layer properties
-    ag_depth = foundation_wall.height - foundation_wall.depth_below_grade
+    ag_depth = foundation_wall.above_grade_height
     if not foundation_wall.insulation_assembly_r_value.nil?
       wall_constr_rvalue = 1.0 / get_foundation_wall_above_grade_ufactor(foundation_wall, nil)
       wall_ins_rvalue_int, wall_ins_rvalue_ext = 0, 0
@@ -4965,7 +4929,7 @@ module HVACSizing
   # @param window [HPXML::Window] The window of interest
   # @return [Double] Interior shading coefficient
   def self.get_window_interior_shading_coefficient(window)
-    return 1.0 if window.interior_shading_type == HPXML::InteriorShadingTypeNotPresent
+    return 1.0 if [HPXML::InteriorShadingTypeNotPresent, HPXML::InteriorShadingTypeUnknown].include?(window.interior_shading_type)
 
     # Look up window type
     if window.glass_layers.nil? || window.glass_type.nil?

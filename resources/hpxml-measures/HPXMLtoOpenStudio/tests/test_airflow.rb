@@ -217,7 +217,7 @@ class HPXMLtoOpenStudioAirflowTest < Minitest::Test
     program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeNaturalVentilation} program")
     assert_in_epsilon(14.5, UnitConversions.convert(program_values['NVArea'].sum, 'cm^2', 'ft^2'), 0.01)
     assert_in_epsilon(0.000109, program_values['Cs'].sum, 0.01)
-    assert_in_epsilon(0.000071, program_values['Cw'].sum, 0.01)
+    assert_in_epsilon(0.000068, program_values['Cw'].sum, 0.01)
     assert_in_epsilon(0.0, UnitConversions.convert(program_values['WHF_Flow'].sum, 'm^3/s', 'cfm'), 0.01)
 
     # Check natural ventilation is available 3 days/wk
@@ -234,7 +234,7 @@ class HPXMLtoOpenStudioAirflowTest < Minitest::Test
     program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeNaturalVentilation} program")
     assert_in_epsilon(14.5, UnitConversions.convert(program_values['NVArea'].sum, 'cm^2', 'ft^2'), 0.01)
     assert_in_epsilon(0.000109, program_values['Cs'].sum, 0.01)
-    assert_in_epsilon(0.000071, program_values['Cw'].sum, 0.01)
+    assert_in_epsilon(0.000068, program_values['Cw'].sum, 0.01)
     assert_in_epsilon(0.0, UnitConversions.convert(program_values['WHF_Flow'].sum, 'm^3/s', 'cfm'), 0.01)
 
     # Check natural ventilation is available 7 days/wk
@@ -492,11 +492,53 @@ class HPXMLtoOpenStudioAirflowTest < Minitest::Test
   def test_clothes_dryer_exhaust
     args_hash = {}
     args_hash['hpxml_path'] = File.absolute_path(File.join(@sample_files_path, 'base.xml'))
-    model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
 
     # Check infiltration/ventilation program
     program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
-    assert_operator(UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm'), :>, 0)
+    dryer_cfm = UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm')
+    vented_dryer = hpxml_bldg.clothes_dryers[0]
+    exhaust_sch = model.getScheduleRulesets.find { |s| s.name.to_s == "#{Constants::ObjectTypeClothesDryer} exhaust 0 schedule" }
+    full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml.header.sim_calendar_year, exhaust_sch)
+    num_days = Calendar.num_days_in_year(hpxml.header.sim_calendar_year)
+    assert_in_epsilon(vented_dryer.vented_flow_rate * num_days * vented_dryer.usage_multiplier / full_load_hrs, dryer_cfm, 0.01)
+
+    # Weekend-only schedule, still 1 hr/day on average
+    args_hash['hpxml_path'] = @tmp_hpxml_path
+    hpxml, hpxml_bldg = _create_hpxml('base.xml')
+    hpxml_bldg.clothes_dryers[0].weekday_fractions = Array.new(24, 0).join(', ')
+    hpxml_bldg.clothes_dryers[0].weekend_fractions = ([1] + Array.new(23, 0)).join(', ')
+    hpxml_bldg.clothes_dryers[0].monthly_multipliers = Array.new(12, 1).join(', ')
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
+    dryer_cfm = UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm')
+    vented_dryer = hpxml_bldg.clothes_dryers[0]
+    exhaust_sch = model.getScheduleRulesets.find { |s| s.name.to_s == "#{Constants::ObjectTypeClothesDryer} exhaust 0 schedule" }
+    full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml.header.sim_calendar_year, exhaust_sch)
+    assert_in_epsilon(104, full_load_hrs, 0.01) # 2007 weekend days
+    assert_in_epsilon(vented_dryer.vented_flow_rate * num_days * vented_dryer.usage_multiplier / full_load_hrs, dryer_cfm, 0.01)
+
+    # Daily/monthly multipliers that don't average to 1 scale the annual exhaust (like they scale dryer energy);
+    # multipliers that average to 1 only affect the timing
+    [[Array.new(7, 0.5), Array.new(12, 1), 0.5],
+     [Array.new(7, 1), Array.new(12, 0.5), 0.5],
+     [[2, 0.6, 0.6, 0.6, 0.6, 0.6, 2], Array.new(12, 1), 1.0]].each do |daily_mults, monthly_mults, annual_mult|
+      hpxml, hpxml_bldg = _create_hpxml('base.xml')
+      hpxml_bldg.clothes_dryers[0].daily_multipliers = daily_mults.join(', ')
+      hpxml_bldg.clothes_dryers[0].monthly_multipliers = monthly_mults.join(', ')
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, hpxml, hpxml_bldg = _test_measure(args_hash)
+
+      program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
+      dryer_cfm = UnitConversions.convert(program_values['Qdryer'].sum, 'm^3/s', 'cfm')
+      vented_dryer = hpxml_bldg.clothes_dryers[0]
+      exhaust_sch = model.getScheduleRulesets.find { |s| s.name.to_s == "#{Constants::ObjectTypeClothesDryer} exhaust 0 schedule" }
+      full_load_hrs = Schedule.annual_equivalent_full_load_hrs(hpxml.header.sim_calendar_year, exhaust_sch)
+      annual_exhaust_hrs = dryer_cfm * full_load_hrs / vented_dryer.vented_flow_rate
+      assert_in_epsilon(num_days * vented_dryer.usage_multiplier * annual_mult, annual_exhaust_hrs, 0.01)
+    end
   end
 
   def test_multiple_mechvent
@@ -755,6 +797,28 @@ class HPXMLtoOpenStudioAirflowTest < Minitest::Test
     program_values = get_ems_values(model.getEnergyManagementSystemSubroutines, 'duct subroutine')
     assert_in_delta(34.3, UnitConversions.convert(program_values['supply_ua'].sum, 'W/K', 'Btu/(hr*F)'), 0.1)
     assert_in_delta(8.9, UnitConversions.convert(program_values['return_ua'].sum, 'W/K', 'Btu/(hr*F)'), 0.1)
+  end
+
+  def test_infiltration_height_above_grade
+    # Check that the top of the pressure boundary is at the top of the above-grade walls (9.75 ft above grade)
+    # for foundations within or not within the infiltration volume
+    args_hash = { 'hpxml_path' => @tmp_hpxml_path }
+    [['base.xml', true],
+     ['base.xml', false],
+     ['base-foundation-unvented-crawlspace.xml', true],
+     ['base-foundation-unvented-crawlspace.xml', false],
+     ['base-foundation-unconditioned-basement.xml', true],
+     ['base-foundation-unconditioned-basement.xml', false]].each do |hpxml_name, within_infiltration_volume|
+      hpxml, hpxml_bldg = _create_hpxml(hpxml_name)
+      hpxml_bldg.foundations.each do |foundation|
+        foundation.within_infiltration_volume = within_infiltration_volume
+      end
+      XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+      model, _hpxml, _hpxml_bldg = _test_measure(args_hash)
+
+      program_values = get_ems_values(model.getEnergyManagementSystemPrograms, "#{Constants::ObjectTypeInfiltration} program")
+      assert_in_epsilon(UnitConversions.convert(9.75, 'ft', 'm'), program_values['z_s'].sum, 0.01)
+    end
   end
 
   def test_infiltration_compartmentalization_area

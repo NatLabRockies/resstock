@@ -2,6 +2,9 @@
 
 # Collection of helper methods related to XML reading/writing.
 module XMLHelper
+  # Matches simple child paths (e.g., 'Foo/Bar'), which can be evaluated much faster without XPath.
+  SimpleChildPathRegex = %r{\A\w+(/\w+)*\z}
+
   # Adds the child element with 'element_name' and sets its value. If the value
   # has been defaulted, the dataSource='software' attribute will be assigned to
   # the element.
@@ -109,7 +112,7 @@ module XMLHelper
   # @param datatype [Symbol] Datatype of the element (:integer, :float, :boolean, or :string)
   # @return [* or nil] The value of the element in the specified datatype
   def self.get_value(parent, element_name, datatype)
-    element = parent.at_xpath(element_name)
+    element = get_element(parent, element_name)
     if element.nil?
       return
     end
@@ -141,7 +144,7 @@ module XMLHelper
   # @return [Array<*>] Array of values in the specified datatype
   def self.get_values(parent, element_name, datatype)
     values = []
-    parent.xpath(element_name).each do |value|
+    get_elements(parent, element_name).each do |value|
       value = value.text
 
       case datatype
@@ -169,6 +172,8 @@ module XMLHelper
   # @param element_name [String] Name of the element to get
   # @return [Oga::XML::Element] The element of interest
   def self.get_element(parent, element_name)
+    return get_elements(parent, element_name)[0] if element_name.match?(SimpleChildPathRegex)
+
     return parent.at_xpath(element_name)
   end
 
@@ -179,7 +184,11 @@ module XMLHelper
   # @param element_name [String] Name of the elements to get
   # @return [Array<Oga::XML::Element>] The elements of interest
   def self.get_elements(parent, element_name)
-    return parent.xpath(element_name)
+    return parent.xpath(element_name) unless element_name.match?(SimpleChildPathRegex)
+
+    return element_name.split('/').reduce([parent]) do |elements, name|
+      elements.flat_map { |element| element.children.select { |child| child.is_a?(Oga::XML::Element) && child.name == name } }
+    end
   end
 
   # Gets the name of the first child element of the 'element_name'
@@ -189,7 +198,7 @@ module XMLHelper
   # @param element_name [String] Name of the element with the child element to get
   # @return [String or nil] Name of the child element, or nil if no child element
   def self.get_child_name(parent, element_name)
-    element = parent.at_xpath(element_name)
+    element = get_element(parent, element_name)
     return if element.nil? || element.children.nil?
 
     element.children.each do |child|
@@ -205,7 +214,7 @@ module XMLHelper
   # @param element_name [String] Name of the element to check for the presence of
   # @return [Boolean] True if the element exists
   def self.has_element(parent, element_name)
-    element = parent.at_xpath(element_name)
+    element = get_element(parent, element_name)
     return !element.nil?
   end
 

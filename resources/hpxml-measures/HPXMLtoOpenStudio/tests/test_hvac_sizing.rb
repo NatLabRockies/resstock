@@ -2016,6 +2016,24 @@ class HPXMLtoOpenStudioHVACSizingTest < Minitest::Test
     _test_measure(args_hash, expect_num_warnings: 0)
   end
 
+  def test_no_surfaces_adjacent_to_outside
+    args_hash = {}
+    args_hash['hpxml_path'] = File.absolute_path(@tmp_hpxml_path)
+
+    # Dwelling unit entirely within a conditioned basement w/ windows/doors only on the foundation walls
+    hpxml, hpxml_bldg = _create_hpxml('house053.xml', File.join(@root_path, 'workflow', 'real_homes'))
+    hpxml_bldg.walls.reverse_each do |wall|
+      wall.delete
+    end
+    XMLHelper.write_file(hpxml.to_doc, @tmp_hpxml_path)
+    _model, _hpxml, hpxml_bldg = _test_measure(args_hash)
+
+    # Check that no surfaces are adjacent to outside, but there are still window/door loads
+    assert(hpxml_bldg.surfaces.none? { |surface| surface.exterior_adjacent_to == HPXML::LocationOutside })
+    assert_operator(hpxml_bldg.hvac_plant.hdl_windows, :>, 0)
+    assert_operator(hpxml_bldg.hvac_plant.hdl_doors, :>, 0)
+  end
+
   def _test_measure(args_hash, expect_num_warnings: nil)
     # create an instance of the measure
     measure = HPXMLToOpenStudio.new

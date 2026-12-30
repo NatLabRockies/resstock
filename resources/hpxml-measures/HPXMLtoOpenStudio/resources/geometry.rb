@@ -2,6 +2,8 @@
 
 # Collection of methods related to geometry.
 module Geometry
+  RimJoistHeight = 0.75 # Approximate assumed height, 2x8 (7.5") rim joist + 1.5" sill plate per ASHRAE 140 (ft)
+
   # Adds any HPXML Roofs to the OpenStudio model.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
@@ -12,7 +14,7 @@ module Geometry
   # @return [nil]
   def self.apply_roofs(runner, model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    walls_top = hpxml_bldg.building_construction.additional_properties.walls_height_above_grade
+    walls_top_z = hpxml_bldg.additional_properties.walls_top_z
 
     hpxml_bldg.roofs.each do |roof|
       next if roof.net_area < 1.0 # skip modeling net surface area for surfaces comprised entirely of subsurface area
@@ -33,7 +35,7 @@ module Geometry
         width = Math::sqrt(roof.net_area)
         length = (roof.net_area / width) / azimuths.size
         tilt = roof.pitch / 12.0
-        z_origin = walls_top + 0.5 * Math.sin(Math.atan(tilt)) * width
+        z_origin = walls_top_z + 0.5 * Math.sin(Math.atan(tilt)) * width
 
         vertices = create_roof_vertices(length, width, z_origin, azimuth, tilt)
         surface = OpenStudio::Model::Surface.new(vertices, model)
@@ -53,8 +55,6 @@ module Geometry
         set_surface_interior(model, spaces, surface, roof, hpxml_bldg)
       end
 
-      next if surfaces.empty?
-
       Constructions.apply_roof(runner, model, roof, surfaces, hpxml_header)
     end
   end
@@ -69,56 +69,30 @@ module Geometry
   # @return [nil]
   def self.apply_walls(runner, model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
+    above_grade_floor_z = hpxml_bldg.additional_properties.above_grade_floor_z
+    walls_top_z = hpxml_bldg.additional_properties.walls_top_z
 
     hpxml_bldg.walls.each do |wall|
       next if wall.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
       next if wall.net_area < 1.0 # skip modeling net surface area for surfaces comprised entirely of subsurface area
 
-      if wall.azimuth.nil?
-        if wall.is_exterior
-          azimuths = default_azimuths # Model as four directions for average exterior incident solar
-        else
-          azimuths = [default_azimuths[0]] # Arbitrary direction, doesn't receive exterior incident solar
-        end
-      else
-        azimuths = [wall.azimuth]
-      end
-
+      azimuths = get_wall_azimuths(wall, default_azimuths)
       surfaces = []
-
       azimuths.each do |azimuth|
-        height = 8.0 * hpxml_bldg.building_construction.number_of_conditioned_floors_above_grade
+        height = walls_top_z - above_grade_floor_z
+        height = hpxml_bldg.building_construction.average_ceiling_height if height <= 0 # e.g., conditioned basement unit w/ above-grade walls
         length = (wall.net_area / height) / azimuths.size
-        z_origin = foundation_top
+        z_origin = get_wall_z_origin(hpxml_bldg, wall)
 
-        vertices = create_wall_vertices(length, height, z_origin, azimuth)
-        surface = OpenStudio::Model::Surface.new(vertices, model)
-        surfaces << surface
-        surface.additionalProperties.setFeature('Length', length)
-        surface.additionalProperties.setFeature('Azimuth', azimuth)
-        surface.additionalProperties.setFeature('Tilt', 90.0)
-        surface.additionalProperties.setFeature('SurfaceType', 'Wall')
         if azimuths.size > 1
-          surface.setName("#{wall.id}:#{azimuth}")
+          name = "#{wall.id}:#{azimuth}"
         else
-          surface.setName(wall.id)
+          name = wall.id
         end
-        surface.setSurfaceType(EPlus::SurfaceTypeWall)
-        set_surface_interior(model, spaces, surface, wall, hpxml_bldg)
-        set_surface_exterior(model, spaces, surface, wall, hpxml_bldg, hpxml_header)
-        if wall.is_interior
-          surface.setSunExposure(EPlus::SurfaceSunExposureNo)
-          surface.setWindExposure(EPlus::SurfaceWindExposureNo)
-        end
-        next unless hpxml_header.whole_sfa_or_mf_building_sim && wall.additional_properties.respond_to?(:adjacent_hpxml_id)
-
-        surface.additionalProperties.setFeature('adjacentHpxmlID', wall.additional_properties.adjacent_hpxml_id)
-        surface.additionalProperties.setFeature('adjacentUnitNumber', wall.additional_properties.adjacent_unit_number)
-        surface.additionalProperties.setFeature('adjacentSpaceType', wall.additional_properties.adjacent_space_type)
+        surfaces << create_wall_surface(model, spaces, hpxml_bldg, hpxml_header, wall,
+                                        name: name, length: length, height: height, z_origin: z_origin,
+                                        azimuth: azimuth, surface_type: 'Wall')
       end
-
-      next if surfaces.empty?
 
       Constructions.apply_wall(runner, model, wall, surfaces, hpxml_header)
     end
@@ -134,52 +108,31 @@ module Geometry
   # @return [nil]
   def self.apply_rim_joists(runner, model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
+    above_grade_floor_z = hpxml_bldg.additional_properties.above_grade_floor_z
+    top_story_floor_z = hpxml_bldg.additional_properties.walls_top_z - hpxml_bldg.building_construction.average_ceiling_height
 
     hpxml_bldg.rim_joists.each do |rim_joist|
       next if rim_joist.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
 
-      if rim_joist.azimuth.nil?
-        if rim_joist.is_exterior
-          azimuths = default_azimuths # Model as four directions for average exterior incident solar
-        else
-          azimuths = [default_azimuths[0]] # Arbitrary direction, doesn't receive exterior incident solar
-        end
-      else
-        azimuths = [rim_joist.azimuth]
-      end
-
+      azimuths = get_wall_azimuths(rim_joist, default_azimuths)
       surfaces = []
-
       azimuths.each do |azimuth|
-        height = 1.0
+        height = RimJoistHeight
         length = (rim_joist.area / height) / azimuths.size
-        z_origin = foundation_top
-
-        vertices = create_wall_vertices(length, height, z_origin, azimuth)
-        surface = OpenStudio::Model::Surface.new(vertices, model)
-        surfaces << surface
-        surface.additionalProperties.setFeature('Length', length)
-        surface.additionalProperties.setFeature('Azimuth', azimuth)
-        surface.additionalProperties.setFeature('Tilt', 90.0)
-        surface.additionalProperties.setFeature('SurfaceType', 'RimJoist')
-        if azimuths.size > 1
-          surface.setName("#{rim_joist.id}:#{azimuth}")
+        if (rim_joist.interior_adjacent_to == HPXML::LocationConditionedSpace) && (top_story_floor_z > above_grade_floor_z)
+          z_origin = top_story_floor_z # Between stories, at the floor of the top story
         else
-          surface.setName(rim_joist.id)
+          z_origin = [above_grade_floor_z - height, 0].max # Below the above-grade floor
         end
-        surface.setSurfaceType(EPlus::SurfaceTypeWall)
-        set_surface_interior(model, spaces, surface, rim_joist, hpxml_bldg)
-        set_surface_exterior(model, spaces, surface, rim_joist, hpxml_bldg, hpxml_header)
-        if rim_joist.is_interior
-          surface.setSunExposure(EPlus::SurfaceSunExposureNo)
-          surface.setWindExposure(EPlus::SurfaceWindExposureNo)
-        end
-        next unless hpxml_header.whole_sfa_or_mf_building_sim && rim_joist.additional_properties.respond_to?(:adjacent_hpxml_id)
 
-        surface.additionalProperties.setFeature('adjacentHpxmlID', rim_joist.additional_properties.adjacent_hpxml_id)
-        surface.additionalProperties.setFeature('adjacentUnitNumber', rim_joist.additional_properties.adjacent_unit_number)
-        surface.additionalProperties.setFeature('adjacentSpaceType', rim_joist.additional_properties.adjacent_space_type)
+        if azimuths.size > 1
+          name = "#{rim_joist.id}:#{azimuth}"
+        else
+          name = rim_joist.id
+        end
+        surfaces << create_wall_surface(model, spaces, hpxml_bldg, hpxml_header, rim_joist,
+                                        name: name, length: length, height: height, z_origin: z_origin,
+                                        azimuth: azimuth, surface_type: 'RimJoist')
       end
 
       Constructions.apply_rim_joist(runner, model, rim_joist, surfaces, hpxml_header)
@@ -196,8 +149,8 @@ module Geometry
   # @return [nil]
   def self.apply_floors(runner, model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    walls_top = hpxml_bldg.building_construction.additional_properties.walls_height_above_grade
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
+    walls_top_z = hpxml_bldg.additional_properties.walls_top_z
+    above_grade_floor_z = hpxml_bldg.additional_properties.above_grade_floor_z
 
     hpxml_bldg.floors.each do |floor|
       next if floor.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
@@ -207,9 +160,9 @@ module Geometry
       width = Math::sqrt(area)
       length = area / width
       if floor.interior_adjacent_to.include?('attic') || floor.exterior_adjacent_to.include?('attic')
-        z_origin = walls_top
+        z_origin = walls_top_z
       else
-        z_origin = foundation_top
+        z_origin = above_grade_floor_z
       end
 
       if floor.is_ceiling
@@ -252,7 +205,8 @@ module Geometry
     end
   end
 
-  # Adds any HPXML Foundation Walls and Slabs to the OpenStudio model.
+  # Adds any HPXML Slabs and exterior Foundation Walls (i.e., in contact with ground) to the OpenStudio model,
+  # using Kiva foundations.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -263,104 +217,130 @@ module Geometry
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
   # @return [nil]
   def self.apply_foundation_walls_slabs(runner, model, spaces, weather, hpxml_bldg, hpxml_header, schedules_file)
+    return if hpxml_bldg.slabs.empty?
+
+    Constructions.apply_kiva_settings(model, hpxml_bldg, hpxml_header)
+
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
 
-    foundation_types = hpxml_bldg.slabs.map { |s| s.interior_adjacent_to }.uniq
-    foundation_types.each do |foundation_type|
-      # Get attached slabs/foundation walls
-      slabs = []
-      hpxml_bldg.slabs.each do |slab|
-        next unless slab.interior_adjacent_to == foundation_type
-
-        slabs << slab
+    hpxml_bldg.slabs.group_by { |slab| slab.interior_adjacent_to }.values.each do |slabs|
+      # Slabs w/ little or no exposed perimeter (e.g., interior slabs) are given a minimum exposed perimeter to
+      # prevent Kiva errors. Since this is not actual exposed perimeter, these slabs are excluded when determining
+      # the exposed perimeter w/o a foundation wall (e.g., walkout basement) and are instead attached to the deepest
+      # foundation wall (unless all the slabs are interior slabs).
+      interior_slabs = slabs.select { |slab| slab.exposed_perimeter < 1.0 }
+      interior_slabs = [] if interior_slabs.size == slabs.size
+      slabs.each do |slab|
         slab.exposed_perimeter = [slab.exposed_perimeter, 1.0].max # minimum value to prevent error if no exposed slab
       end
 
-      slabs.each do |slab|
-        slab_frac = slab.exposed_perimeter / slabs.map { |s| s.exposed_perimeter }.sum
-        ext_fnd_walls = slab.connected_foundation_walls.select { |fw| fw.net_area >= 1.0 && fw.is_exterior }
+      # Since we don't know which FoundationWalls are adjacent to which Slabs, we assign whole Slabs to
+      # FoundationWalls. We line up the exposed perimeter end to end twice: once by FoundationWall, from
+      # shallowest to deepest (starting with any exposed perimeter w/o a FoundationWall, e.g., walkout
+      # basement), and once by Slab, from most to least insulated (slabs closest to grade are the most likely
+      # to be insulated since they experience the most heat transfer) followed by any interior slabs (which
+      # are therefore attached to the deepest FoundationWall). Each overlap between a FoundationWall
+      # and a Slab becomes one Kiva foundation, so there are at most #Slabs + #FoundationWalls Kiva foundations.
+      # For example:
+      #
+      #   ft:        0               40      60          90                          160
+      #   FndWalls:  |--- No wall ---|---- FndWall1 -----|-------- FndWall2 ---------|
+      #   Slabs:     |-------- Slab1 --------|---------------- Slab2 ----------------|
+      #   Kiva:      |------ 1 ------|-- 2 --|---- 3 ----|------------ 4 ------------|
+      #
+      #   1: Slab1 w/o FndWall (40 ft)   2: Slab1 w/ FndWall1 (20 ft)
+      #   3: Slab2 w/ FndWall1 (30 ft)   4: Slab2 w/ FndWall2 (70 ft)
+      total_exposed_perimeter = (slabs - interior_slabs).map { |s| s.exposed_perimeter }.sum
+      ext_fnd_walls = slabs[0].connected_foundation_walls.select { |fw| fw.net_area >= 1.0 && fw.is_exterior }
+      ext_fnd_walls = ext_fnd_walls.sort_by.with_index { |fw, i| [fw.depth_below_grade, i] }
 
-        if ext_fnd_walls.empty?
-          # Slab w/o foundation walls
-          apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, -1 * slab.depth_below_grade.to_f, slab.exposed_perimeter, nil, default_azimuths, schedules_file)
-        else
-          # Slab w/ foundation walls
-          ext_fnd_walls_length = ext_fnd_walls.map { |fw| fw.area / fw.height }.sum
-          remaining_exposed_length = slab.exposed_perimeter
+      # Both the foundation wall and slab must have same exposed length to prevent Kiva errors. Each foundation
+      # wall is modeled at its full length with its height reduced to account for any windows/doors (see
+      # get_foundation_wall_modeled_dimensions); any remaining length is modeled as exposed perimeter w/o a wall.
+      # If the foundation walls are longer than the total slab exposed perimeter, or shorter by a negligible
+      # amount (e.g., due to rounding), they are scaled to match it.
+      fnd_walls_length = ext_fnd_walls.map { |fw| fw.area / fw.height }.sum
+      no_wall_length = total_exposed_perimeter - fnd_walls_length
+      no_wall_length = 0.0 if (not ext_fnd_walls.empty?) && (no_wall_length <= 1.0)
+      walls = ext_fnd_walls.map { |fw| [fw, fw.area / fw.height * (total_exposed_perimeter - no_wall_length) / fnd_walls_length] }
+      walls.unshift([nil, no_wall_length]) if no_wall_length > 0 # No foundation wall
+      walls[-1][1] += interior_slabs.map { |s| s.exposed_perimeter }.sum # Deepest foundation wall (or no foundation wall if none)
 
-          # Since we don't know which FoundationWalls are adjacent to which Slabs, we apportion
-          # each FoundationWall to each slab.
-          ext_fnd_walls.each do |fnd_wall|
-            # Both the foundation wall and slab must have same exposed length to prevent Kiva errors.
-            # For the foundation wall, we are effectively modeling the net *exposed* area.
-            fnd_wall_length = fnd_wall.area / fnd_wall.height
-            apportioned_exposed_length = fnd_wall_length / ext_fnd_walls_length * slab.exposed_perimeter # Slab exposed perimeter apportioned to this foundation wall
-            apportioned_total_length = fnd_wall_length * slab_frac # Foundation wall length apportioned to this slab
-            exposed_length = [apportioned_exposed_length, apportioned_total_length].min
-            remaining_exposed_length -= exposed_length
+      slabs = (slabs - interior_slabs).sort_by.with_index { |s, i| [-(s.perimeter_insulation_r_value + s.under_slab_insulation_r_value + s.gap_insulation_r_value + s.exterior_horizontal_insulation_r_value), i] } + interior_slabs
+      slabs = slabs.map { |s| [s, s.exposed_perimeter] }
 
-            kiva_foundation = apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, fnd_wall, exposed_length, fnd_wall_length, default_azimuths)
-            apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, -1 * fnd_wall.depth_below_grade, exposed_length, kiva_foundation, default_azimuths, schedules_file)
-          end
-
-          if remaining_exposed_length > 1 # Skip if a small length (e.g., due to rounding)
-            # The slab's exposed perimeter exceeds the sum of attached exterior foundation wall lengths.
-            # This may legitimately occur for a walkout basement, where a portion of the slab has no
-            # adjacent foundation wall.
-            apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, 0, remaining_exposed_length, nil, default_azimuths, schedules_file)
-          end
+      pairings = [] # [HPXML foundation wall (or nil), HPXML slab, exposed length (ft)]
+      until walls.empty? || slabs.empty?
+        fnd_wall, wall_length = walls[0]
+        slab, slab_length = slabs[0]
+        exposed_length = [wall_length, slab_length].min
+        # Avoid short (< 0.1 ft) pieces, which Kiva cannot model with a foundation wall. Slab lengths are
+        # preserved; any short remainder (positive or negative) is given to the next foundation wall.
+        exposed_length = slab_length if slab_length - exposed_length < 0.1
+        walls[0][1] -= exposed_length
+        slabs[0][1] -= exposed_length
+        if walls[0][1] < 0.1
+          remainder = walls.shift[1]
+          walls[0][1] += remainder unless walls.empty?
         end
+        slabs.shift if slabs[0][1] < 0.1
+
+        pairings << [fnd_wall, slab, exposed_length]
       end
 
-      # Interzonal foundation wall surfaces
-      # The above-grade portion of these walls are modeled as EnergyPlus surfaces with standard adjacency.
-      # The below-grade portion of these walls (in contact with ground) are not modeled, as Kiva does not
-      # calculate heat flow between two zones through the ground.
-      hpxml_bldg.foundation_walls.each do |fnd_wall|
-        next if fnd_wall.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
-        next unless fnd_wall.is_interior
-        next if fnd_wall.interior_adjacent_to != foundation_type
-
-        ag_height = fnd_wall.height - fnd_wall.depth_below_grade
-        ag_net_area = fnd_wall.net_area * ag_height / fnd_wall.height
-        next if ag_net_area < 1.0
-
-        length = ag_net_area / ag_height
-        z_origin = -1 * ag_height
-        if fnd_wall.azimuth.nil?
-          azimuth = default_azimuths[0] # Arbitrary direction, doesn't receive exterior incident solar
+      pairings.each do |fnd_wall, slab, exposed_length|
+        if fnd_wall.nil?
+          # Slab w/o foundation wall (e.g., slab-on-grade, or the walkout portion of a basement)
+          kiva_foundation = nil
+          z_origin = -1 * slab.depth_below_grade.to_f # Only defined for slabs w/o connected foundation walls
         else
-          azimuth = fnd_wall.azimuth
+          kiva_foundation = apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, fnd_wall, exposed_length, default_azimuths)
+          z_origin = -1 * get_foundation_wall_modeled_dimensions(fnd_wall)[1]
         end
-
-        vertices = create_wall_vertices(length, ag_height, z_origin, azimuth)
-        surface = OpenStudio::Model::Surface.new(vertices, model)
-        surface.additionalProperties.setFeature('Length', length)
-        surface.additionalProperties.setFeature('Azimuth', azimuth)
-        surface.additionalProperties.setFeature('Tilt', 90.0)
-        surface.additionalProperties.setFeature('SurfaceType', 'FoundationWall')
-        surface.setName(fnd_wall.id)
-        surface.setSurfaceType(EPlus::SurfaceTypeWall)
-        set_surface_interior(model, spaces, surface, fnd_wall, hpxml_bldg)
-        set_surface_exterior(model, spaces, surface, fnd_wall, hpxml_bldg, hpxml_header)
-        surface.setSunExposure(EPlus::SurfaceSunExposureNo)
-        surface.setWindExposure(EPlus::SurfaceWindExposureNo)
-        if hpxml_header.whole_sfa_or_mf_building_sim && fnd_wall.additional_properties.respond_to?(:adjacent_hpxml_id)
-          surface.additionalProperties.setFeature('adjacentHpxmlID', fnd_wall.additional_properties.adjacent_hpxml_id)
-          surface.additionalProperties.setFeature('adjacentUnitNumber', fnd_wall.additional_properties.adjacent_unit_number)
-          surface.additionalProperties.setFeature('adjacentSpaceType', fnd_wall.additional_properties.adjacent_space_type)
-        end
-
-        Constructions.apply_interzonal_foundation_wall(runner, model, fnd_wall, surface, hpxml_header)
+        apply_foundation_slab(model, weather, spaces, hpxml_bldg, hpxml_header, slab, z_origin, exposed_length, kiva_foundation, default_azimuths, schedules_file)
       end
+    end
+  end
+
+  # Adds any interzonal HPXML Foundation Walls (e.g., adjacent to another housing unit) to the OpenStudio model.
+  #
+  # The above-grade portion of these walls are modeled as EnergyPlus surfaces with standard adjacency.
+  # The below-grade portion of these walls (in contact with ground) are not modeled, as Kiva does not
+  # calculate heat flow between two zones through the ground.
+  #
+  # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
+  # @return [nil]
+  def self.apply_interzonal_foundation_walls(runner, model, spaces, hpxml_bldg, hpxml_header)
+    default_azimuths = Defaults.get_azimuths(hpxml_bldg)
+
+    hpxml_bldg.foundation_walls.each do |fnd_wall|
+      next if fnd_wall.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
+      next unless fnd_wall.is_interior
+
+      ag_height = fnd_wall.above_grade_height
+      ag_net_area = fnd_wall.net_area * ag_height / fnd_wall.height
+      next if ag_net_area < 1.0
+
+      length = ag_net_area / ag_height
+      z_origin = -1 * ag_height
+      azimuth = get_wall_azimuths(fnd_wall, default_azimuths)[0] # Interior surface, so only one azimuth
+
+      surface = create_wall_surface(model, spaces, hpxml_bldg, hpxml_header, fnd_wall,
+                                    name: fnd_wall.id, length: length, height: ag_height, z_origin: z_origin,
+                                    azimuth: azimuth, surface_type: 'FoundationWall')
+
+      Constructions.apply_interzonal_foundation_wall(runner, model, fnd_wall, surface, hpxml_header)
     end
   end
 
   # Adds an HPXML Foundation Wall to the OpenStudio model.
   #
   # Note: Since we don't know which FoundationWalls are adjacent to which Slabs, we may call this method multiple times
-  # for the same HPXML Foundation Wall, each time with a different exposed_length and fnd_wall_length, specific to an
-  # adjacent HPXML Slab.
+  # for the same HPXML Foundation Wall, each time with a different exposed_length, specific to an adjacent HPXML Slab.
   #
   # @param runner [OpenStudio::Measure::OSRunner] Object typically used to display warnings
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -369,45 +349,72 @@ module Geometry
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @param foundation_wall [HPXML::FoundationWall] The HPXML foundation wall of interest
   # @param exposed_length [Double] Length of foundation wall exposed to ambient conditions, specific to an associated HPXML Slab (ft)
-  # @param fnd_wall_length [Double] The total length of the foundation wall (ft)
   # @param default_azimuths [Array<Double>] Default azimuths for the four sides of the home, used for surfaces without an orientation
-  # @return [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object
-  def self.apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, foundation_wall, exposed_length, fnd_wall_length, default_azimuths)
-    exposed_fraction = exposed_length / fnd_wall_length
-    net_exposed_area = foundation_wall.net_area * exposed_fraction
-    gross_exposed_area = foundation_wall.area * exposed_fraction
-    height = foundation_wall.height
-    z_origin = -1 * foundation_wall.depth_below_grade
-    if foundation_wall.azimuth.nil?
-      azimuth = default_azimuths[0] # Arbitrary; solar incidence in Kiva is applied as an orientation average (to the above grade portion of the wall)
-    else
-      azimuth = foundation_wall.azimuth
-    end
-
+  # @return [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object, or nil if the exposed length is too small
+  def self.apply_foundation_wall(runner, model, spaces, hpxml_bldg, hpxml_header, foundation_wall, exposed_length, default_azimuths)
     return if exposed_length < 0.1 # Avoid Kiva error if exposed wall length is too small
 
-    if gross_exposed_area > net_exposed_area
-      # Create a "notch" in the wall to account for the subsurfaces. This ensures that
-      # we preserve the appropriate wall height, length, and area for Kiva.
-      subsurface_area = gross_exposed_area - net_exposed_area
-    else
-      subsurface_area = 0
+    modeled_height, modeled_depth_below_grade = get_foundation_wall_modeled_dimensions(foundation_wall)
+    z_origin = -1 * modeled_depth_below_grade
+
+    # Model a surface for each azimuth, all sharing a single Kiva foundation (Kiva ignores orientation; solar incidence
+    # is applied as an orientation average to the above grade portion of the wall). Length w/o an orientation is divided
+    # equally among the default azimuths so that the walls exchange interior radiation with each other (EnergyPlus'
+    # approximate view factors assume surfaces with the same azimuth cannot see each other).
+    azimuth_lengths = Hash.new(0.0)
+    get_foundation_wall_azimuth_fractions(foundation_wall).each do |azimuth, frac|
+      azimuths = azimuth.nil? ? default_azimuths : [azimuth]
+      azimuths.each { |az| azimuth_lengths[az] += exposed_length * frac / azimuths.size }
     end
 
-    vertices = create_wall_vertices(exposed_length, height, z_origin, azimuth, subsurface_area: subsurface_area)
-    surface = OpenStudio::Model::Surface.new(vertices, model)
-    surface.additionalProperties.setFeature('Length', exposed_length)
-    surface.additionalProperties.setFeature('Azimuth', azimuth)
-    surface.additionalProperties.setFeature('Tilt', 90.0)
-    surface.additionalProperties.setFeature('SurfaceType', 'FoundationWall')
-    surface.setName(foundation_wall.id)
-    surface.setSurfaceType(EPlus::SurfaceTypeWall)
-    set_surface_interior(model, spaces, surface, foundation_wall, hpxml_bldg)
-    set_surface_exterior(model, spaces, surface, foundation_wall, hpxml_bldg, hpxml_header)
+    # Avoid short surfaces; the remaining surfaces are scaled up to preserve the exposed length
+    long_lengths = azimuth_lengths.select { |_azimuth, length| length >= 0.1 }
+    long_lengths = azimuth_lengths.max_by(1) { |_azimuth, length| length }.to_h if long_lengths.empty?
 
-    Constructions.apply_foundation_wall(runner, model, foundation_wall, surface, hpxml_bldg)
+    surfaces = long_lengths.map do |azimuth, length|
+      name = (long_lengths.size > 1) ? "#{foundation_wall.id}:#{azimuth}" : foundation_wall.id
+      create_wall_surface(model, spaces, hpxml_bldg, hpxml_header, foundation_wall,
+                          name: name, length: length * exposed_length / long_lengths.values.sum, height: modeled_height,
+                          z_origin: z_origin, azimuth: azimuth, surface_type: 'FoundationWall')
+    end
 
-    return surface.adjacentFoundation.get
+    kiva_foundation = Model.add_foundation_kiva(
+      model,
+      name: "#{foundation_wall.id} foundation",
+      wall_height_above_grade: UnitConversions.convert(modeled_height - modeled_depth_below_grade, 'ft', 'm'),
+      wall_depth_below_slab: UnitConversions.convert(8.0, 'in', 'm')
+    )
+
+    Constructions.apply_foundation_wall(runner, model, foundation_wall, surfaces, kiva_foundation, modeled_height, modeled_depth_below_grade)
+
+    return kiva_foundation
+  end
+
+  # Returns the fraction of an HPXML Foundation Wall's length by orientation, which is preserved when like foundation
+  # walls are collapsed (see HPXML::Building.collapse_enclosure_surfaces).
+  #
+  # @param foundation_wall [HPXML::FoundationWall] The HPXML foundation wall of interest
+  # @return [Hash] Map of azimuth (nil if w/o an orientation) => fraction of length
+  def self.get_foundation_wall_azimuth_fractions(foundation_wall)
+    return { foundation_wall.azimuth => 1.0 } unless foundation_wall.additional_properties.respond_to?(:azimuth_lengths)
+
+    azimuth_lengths = foundation_wall.additional_properties.azimuth_lengths
+    return azimuth_lengths.transform_values { |length| length / azimuth_lengths.values.sum }
+  end
+
+  # Returns the modeled height and depth below grade of an exterior HPXML Foundation Wall. The wall is modeled at its
+  # full length (preserving the adjacent slab exposed perimeter) with its height reduced to account for any windows/doors.
+  # Windows/doors are assumed to be located in the above-grade portion of the wall, so the top of the wall is lowered;
+  # this preserves the below-grade portion of the wall and the depth of the adjacent slab. If the windows/doors exceed
+  # the above-grade wall area (e.g., a window in a window well), the top of the wall is lowered to grade and the
+  # remainder is accounted for by reducing the depth below grade (i.e., raising the bottom of the wall and the slab).
+  #
+  # @param foundation_wall [HPXML::FoundationWall] The HPXML foundation wall of interest
+  # @return [Array<Double, Double>] Modeled height (ft) and depth below grade (ft) of the foundation wall
+  def self.get_foundation_wall_modeled_dimensions(foundation_wall)
+    modeled_height = foundation_wall.height * foundation_wall.net_area / foundation_wall.area
+    modeled_depth_below_grade = [foundation_wall.depth_below_grade, modeled_height].min
+    return modeled_height, modeled_depth_below_grade
   end
 
   # Adds an HPXML Slab to the OpenStudio model.
@@ -423,7 +430,7 @@ module Geometry
   # @param slab [HPXML::Slab] The HPXML slab of interest
   # @param z_origin [Double] The z-coordinate for which the slab is relative (ft)
   # @param exposed_length [Double] Length of foundation wall exposed to ambient conditions, specific to an associated HPXML Slab (ft)
-  # @param kiva_foundation [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object
+  # @param kiva_foundation [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object of the adjacent foundation wall, or nil to create a slab-only Kiva foundation
   # @param default_azimuths [Array<Double>] Default azimuths for the four sides of the home, used for surfaces without an orientation
   # @param schedules_file [SchedulesFile] SchedulesFile wrapper class instance of detailed schedule files
   # @return [OpenStudio::Model::FoundationKiva] OpenStudio Foundation Kiva object
@@ -451,9 +458,17 @@ module Geometry
     surface.setSunExposure(EPlus::SurfaceSunExposureNo)
     surface.setWindExposure(EPlus::SurfaceWindExposureNo)
 
-    Constructions.apply_slab(model, slab, surface, kiva_foundation, exposed_length, hpxml_bldg)
+    if kiva_foundation.nil?
+      # Slab w/o foundation wall
+      kiva_foundation = Model.add_foundation_kiva(
+        model,
+        name: "#{slab.id} foundation",
+        wall_height_above_grade: UnitConversions.convert(slab.thickness, 'in', 'm'),
+        wall_depth_below_slab: UnitConversions.convert(8.0, 'in', 'm')
+      )
+    end
 
-    kiva_foundation = surface.adjacentFoundation.get
+    Constructions.apply_slab(model, slab, surface, kiva_foundation, exposed_length, hpxml_bldg)
 
     Constructions.apply_kiva_initial_temperature(kiva_foundation, weather, hpxml_bldg, hpxml_header,
                                                  spaces, schedules_file, slab.interior_adjacent_to)
@@ -479,8 +494,6 @@ module Geometry
     end
     hpxml_bldg.collapse_enclosure_surfaces()
 
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
-
     shading_schedules = {}
 
     surfaces = []
@@ -496,7 +509,7 @@ module Geometry
       end
 
       window_length = window.area / window_height
-      z_origin = foundation_top
+      z_origin = get_wall_z_origin(hpxml_bldg, window.wall)
 
       ufactor, shgc = Constructions.get_ufactor_shgc_adjusted_by_storms(runner, window.storm_type, window.ufactor, window.shgc)
 
@@ -577,13 +590,11 @@ module Geometry
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @return [nil]
   def self.apply_doors(model, spaces, hpxml_bldg, hpxml_header)
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
-
     surfaces = []
     hpxml_bldg.doors.each do |door|
       door_height = 6.67 # ft
       door_length = door.area / door_height
-      z_origin = foundation_top
+      z_origin = get_wall_z_origin(hpxml_bldg, door.wall)
 
       # Create parent surface slightly bigger than door
       vertices = create_wall_vertices(door_length, door_height, z_origin, door.azimuth, add_buffer: true)
@@ -630,20 +641,16 @@ module Geometry
   # @return [nil]
   def self.apply_skylights(runner, model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    walls_top = hpxml_bldg.building_construction.additional_properties.walls_height_above_grade
+    walls_top_z = hpxml_bldg.additional_properties.walls_top_z
 
     surfaces = []
     shading_schedules = {}
 
     hpxml_bldg.skylights.each do |skylight|
-      if not skylight.is_conditioned
-        fail "Skylight '#{skylight.id}' not connected to conditioned space; if it's a skylight with a shaft, use AttachedToFloor to connect it to conditioned space."
-      end
-
       tilt = skylight.roof.pitch / 12.0
       width = Math::sqrt(skylight.area)
       length = skylight.area / width
-      z_origin = walls_top + 0.5 * Math.sin(Math.atan(tilt)) * width
+      z_origin = walls_top_z + 0.5 * Math.sin(Math.atan(tilt)) * width
 
       ufactor, shgc = Constructions.get_ufactor_shgc_adjusted_by_storms(runner, skylight.storm_type, skylight.ufactor, skylight.shgc)
 
@@ -705,7 +712,7 @@ module Geometry
       shaft_height = Math::sqrt(skylight.shaft_area)
       shaft_width = skylight.shaft_area / shaft_height
       shaft_azimuth = default_azimuths[0] # Arbitrary direction, doesn't receive exterior incident solar
-      shaft_z_origin = walls_top - shaft_height
+      shaft_z_origin = walls_top_z - shaft_height
 
       vertices = create_wall_vertices(shaft_width, shaft_height, shaft_z_origin, shaft_azimuth)
       surface = OpenStudio::Model::Surface.new(vertices, model)
@@ -746,10 +753,11 @@ module Geometry
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @return [nil]
-  def self.apply_conditioned_floor_area(model, spaces, hpxml_bldg)
+  def self.apply_conditioned_floor_area(model, spaces, hpxml_bldg, hpxml_header)
     default_azimuths = Defaults.get_azimuths(hpxml_bldg)
-    foundation_top = hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade
+    above_grade_floor_z = hpxml_bldg.additional_properties.above_grade_floor_z
 
     sum_cfa = 0.0
     hpxml_bldg.floors.each do |floor|
@@ -771,25 +779,74 @@ module Geometry
 
     return unless addtl_cfa > 1.0 # Allow some rounding
 
-    floor_width = Math::sqrt(addtl_cfa)
-    floor_length = addtl_cfa / floor_width
-    z_origin = foundation_top + 8.0 * (hpxml_bldg.building_construction.number_of_conditioned_floors_above_grade - 1)
+    # The additional floor area above a conditioned basement (i.e., the basement ceiling) is modeled as a floor/ceiling
+    # surface pair between the conditioned space and conditioned basement spaces, so that the two spaces exchange heat.
+    bsmt_ceiling_area = 0.0
+    bsmt_space = spaces[HPXML::LocationBasementConditioned]
+    if not bsmt_space.nil?
+      bsmt_floor_area = UnitConversions.convert(bsmt_space.floorArea, 'm^2', 'ft^2')
+      modeled_bsmt_ceiling_area = hpxml_bldg.floors.select { |floor|
+        floor.is_floor &&
+          floor.interior_adjacent_to == HPXML::LocationConditionedSpace &&
+          floor.exterior_adjacent_to == HPXML::LocationBasementConditioned
+      }.map { |floor| floor.area }.sum(0.0)
+      bsmt_ceiling_area = (bsmt_floor_area - modeled_bsmt_ceiling_area).clamp(0.0, addtl_cfa)
+    end
+    bsmt_ceiling_area = 0.0 if bsmt_ceiling_area <= 1.0 # Allow some rounding
 
-    # Add floor surface
+    if bsmt_ceiling_area > 0
+      floor_surface = add_inferred_conditioned_floor(model, spaces, hpxml_bldg, 'inferred conditioned basement ceiling',
+                                                     bsmt_ceiling_area, above_grade_floor_z, default_azimuths)
+      ceiling_surface = floor_surface.createAdjacentSurface(bsmt_space).get
+      ceiling_surface.setName("#{floor_surface.name} reversed")
+      ceiling_surface.setSunExposure(EPlus::SurfaceSunExposureNo)
+      ceiling_surface.setWindExposure(EPlus::SurfaceWindExposureNo)
+      ceiling_surface.additionalProperties.setFeature('SurfaceType', 'InferredCeiling')
+      ceiling_surface.additionalProperties.setFeature('Tilt', 0.0)
+
+      # Apply Construction
+      Constructions.apply_inferred_basement_ceiling_construction(model, floor_surface, hpxml_header)
+    end
+
+    addtl_cfa -= bsmt_ceiling_area
+    return unless addtl_cfa > 1.0 # Allow some rounding
+
+    # The remaining additional floor area (e.g., between the first and second story) is modeled as an adiabatic floor
+    top_story_floor_z = hpxml_bldg.additional_properties.walls_top_z - hpxml_bldg.building_construction.average_ceiling_height
+    z_origin = [top_story_floor_z, above_grade_floor_z].max
+    floor_surface = add_inferred_conditioned_floor(model, spaces, hpxml_bldg, 'inferred conditioned floor',
+                                                   addtl_cfa, z_origin, default_azimuths)
+    floor_surface.setOutsideBoundaryCondition(EPlus::BoundaryConditionAdiabatic)
+
+    # Apply Construction
+    Constructions.apply_adiabatic_construction(model, [floor_surface], 'floor')
+  end
+
+  # Adds an inferred floor surface (i.e., one w/o an associated HPXML Floor) to the conditioned space.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @param name [String] Name for the OpenStudio surface
+  # @param area [Double] Floor area (ft^2)
+  # @param z_origin [Double] The z-coordinate of the floor (ft)
+  # @param default_azimuths [Array<Double>] Default azimuths for the four sides of the home
+  # @return [OpenStudio::Model::Surface] The OpenStudio surface
+  def self.add_inferred_conditioned_floor(model, spaces, hpxml_bldg, name, area, z_origin, default_azimuths)
+    floor_width = Math::sqrt(area)
+    floor_length = area / floor_width
     vertices = create_floor_vertices(floor_length, floor_width, z_origin, default_azimuths)
     floor_surface = OpenStudio::Model::Surface.new(vertices, model)
 
     floor_surface.setSunExposure(EPlus::SurfaceSunExposureNo)
     floor_surface.setWindExposure(EPlus::SurfaceWindExposureNo)
-    floor_surface.setName('inferred conditioned floor')
+    floor_surface.setName(name)
     floor_surface.setSurfaceType(EPlus::SurfaceTypeFloor)
     floor_surface.setSpace(create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg))
-    floor_surface.setOutsideBoundaryCondition(EPlus::BoundaryConditionAdiabatic)
     floor_surface.additionalProperties.setFeature('SurfaceType', 'InferredFloor')
     floor_surface.additionalProperties.setFeature('Tilt', 0.0)
 
-    # Apply Construction
-    Constructions.apply_adiabatic_construction(model, [floor_surface], 'floor')
+    return floor_surface
   end
 
   # Calls construction methods for applying partition walls and furniture to the OpenStudio model.
@@ -814,24 +871,60 @@ module Geometry
     end
   end
 
-  # Assigns the assumed above-grade height of the top of the dwelling unit's walls and foundation walls.
+  # Assigns the z-coordinates (ft above grade) used to position the above-grade surfaces of the model:
+  # the dwelling unit's above-grade floor (above any foundation walls and rim joist/sill plate) and the
+  # top of the dwelling unit's walls. Must be called before surfaces are collapsed, which may average
+  # foundation wall depths.
   #
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @return [nil]
-  def self.apply_foundation_and_walls_top(hpxml_bldg, hpxml_header)
-    foundation_top = [hpxml_bldg.building_construction.unit_height_above_grade, 0].max
+  def self.apply_above_grade_floor_and_walls_top(hpxml_bldg, hpxml_header)
+    above_grade_floor_z = [hpxml_bldg.building_construction.unit_height_above_grade, 0.0].max
     hpxml_bldg.foundation_walls.each do |foundation_wall|
       next if foundation_wall.sameas_id && hpxml_header.whole_sfa_or_mf_building_sim
 
-      top = -1 * foundation_wall.depth_below_grade + foundation_wall.height
-      foundation_top = top if top > foundation_top
+      top = foundation_wall.above_grade_height + RimJoistHeight
+      above_grade_floor_z = top if top > above_grade_floor_z
     end
-    ncfl_ag = hpxml_bldg.building_construction.number_of_conditioned_floors_above_grade
-    walls_top = foundation_top + hpxml_bldg.building_construction.average_ceiling_height * ncfl_ag
 
-    hpxml_bldg.building_construction.additional_properties.walls_height_above_grade = walls_top
-    hpxml_bldg.building_construction.additional_properties.foundation_height_above_grade = foundation_top
+    # Conditioned stories above the foundation
+    nstories = hpxml_bldg.building_construction.number_of_conditioned_floors_above_grade
+    nstories -= 1 if hpxml_bldg.has_walkout_basement # Walkout basement is above the foundation walls
+    nstories = [nstories, 0].max
+
+    hpxml_bldg.additional_properties.above_grade_floor_z = above_grade_floor_z
+    hpxml_bldg.additional_properties.walls_top_z = above_grade_floor_z + hpxml_bldg.building_construction.average_ceiling_height * nstories
+  end
+
+  # Returns the z-coordinate (ft above grade) of the bottom of the given wall, which is also used to position
+  # any windows/doors on the wall. Garage walls start at the garage floor; all other walls start at the
+  # dwelling unit's above-grade floor.
+  #
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @param wall [HPXML::Wall or HPXML::FoundationWall] The HPXML wall of interest
+  # @return [Double] The z-coordinate of the bottom of the wall (ft)
+  def self.get_wall_z_origin(hpxml_bldg, wall)
+    if wall.is_a?(HPXML::Wall) && (wall.interior_adjacent_to == HPXML::LocationGarage)
+      return get_garage_floor_z(hpxml_bldg)
+    end
+
+    return hpxml_bldg.additional_properties.above_grade_floor_z
+  end
+
+  # Returns the z-coordinate (ft above grade) of the garage floor, i.e., the shallowest garage slab as positioned
+  # in apply_foundation_walls_slabs. The garage is either on grade or below grade (e.g., walkout garage).
+  #
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @return [Double] The z-coordinate of the garage floor (ft)
+  def self.get_garage_floor_z(hpxml_bldg)
+    # Slabs w/o foundation walls are positioned by the slab's depth below grade; slabs w/ foundation walls
+    # are positioned by the foundation walls' depths below grade.
+    depths = hpxml_bldg.slabs.select { |slab| slab.interior_adjacent_to == HPXML::LocationGarage && !slab.depth_below_grade.nil? }.map { |slab| slab.depth_below_grade }
+    depths += hpxml_bldg.foundation_walls.select { |fw| fw.is_exterior && fw.interior_adjacent_to == HPXML::LocationGarage }.map { |fw| fw.depth_below_grade }
+    return 0.0 if depths.empty?
+
+    return -1 * depths.min
   end
 
   # Get the default number of occupants.
@@ -845,6 +938,12 @@ module Geometry
   # Creates a space and zone based on contents of spaces and value of location.
   # Sets a "dwelling unit multiplier" equal to the number of similar units represented.
   #
+  # A conditioned basement is created as a separate space within the conditioned space's thermal zone, rather
+  # than as its own thermal zone. It shares the zone's air node, thermostat, and HVAC, but its surfaces form a
+  # separate radiant/solar enclosure (e.g., the basement surfaces don't exchange radiation with the above-grade
+  # surfaces, and solar transmitted through above-grade windows doesn't reach the basement floor). See
+  # create_conditioned_spaces for when the conditioned basement is instead modeled as the conditioned space.
+  #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
   # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
   # @param location [String] The location of interest (HPXML::LocationXXX)
@@ -854,14 +953,19 @@ module Geometry
     zone_multiplier = hpxml_bldg.building_construction.number_of_units
     building_id = hpxml_bldg.building_id
     if not spaces.keys.include? location
-      thermal_zone = OpenStudio::Model::ThermalZone.new(model)
-      thermal_zone.setName(location)
-      thermal_zone.additionalProperties.setFeature('ObjectType', location)
-      thermal_zone.additionalProperties.setFeature('BuildingID', building_id) # Used by reporting measure
-      thermal_zone.setMultiplier(zone_multiplier)
+      if HPXML::conditioned_below_grade_locations.include? location
+        thermal_zone = create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg).thermalZone.get
+      else
+        thermal_zone = OpenStudio::Model::ThermalZone.new(model)
+        thermal_zone.setName(location)
+        thermal_zone.additionalProperties.setFeature('ObjectType', location)
+        thermal_zone.additionalProperties.setFeature('BuildingID', building_id) # Used by reporting measure
+        thermal_zone.setMultiplier(zone_multiplier)
+      end
 
       space = OpenStudio::Model::Space.new(model)
       space.setName(location)
+      space.additionalProperties.setFeature('ObjectType', location)
 
       space.setThermalZone(thermal_zone)
       spaces[location] = space
@@ -932,16 +1036,15 @@ module Geometry
     return new_vertices
   end
 
-  # Create vertices for a vertical plane based on length, height, z origin, azimuth, presence of a buffer, and any subsurface area.
+  # Create vertices for a vertical plane based on length, height, z origin, azimuth, and presence of a buffer.
   #
   # @param length [Double] length of the wall (ft)
   # @param height [Double] height of the wall (ft)
   # @param z_origin [Double] The z-coordinate for which the length and height are relative (ft)
   # @param azimuth [Double] azimuth (degrees)
   # @param add_buffer [Boolean] whether to use a buffer on each side of a subsurface
-  # @param subsurface_area [Double] the area of a subsurface within the parent surface (ft2)
   # @return [OpenStudio::Point3dVector] an array of points
-  def self.create_wall_vertices(length, height, z_origin, azimuth, add_buffer: false, subsurface_area: 0)
+  def self.create_wall_vertices(length, height, z_origin, azimuth, add_buffer: false)
     length = UnitConversions.convert(length, 'ft', 'm')
     height = UnitConversions.convert(height, 'ft', 'm')
     z_origin = UnitConversions.convert(z_origin, 'ft', 'm')
@@ -956,20 +1059,7 @@ module Geometry
     vertices = OpenStudio::Point3dVector.new
     vertices << OpenStudio::Point3d.new(-length / 2 - buffer, 0, z_origin - buffer)
     vertices << OpenStudio::Point3d.new(-length / 2 - buffer, 0, z_origin + height + buffer)
-    if subsurface_area > 0
-      subsurface_area = UnitConversions.convert(subsurface_area, 'ft^2', 'm^2')
-      sub_length = length / 10.0
-      sub_height = subsurface_area / sub_length
-      if sub_height >= height
-        sub_height = height - 0.1
-        sub_length = subsurface_area / sub_height
-      end
-      vertices << OpenStudio::Point3d.new(length / 2 - sub_length + buffer, 0, z_origin + height + buffer)
-      vertices << OpenStudio::Point3d.new(length / 2 - sub_length + buffer, 0, z_origin + height - sub_height + buffer)
-      vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height - sub_height + buffer)
-    else
-      vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height + buffer)
-    end
+    vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin + height + buffer)
     vertices << OpenStudio::Point3d.new(length / 2 + buffer, 0, z_origin - buffer)
 
     # Rotate about the z axis
@@ -1038,10 +1128,12 @@ module Geometry
   # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
   # @return [nil]
   def self.set_zone_volumes(spaces, hpxml_bldg, hpxml_header)
-    # Conditioned space
+    # Conditioned space; the zone volume is apportioned to its spaces (e.g., any conditioned basement) by floor area
     volume = UnitConversions.convert(hpxml_bldg.building_construction.conditioned_building_volume, 'ft^3', 'm^3')
     spaces[HPXML::LocationConditionedSpace].thermalZone.get.setVolume(volume)
-    spaces[HPXML::LocationConditionedSpace].setVolume(volume)
+    get_conditioned_space_fractions(spaces).each do |space, frac, _obj_name|
+      space.setVolume(volume * frac)
+    end
 
     # Basement, crawlspace, garage
     spaces.keys.each do |location|
@@ -1273,12 +1365,12 @@ module Geometry
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @return [nil]
   def self.add_neighbor_shading(model, length, hpxml_bldg)
-    walls_top = hpxml_bldg.building_construction.additional_properties.walls_height_above_grade
+    walls_top_z = hpxml_bldg.additional_properties.walls_top_z
     z_origin = 0 # shading surface always starts at grade
 
     shading_surfaces = []
     hpxml_bldg.neighbor_buildings.each do |neighbor_building|
-      height = neighbor_building.height.nil? ? walls_top : neighbor_building.height
+      height = neighbor_building.height.nil? ? walls_top_z : neighbor_building.height
 
       vertices = create_wall_vertices(length, height, z_origin, neighbor_building.azimuth)
       shading_surface = OpenStudio::Model::ShadingSurface.new(vertices, model)
@@ -1334,7 +1426,7 @@ module Geometry
         HPXML::LocationCrawlspaceVented,
         HPXML::LocationGarage].include? location
       if above_grade
-        height = hpxml_bldg.foundation_walls.select { |w| w.interior_adjacent_to == location }.map { |w| w.height - w.depth_below_grade }.max
+        height = hpxml_bldg.foundation_walls.select { |w| w.interior_adjacent_to == location }.map { |w| w.above_grade_height }.max
       else
         height = hpxml_bldg.foundation_walls.select { |w| w.interior_adjacent_to == location }.map { |w| w.height }.max
       end
@@ -1361,13 +1453,12 @@ module Geometry
   def self.calculate_height_and_footprint_of_roofs(hpxml_bldg, location)
     roofs = hpxml_bldg.roofs.select { |r| r.interior_adjacent_to == location }
     roof_area = roofs.map { |r| r.area }.sum(0.0)
-    avg_pitch = roofs.map { |r| r.pitch }.sum(0.0) / roofs.size
-    roof_pitch_multiplier = ((avg_pitch / 12.0)**2 + 1)**0.5
-    roof_footprint_area = roof_area / roof_pitch_multiplier
+    avg_pitch = roofs.map { |r| r.pitch * r.area }.sum(0.0) / roof_area # Area-weighted
+    roof_footprint_area = roofs.map { |r| r.area / ((r.pitch / 12.0)**2 + 1)**0.5 }.sum(0.0) # Horizontal projection
     if avg_pitch > 0
       # Assume square hip roof
       length = roof_footprint_area**0.5
-      height = 0.5 * Math.sin(Math.atan(avg_pitch / 12.0)) * length
+      height = 0.5 * length * avg_pitch / 12.0
     else
       if [HPXML::LocationAtticUnvented,
           HPXML::LocationAtticVented].include? location
@@ -1447,6 +1538,56 @@ module Geometry
     fail "Unhandled location: #{location}."
   end
 
+  # Returns the azimuths at which to model an HPXML wall-type surface (wall, rim joist, or foundation wall).
+  #
+  # @param hpxml_surface [HPXML::Wall or HPXML::RimJoist or HPXML::FoundationWall] The HPXML surface of interest
+  # @param default_azimuths [Array<Double>] Default azimuths for the four sides of the home, used for surfaces without an orientation
+  # @return [Array<Double>] Azimuths (degrees)
+  def self.get_wall_azimuths(hpxml_surface, default_azimuths)
+    return [hpxml_surface.azimuth] unless hpxml_surface.azimuth.nil?
+    return default_azimuths if hpxml_surface.is_exterior # Model as four directions for average exterior incident solar
+
+    return [default_azimuths[0]] # Arbitrary direction, doesn't receive exterior incident solar
+  end
+
+  # Creates an OpenStudio wall Surface for an HPXML wall-type surface (wall, rim joist, or foundation wall),
+  # including its interior/exterior adjacencies.
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @param hpxml_header [HPXML::Header] HPXML Header object (one per HPXML file)
+  # @param hpxml_surface [HPXML::Wall or HPXML::RimJoist or HPXML::FoundationWall] The HPXML surface of interest
+  # @param name [String] Name for the OpenStudio surface
+  # @param length [Double] length of the wall (ft)
+  # @param height [Double] height of the wall (ft)
+  # @param z_origin [Double] The z-coordinate for which the length and height are relative (ft)
+  # @param azimuth [Double] azimuth (degrees)
+  # @param surface_type [String] Type of HPXML surface (e.g., 'Wall', 'RimJoist', 'FoundationWall'), stored as an additional property
+  # @return [OpenStudio::Model::Surface] The OpenStudio surface
+  def self.create_wall_surface(model, spaces, hpxml_bldg, hpxml_header, hpxml_surface, name:, length:, height:, z_origin:, azimuth:, surface_type:)
+    vertices = create_wall_vertices(length, height, z_origin, azimuth)
+    surface = OpenStudio::Model::Surface.new(vertices, model)
+    surface.additionalProperties.setFeature('Length', length)
+    surface.additionalProperties.setFeature('Azimuth', azimuth)
+    surface.additionalProperties.setFeature('Tilt', 90.0)
+    surface.additionalProperties.setFeature('SurfaceType', surface_type) # Before set_surface_exterior, which copies it to any adjacent surface
+    surface.setName(name)
+    surface.setSurfaceType(EPlus::SurfaceTypeWall)
+    set_surface_interior(model, spaces, surface, hpxml_surface, hpxml_bldg)
+    set_surface_exterior(model, spaces, surface, hpxml_surface, hpxml_bldg, hpxml_header)
+    if hpxml_surface.is_interior
+      surface.setSunExposure(EPlus::SurfaceSunExposureNo)
+      surface.setWindExposure(EPlus::SurfaceWindExposureNo)
+    end
+    if hpxml_header.whole_sfa_or_mf_building_sim && hpxml_surface.additional_properties.respond_to?(:adjacent_hpxml_id)
+      surface.additionalProperties.setFeature('adjacentHpxmlID', hpxml_surface.additional_properties.adjacent_hpxml_id)
+      surface.additionalProperties.setFeature('adjacentUnitNumber', hpxml_surface.additional_properties.adjacent_unit_number)
+      surface.additionalProperties.setFeature('adjacentSpaceType', hpxml_surface.additional_properties.adjacent_space_type)
+    end
+    return surface
+  end
+
   # For a given OpenStudio Surface, set the OpenStudio Space based on the adjacent interior location of an HPXML Surface.
   #
   # @param model [OpenStudio::Model::Model] OpenStudio Model object
@@ -1456,11 +1597,7 @@ module Geometry
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @return [nil]
   def self.set_surface_interior(model, spaces, surface, hpxml_surface, hpxml_bldg)
-    if HPXML::conditioned_below_grade_locations.include? hpxml_surface.interior_adjacent_to
-      surface.setSpace(create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg))
-    else
-      surface.setSpace(create_or_get_space(model, spaces, hpxml_surface.interior_adjacent_to, hpxml_bldg))
-    end
+    surface.setSpace(create_or_get_space(model, spaces, hpxml_surface.interior_adjacent_to, hpxml_bldg))
   end
 
   # For a given OpenStudio Surface, set either an outside boundary condition or adjacent OpenStudio Surface based on the adjacent exterior location of an HPXML Surface.
@@ -1482,13 +1619,18 @@ module Geometry
     elsif exterior_adjacent_to == HPXML::LocationGround
       surface.setOutsideBoundaryCondition(EPlus::BoundaryConditionFoundation)
     elsif is_adiabatic
-      surface.setOutsideBoundaryCondition(EPlus::BoundaryConditionAdiabatic)
+      adjacent_space = get_space_from_location(exterior_adjacent_to, spaces)
+      if HPXML::conditioned_locations_this_unit.include?(exterior_adjacent_to) && (not adjacent_space.nil?) && (adjacent_space != surface.space.get)
+        # Surface between the conditioned space and a conditioned basement modeled as a separate space (e.g., the
+        # floor over the conditioned basement); the two spaces exchange heat through it
+        adjacent_surface = surface.createAdjacentSurface(adjacent_space).get
+        adjacent_surface.additionalProperties.setFeature('SurfaceType', surface.additionalProperties.getFeatureAsString('SurfaceType').get)
+      else
+        surface.setOutsideBoundaryCondition(EPlus::BoundaryConditionAdiabatic)
+      end
     elsif [HPXML::LocationOtherHeatedSpace, HPXML::LocationOtherMultifamilyBufferSpace,
            HPXML::LocationOtherNonFreezingSpace, HPXML::LocationOtherHousingUnit].include? exterior_adjacent_to
       set_surface_otherside_coefficients(surface, exterior_adjacent_to, model, spaces)
-    elsif HPXML::conditioned_below_grade_locations.include? exterior_adjacent_to
-      adjacent_surface = surface.createAdjacentSurface(create_or_get_space(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg)).get
-      adjacent_surface.additionalProperties.setFeature('SurfaceType', surface.additionalProperties.getFeatureAsString('SurfaceType').get)
     else
       adjacent_surface = surface.createAdjacentSurface(create_or_get_space(model, spaces, exterior_adjacent_to, hpxml_bldg)).get
       adjacent_surface.additionalProperties.setFeature('SurfaceType', surface.additionalProperties.getFeatureAsString('SurfaceType').get)
@@ -1688,11 +1830,29 @@ module Geometry
     return if location == HPXML::LocationOutside
     return if HPXML::scheduled_locations.include? location
 
-    if HPXML::conditioned_locations.include? location
-      location = HPXML::LocationConditionedSpace
-    end
+    # A conditioned basement w/o its own space is modeled as the conditioned space (see create_conditioned_spaces)
+    location = HPXML::LocationConditionedSpace if HPXML::conditioned_below_grade_locations.include?(location) && spaces[location].nil?
 
     return spaces[location]
+  end
+
+  # Returns the conditioned OpenStudio Spaces (i.e., the conditioned space and any conditioned basement), each with
+  # its fraction of the conditioned floor area and a name for an object added to it. Used to distribute loads that
+  # aren't associated with a specific location (e.g., plug loads, interior lighting, occupants) across the conditioned
+  # spaces by floor area. The object in the conditioned space retains the original name.
+  #
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param obj_name [String] Name for the OpenStudio object distributed across the conditioned spaces
+  # @return [Array<Array>] List of [OpenStudio::Model::Space, fraction of conditioned floor area, OpenStudio object name]
+  def self.get_conditioned_space_fractions(spaces, obj_name = nil)
+    locations = HPXML::conditioned_locations_this_unit.select { |location| !spaces[location].nil? }
+    cfas = locations.map { |location| spaces[location].floorArea }
+    fail 'Conditioned spaces have no floor area; floor surfaces must be added first.' if cfas.sum <= 0
+
+    return locations.zip(cfas).select { |_location, cfa| cfa > 0 }.map { |location, cfa|
+      space_obj_name = (location == HPXML::LocationConditionedSpace) ? obj_name : "#{obj_name} #{spaces[location].name}"
+      [spaces[location], cfa / cfas.sum, space_obj_name]
+    }
   end
 
   # Calculates the minimum buffer distance that the parent surface
@@ -1707,6 +1867,26 @@ module Geometry
     return 0.5 * (((length + width)**2 + 4.0 * min_surface_area)**0.5 - length - width)
   end
 
+  # Creates the conditioned space and, if there's a conditioned basement, a separate conditioned basement space in the
+  # same thermal zone (see create_space_and_zone). The conditioned basement is instead modeled as the conditioned space
+  # (see get_space_from_location) if the latter would otherwise have no surfaces (e.g., a dwelling unit entirely within
+  # a conditioned basement) or no floor area (e.g., the conditioned floor area only includes the basement floor).
+  #
+  # @param model [OpenStudio::Model::Model] OpenStudio Model object
+  # @param spaces [Hash] Map of HPXML locations => OpenStudio Space objects
+  # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
+  # @return [nil]
+  def self.create_conditioned_spaces(model, spaces, hpxml_bldg)
+    create_space_and_zone(model, spaces, HPXML::LocationConditionedSpace, hpxml_bldg)
+    return unless hpxml_bldg.has_location(HPXML::LocationBasementConditioned)
+    return unless hpxml_bldg.has_location(HPXML::LocationConditionedSpace)
+
+    bsmt_slab_area = hpxml_bldg.slabs.select { |slab| slab.interior_adjacent_to == HPXML::LocationBasementConditioned }.map { |slab| slab.area }.sum(0.0)
+    return unless hpxml_bldg.building_construction.conditioned_floor_area - bsmt_slab_area > 1.0 # Allow some rounding
+
+    create_space_and_zone(model, spaces, HPXML::LocationBasementConditioned, hpxml_bldg)
+  end
+
   # For a provided HPXML Location, create an OpenStudio Space and Thermal Zone if the provided spaces hash doesn't already contain the OpenStudio Space.
   # Otherwise, return the already-created OpenStudio Space for the provided HPXML Location.
   #
@@ -1716,9 +1896,10 @@ module Geometry
   # @param hpxml_bldg [HPXML::Building] HPXML Building object representing an individual dwelling unit
   # @return [OpenStudio::Model::Space] the OpenStudio::Model::Space object corresponding to HPXML::LocationXXX
   def self.create_or_get_space(model, spaces, location, hpxml_bldg)
-    if spaces[location].nil?
-      create_space_and_zone(model, spaces, location, hpxml_bldg)
-    end
+    space = get_space_from_location(location, spaces)
+    return space unless space.nil?
+
+    create_space_and_zone(model, spaces, location, hpxml_bldg)
     return spaces[location]
   end
 end
