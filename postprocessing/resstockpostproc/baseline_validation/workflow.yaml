@@ -34,9 +34,9 @@ reference_years:
     - 2020
 
 output:
-  # Override this with your own directory — the script expands
-  output_dir: ~/baseline_dashboards/ochre_baseline_validation_outputs # ~/baseline_dashboards/heating_calibration # ~/baseline_dashboards/ochre_baseline_validation_outputs #/Users/lliu2/Documents/GitHub/htmls/defrost_ochre
-  run_name: 550k_sdr2025_r1_nodefco # post_sdr_baseline # 10k_precomputed_sfd_060926
+  # Override this with your own directory — the script expands ~
+  output_dir: ~/baseline_validation_outputs
+  run_name: run_2025_release1
 # Data Source Labels
 # ------------------
 # Human-readable labels for data sources appearing in plot legends.
